@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.5.0
+
+- Neuer Reiter **WW-Modi** (Wärmepumpe): Temperaturen für Komfort (Ziel, Ausschalttemp.), ECO (Einschalttemp., Ausschalttemp.), ECO+ (Ziel, Ausschalttemp.), Sonstiges (Maximale Temperatur, Einmalladung, Desinfektion) und Hysterese (Ein-/Ausschaltdifferenz). Oben Komfort-Modus (umschaltbar), aktuelles Ziel des Ladevorgangs, Speichertemperatur und Betriebsart des Reglers.
+- Die Wärmepumpe meldet nicht, ob Komfort, ECO oder ECO+ gerade läuft. Die App zeigt deshalb das aktuelle Ziel und sagt dazu, welcher Ausschalttemperatur es entspricht.
+- Regler zeigen „Stand hh:mm“, wenn Home Assistant den Wert seit mehr als 3 Stunden nicht aktualisiert hat.
+- Neue Regler in der Freigabeliste mit festen Grenzen. Desinfektionstemperatur nie unter 60 °C.
+- Beim Speichern von Einstellungen werden nur geänderte Werte in `settings.yaml` geschrieben, damit neue Standardwerte (z. B. weitere freigegebene Regler) nach Updates wirksam bleiben.
+
 ## 0.4.0
 
 - Neu: **Warmwasser nach Strompreis** (Reiter Wärmepumpe → Warmwasser). Bei günstigem Strom hebt die App die Solltemperatur auf „Boost“ an und senkt sie danach wieder auf „Normal“. Einstellbar: Preisgrenze in ct, optional PV-Überschuss ab so viel kW Einspeisung, Normal- und Boost-Temperatur. Mit Schalter ein/aus (standardmäßig aus), Mindestdauer von 20 Minuten gegen Hin- und Herschalten, Grenzlinie im Preisdiagramm und Anzeige der günstigen Zeitfenster. Geschaltet wird nur `number.boiler_wwseltemp`; Freigabeliste und Grenzen der Steuerung gelten.
