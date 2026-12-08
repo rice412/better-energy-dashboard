@@ -9,6 +9,16 @@ const GROUPS = [
   ['Zusatzheizer (Heizstab)', ['switch.boiler_auxheateroff', 'select.boiler_auxheatrmode', 'select.boiler_maxheatheat', 'select.boiler_maxheatcomp', 'select.boiler_wwmaxheat']],
 ];
 
+/** Warmwasser-Modi (eigener Reiter): Gruppe, dann [Entity, Beschriftung, Hinweis]. */
+export const MODI = [
+  ['Komfort', [['number.boiler_wwseltemp', 'Ziel', 'Solltemperatur'], ['number.boiler_wwcomfoff', 'Ausschalttemp. (max)', 'Ladevorgang endet hier']]],
+  ['ECO', [['number.boiler_wwseltemplow', 'Einschalttemperatur', 'Laden beginnt darunter'], ['number.boiler_wwecooff', 'Ausschalttemp.', 'Ladevorgang endet hier']]],
+  ['ECO+', [['number.boiler_wwtempecoplus', 'Ziel', 'Solltemperatur'], ['number.boiler_wwecoplusoff', 'Ausschalttemp.', 'Ladevorgang endet hier']]],
+  ['Sonstiges', [['number.boiler_wwmaxtemp', 'Maximale Temperatur', 'Obergrenze'], ['number.boiler_wwseltempsingle', 'Einmalladung', 'Temperatur beim Laden'], ['number.boiler_wwdisinfectiontemp', 'Desinfektion', 'Temperatur, mindestens 60 °C']]],
+  ['Hysterese', [['number.boiler_wwhyston', 'Einschalttemperaturdiff.', ''], ['number.boiler_wwhystoff', 'Ausschalttemperaturdiff.', '']]],
+];
+const MODI_IDS = MODI.flatMap(([, rows]) => rows.map((r) => r[0]));
+
 const TEXT = {
   'switch.boiler_wwactivated': ['Warmwasserbereitung', 'aus = kein Warmwasser'],
   'number.boiler_wwseltemp': ['Solltemperatur', 'Normaler Betrieb'],
@@ -22,6 +32,15 @@ const TEXT = {
   'number.boiler_silentfrom': ['Silentmodus von', 'Uhrzeit'],
   'number.boiler_silentto': ['Silentmodus bis', 'Uhrzeit'],
   'select.boiler_hppumpmode': ['Pumpenmodus', ''],
+  'number.boiler_wwcomfoff': ['Komfort Ausschalttemp.', 'Ladevorgang endet hier'],
+  'number.boiler_wwecooff': ['ECO Ausschalttemp.', 'Ladevorgang endet hier'],
+  'number.boiler_wwtempecoplus': ['ECO+ Solltemperatur', ''],
+  'number.boiler_wwecoplusoff': ['ECO+ Ausschalttemp.', 'Ladevorgang endet hier'],
+  'number.boiler_wwmaxtemp': ['Maximale Temperatur', 'Obergrenze Warmwasser'],
+  'number.boiler_wwseltempsingle': ['Einmalladungstemperatur', ''],
+  'number.boiler_wwdisinfectiontemp': ['Desinfektionstemperatur', 'mindestens 60 °C'],
+  'number.boiler_wwhyston': ['Einschalttemperaturdifferenz', ''],
+  'number.boiler_wwhystoff': ['Ausschalttemperaturdifferenz', ''],
   'switch.boiler_auxheateroff': ['Zusatzheizer gesperrt', 'an = Heizstab ist gesperrt'],
   'select.boiler_auxheatrmode': ['Zusatzheizer-Modus', ''],
   'select.boiler_maxheatheat': ['Heizstab-Limit Heizen', 'maximale Leistung'],
@@ -68,15 +87,25 @@ function describe(c, value) {
 
 // --- Anzeige ----------------------------------------------------------------------------
 
-const btn = 'border:0;border-radius:10px;font-weight:600;white-space:nowrap';
+export const btn = 'border:0;border-radius:10px;font-weight:600;white-space:nowrap';
 
-function row(c, U, locked) {
+/** Hinweis „Stand hh:mm“, wenn Home Assistant den Wert schon länger nicht mehr aktualisiert hat. */
+const stale = (c) => {
+  if (!c.upd || Date.now() - c.upd * 1000 < 3 * 3600 * 1000) return '';
+  const d = new Date(c.upd * 1000);
+  return ` · Stand ${pad(d.getHours())}:${pad(d.getMinutes())}${Date.now() - c.upd * 1000 > 20 * 3600 * 1000 ? ' (' + pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.)' : ''}`;
+};
+
+/** Eine Zeile mit Regler. over = { label, hint } ersetzt die Standardtexte. */
+export function row(c, U, locked, over = {}) {
+  const nm = over.label ?? name(c);
+  const hn = (over.hint ?? hint(c)) + stale(c);
   const busy = U.ctlBusy === c.id;
   const dis = locked || busy ? 'disabled' : '';
   let ctl = '';
   if (c.domain === 'switch') {
     const on = c.state === 'on';
-    ctl = `<button type="button" data-act="ctl:toggle" data-id="${c.id}" ${dis} role="switch" aria-checked="${on}" aria-label="${esc(name(c))}" style="flex:none;width:52px;height:30px;border-radius:15px;border:0;padding:3px;display:flex;align-items:center;justify-content:${on ? 'flex-end' : 'flex-start'};background:${on ? 'var(--accent)' : 'var(--track, rgba(255,255,255,.14))'}"><i style="width:24px;height:24px;border-radius:50%;background:#fff;display:block"></i></button>`;
+    ctl = `<button type="button" data-act="ctl:toggle" data-id="${c.id}" ${dis} role="switch" aria-checked="${on}" aria-label="${esc(nm)}" style="flex:none;width:52px;height:30px;border-radius:15px;border:0;padding:3px;display:flex;align-items:center;justify-content:${on ? 'flex-end' : 'flex-start'};background:${on ? 'var(--accent)' : 'var(--track, rgba(255,255,255,.14))'}"><i style="width:24px;height:24px;border-radius:50%;background:#fff;display:block"></i></button>`;
   } else if (c.domain === 'number') {
     const cur = Number(c.state);
     const draft = U.drafts[c.id];
@@ -95,11 +124,11 @@ ${changed ? `<button type="button" data-act="ctl:apply" data-id="${c.id}" ${dis}
       return `<button type="button" data-act="ctl:pick" data-id="${c.id}" data-val="${esc(o)}" ${dis} aria-pressed="${on}" style="${btn};height:32px;padding:0 11px;font-size:12px;background:${on ? 'var(--accent)' : 'var(--tile)'};color:${on ? '#08121c' : 'var(--soft)'}">${esc(o)}</button>`;
     }).join('');
     return `<div style="display:flex;flex-direction:column;gap:6px;padding:7px 0;border-top:1px solid var(--line);opacity:${busy ? 0.6 : 1}">
-<div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:13px;font-weight:600">${esc(name(c))}</span><span class="k">${esc(hint(c))}</span></div>
+<div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:13px;font-weight:600">${esc(nm)}</span><span class="k">${esc(hn)}</span></div>
 <div style="display:flex;flex-wrap:wrap;gap:5px">${opts}</div></div>`;
   }
   return `<div style="display:flex;align-items:center;gap:10px;min-height:48px;padding:5px 0;border-top:1px solid var(--line);opacity:${busy ? 0.6 : 1}">
-<div style="display:flex;flex-direction:column;min-width:0;flex:1"><span style="font-size:13px;font-weight:600">${esc(name(c))}</span><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(hint(c))}</span></div>${ctl}</div>`;
+<div style="display:flex;flex-direction:column;min-width:0;flex:1"><span style="font-size:13px;font-weight:600">${esc(nm)}</span><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(hn)}</span></div>${ctl}</div>`;
 }
 
 export function controlHtml(S, U) {
@@ -114,7 +143,7 @@ export function controlHtml(S, U) {
     if (!rows) return '';
     return `<section class="card" style="${place[gi]};display:flex;flex-direction:column;gap:2px;min-height:0;overflow:hidden"><span class="lbl" style="margin-bottom:4px">${title}</span>${rows}</section>`;
   }).join('');
-  const extra = list.filter((c) => !GROUPS.some(([, ids]) => ids.includes(c.id)));
+  const extra = list.filter((c) => !GROUPS.some(([, ids]) => ids.includes(c.id)) && !MODI_IDS.includes(c.id));
   const more = extra.length ? `<section class="card" style="grid-column:1/-1;display:flex;flex-direction:column;gap:2px"><span class="lbl" style="margin-bottom:4px">Weitere</span>${extra.map((c) => row(c, U, locked)).join('')}</section>` : '';
   const banner = !enabled
     ? '<div style="padding:10px 14px;border-radius:12px;background:rgba(245,183,59,.12);color:#F5B73B;font-size:13px">Die Steuerung ist ausgeschaltet (<code>system.control_enabled</code> in settings.yaml). Die Werte werden nur angezeigt.</div>'

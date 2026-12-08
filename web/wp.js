@@ -3,6 +3,7 @@ import { AX, axisOf, gridHtml, chip, tipHtml, tipRow } from './charts.js';
 import { priceCard } from './charts.js';
 import { controlHtml, controlNote } from './steuerung.js';
 import { autoCard } from './wwauto.js';
+import { modiHtml } from './wwmodi.js';
 
 const HEAT = '#FF7A59', WARM = '#5AA9FF', AUX = '#F5B73B', COP = '#3DD68C', FLOW = '#FFB300', OUT = '#64B5F6', RET = '#C084FC';
 const pad = (n) => String(n).padStart(2, '0');
@@ -11,7 +12,7 @@ const ddmm = (ms) => { const d = new Date(ms); return `${pad(d.getDate())}.${pad
 const kwh = (v, d = 0) => (v == null ? '–' : `${fmt(v, d)} kWh`);
 const deg = (v, d = 1) => (v == null ? '–' : `${fmt(v, d)} °C`);
 
-export const WP_TABS = [['live', 'Live'], ['stat', 'Statistik'], ['ww', 'Warmwasser'], ['ctl', 'Steuerung']];
+export const WP_TABS = [['live', 'Live'], ['stat', 'Statistik'], ['ww', 'Warmwasser'], ['modi', 'WW-Modi'], ['ctl', 'Steuerung']];
 
 // --- Zeichnung des Außengeräts (neutral, technisch) ---------------------------------
 
@@ -265,7 +266,7 @@ export function wpHtml(S, U) {
     const on = U.wpTab === id;
     return `<button type="button" role="tab" aria-selected="${on}" data-act="wptab:${id}" style="min-height:36px;padding:0 18px;border:0;border-radius:10px;font-size:14px;font-weight:600;background:${on ? 'var(--tile)' : 'transparent'};color:${on ? 'var(--text)' : 'var(--soft)'}">${label}</button>`;
   }).join('');
-  const body = U.wpTab === 'stat' ? statTab(S, U) : U.wpTab === 'ww' ? wwTab(S, U) : U.wpTab === 'ctl' ? controlHtml(S, U) : liveTab(S, U);
+  const body = U.wpTab === 'stat' ? statTab(S, U) : U.wpTab === 'ww' ? wwTab(S, U) : U.wpTab === 'modi' ? modiHtml(S, U) : U.wpTab === 'ctl' ? controlHtml(S, U) : liveTab(S, U);
   return `<main style="position:relative;flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:14px;padding:14px;box-sizing:border-box">
 <div style="flex:0 0 44px;display:flex;align-items:center;gap:12px"><div role="tablist" aria-label="Bereich" style="display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--tile)">${tabs}</div>${controlNote(U) || pill(H)}</div>
 ${body}</main>`;
