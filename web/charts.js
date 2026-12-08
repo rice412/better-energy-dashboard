@@ -1,7 +1,7 @@
 import { fmt } from './util.js';
 
 const pad = (n) => String(n).padStart(2, '0');
-const AX = 34; // Platz links für die Y-Achse (px)
+export const AX = 34; // Platz links für die Y-Achse (px)
 
 export const SERIES = [
   { id: 'pv', label: 'PV', color: '#F5B73B' },
@@ -12,13 +12,13 @@ export const SERIES = [
 ];
 
 /** Uhrzeit des Anfangs von Raster-Feld i bei n Feldern pro Tag. */
-const clock = (i, n) => {
+export const clock = (i, n) => {
   const m = Math.round((i / n) * 1440);
   return `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
 };
 
 /** Gleichmäßige Achsenschritte (1, 2, 2,5, 5 · 10^k), etwa vier Abschnitte. */
-function axisOf(lo, hi) {
+export function axisOf(lo, hi) {
   const range = Math.max(hi - lo, 1e-6);
   const raw = range / 5;
   const pow = 10 ** Math.floor(Math.log10(raw));
@@ -32,18 +32,18 @@ function axisOf(lo, hi) {
 
 const tickText = (v, step) => fmt(v, step < 1 ? (step < 0.25 ? 2 : 1) : 0);
 
-function gridHtml(ax, unit) {
+export function gridHtml(ax, unit) {
   const top = (v) => ((ax.max - v) / (ax.max - ax.min)) * 100;
   return ax.ticks.map((v) => `<div style="position:absolute;left:0;right:0;top:${top(v).toFixed(2)}%;border-top:1px solid ${v === 0 ? 'var(--mute)' : 'var(--line)'};opacity:${v === 0 ? 0.35 : 1};pointer-events:none"></div><span style="position:absolute;right:100%;margin-right:6px;top:${top(v).toFixed(2)}%;transform:translateY(-50%);font-size:10px;line-height:1;color:var(--mute);white-space:nowrap;pointer-events:none">${tickText(v, ax.step)}</span>`).join('')
     + `<span style="position:absolute;right:100%;margin-right:6px;top:-15px;font-size:10px;line-height:1;color:var(--mute);pointer-events:none">${unit}</span>`;
 }
 
-const chip = (act, label, color, on) =>
+export const chip = (act, label, color, on) =>
   `<button type="button" data-act="${act}" aria-pressed="${on}" style="display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 8px;border-radius:999px;border:1px solid ${on ? color : 'var(--line)'};background:${on ? 'var(--tile)' : 'transparent'};color:${on ? 'var(--text)' : 'var(--mute)'};font-size:11px;font-weight:600;white-space:nowrap"><span style="width:8px;height:8px;border-radius:50%;box-sizing:border-box;background:${on ? color : 'transparent'};border:2px solid ${color}"></span>${label}</button>`;
 
 // --- Strompreis -----------------------------------------------------------------
 
-export function priceCard(S, U) {
+export function priceCard(S, U, plotH = 82) {
   const tomorrowOk = (S.price?.tomorrow?.length || 0) >= 24;
   const day = U.priceDay === 'tomorrow' && tomorrowOk ? 'tomorrow' : 'today';
   const q = (day === 'tomorrow' ? S.price?.tomorrow : S.price?.today) || [];
@@ -52,7 +52,7 @@ export function priceCard(S, U) {
   const avg = n ? q.reduce((a, b) => a + b, 0) / n : null;
   const head = `<div style="display:flex;align-items:center"><span class="lbl">Strompreis · Tibber · Viertelstunden</span>${chips}<span class="k" style="margin-left:auto">${avg != null ? `Ø ${day === 'tomorrow' ? 'morgen' : 'heute'} ${fmt(avg, 0)} ct` : ''}</span></div>`;
   if (n < 24) {
-    return `<section class="card" style="flex:0 0 auto;display:flex;flex-direction:column;gap:8px">${head}<div style="height:112px;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:13px">Keine Preisdaten</div></section>`;
+    return `<section class="card" style="flex:0 0 auto;display:flex;flex-direction:column;gap:8px">${head}<div style="height:${plotH + 30}px;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:13px">Keine Preisdaten</div></section>`;
   }
   const perH = n / 24;
   const win = Math.round(perH * 4); // günstigstes 4-Stunden-Fenster
@@ -94,7 +94,7 @@ export function priceCard(S, U) {
 <span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--soft)"><span style="width:9px;height:9px;border-radius:3px;background:#F5B73B"></span>Spitze ${clock(peak, n)} Uhr · ${fmt(q[peak], 0)} ct</span>${tomorrowHint}<span class="k" style="margin-left:auto">Balken antippen für Details</span>`;
   }
   return `<section class="card" style="flex:0 0 auto;display:flex;flex-direction:column;gap:6px">${head}
-<div style="position:relative;margin:14px 0 0 ${AX}px;height:82px">${gridHtml(ax, 'ct')}
+<div style="position:relative;margin:14px 0 0 ${AX}px;height:${plotH}px">${gridHtml(ax, 'ct')}
 <div data-chart="price" data-n="${n}" style="position:absolute;inset:0;display:flex;gap:1px;touch-action:none;cursor:pointer">${bars}</div></div>
 <div style="position:relative;height:12px;margin-left:${AX}px">${ticks}</div>
 <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;min-height:18px">${info}</div></section>`;
@@ -169,3 +169,13 @@ export function chartCard(S, H, U) {
 <div style="position:relative;height:12px;margin-left:${AX}px">${ticks}</div>
 <div style="display:flex;align-items:center;gap:8px">${fc != null ? `<span class="pill" style="background:rgba(245,183,59,.14);color:#F5B73B">Morgen: ${fmt(fc, 1)} kWh PV (Prognose)</span>` : ''}<span class="k" style="margin-left:auto">${sel != null ? 'Antippen zum Schließen' : 'Diagramm antippen für Details'}</span></div></section>`;
 }
+
+/** Kleine Info-Karte neben dem angetippten Zeitpunkt (x in Prozent der Diagrammbreite). */
+export function tipHtml(x, title, rowsHtml) {
+  const side = x < 55 ? `left:calc(${x}% + 10px)` : `right:calc(${100 - x}% + 10px)`;
+  return `<div style="position:absolute;left:${x}%;top:0;bottom:0;border-left:1px solid var(--text);opacity:.55;pointer-events:none"></div>
+<div style="position:absolute;${side};top:6px;z-index:3;min-width:188px;padding:8px 11px;border-radius:12px;background:var(--inner);border:1px solid var(--line);box-shadow:0 6px 18px rgba(0,0,0,.35);font-size:12px;display:flex;flex-direction:column;gap:4px;pointer-events:none"><b style="font-size:12px">${title}</b>${rowsHtml}</div>`;
+}
+
+export const tipRow = (color, label, value, dim = false) =>
+  `<div style="display:flex;align-items:center;gap:8px;white-space:nowrap;opacity:${dim ? 0.6 : 1}"><span style="width:8px;height:8px;border-radius:${color ? '50%' : '0'};background:${color || 'transparent'}"></span><span style="color:var(--soft)">${label}</span><b class="num" style="margin-left:auto;padding-left:12px">${value}</b></div>`;

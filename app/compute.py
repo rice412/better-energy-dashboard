@@ -117,6 +117,64 @@ def price_series(states: dict, spec: Any) -> dict:
     return out
 
 
+def _label(st: dict | None, fallback: str) -> str:
+    name = str(((st or {}).get("attributes") or {}).get("friendly_name") or fallback)
+    for prefix in ("ems-esp Boiler ", "ems-esp "):
+        if name.startswith(prefix):
+            name = name[len(prefix):]
+    return name
+
+
+def _hp_block(states: dict, e: dict, hp_power: float | None) -> dict:
+    def r(v: float | None, d: int = 0) -> float | None:
+        return None if v is None else round(v, d)
+
+    cons = energy_kwh(states, e["heatpump_energy_total"])
+    aux = energy_kwh(states, e["heatpump_energy_aux"])
+    heat = energy_kwh(states, e["heatpump_heat_total"])
+    cop = round(heat / (cons + (aux or 0)), 2) if (heat and cons) else None
+    flow = number(states, e["heatpump_flow_temp"])
+    ret = number(states, e["heatpump_return_temp"])
+    circuit = []
+    for eid in _ids(e.get("heatpump_circuit")):
+        st = states.get(eid)
+        if st is None:
+            continue
+        val = _float(st)
+        circuit.append({
+            "label": _label(st, eid),
+            "value": val if val is not None else (None if str(st.get("state", "")).lower() in _BAD else str(st.get("state"))),
+            "unit": (st.get("attributes") or {}).get("unit_of_measurement", ""),
+        })
+    return {
+        "power": r(hp_power),
+        "activity": text(states, e["heatpump_activity"]),
+        "compressor": r(number(states, e["heatpump_compressor"])),
+        "flow_temp": r(flow, 1),
+        "return_temp": r(ret, 1),
+        "delta_t": r(flow - ret, 1) if (flow is not None and ret is not None) else None,
+        "outdoor_temp": r(number(states, e["outdoor_temp"]), 1),
+        "ww_temp": r(number(states, e["heatpump_ww_temp"]), 1),
+        "ww_temp_internal": r(number(states, e["heatpump_ww_temp_internal"]), 1),
+        "ww_setpoint": r(number(states, e["heatpump_ww_setpoint"]), 0),
+        "ww_charging": flag(states, e["heatpump_ww_charging"]),
+        "heating_active": flag(states, e["heatpump_heating_active"]),
+        "aux": text(states, e["heatpump_aux_status"]),
+        "silent": text(states, e["heatpump_silent_mode"]),
+        "last_error": text(states, e["heatpump_last_error"]),
+        "energy": {
+            "total": r(cons), "heating": r(energy_kwh(states, e["heatpump_energy_heating"])),
+            "ww": r(energy_kwh(states, e["heatpump_energy_ww"])), "aux": r(aux),
+            "heat_total": r(heat), "heat_heating": r(energy_kwh(states, e["heatpump_heat_heating"])),
+            "heat_ww": r(energy_kwh(states, e["heatpump_heat_ww"])),
+        },
+        "cop": cop,
+        "starts": r(number(states, e["heatpump_starts"])),
+        "runtime_h": r((number(states, e["heatpump_runtime"]) or 0) / 60) if number(states, e["heatpump_runtime"]) is not None else None,
+        "circuit": circuit,
+    }
+
+
 def _conn(*values: Any) -> str:
     if all(v is not None for v in values):
         return "ok"
@@ -217,6 +275,7 @@ def build(states: dict, cfg: dict, connected: bool) -> dict:
             "compressor": rnd(number(states, e["heatpump_compressor"]), 0),
             "outdoor_temp": rnd(number(states, e["outdoor_temp"]), 1),
         },
+        "hp": _hp_block(states, e, hp),
         "system": {"pv_kwp": cfg["system"]["pv_kwp"], "version": os.environ.get("BED_VERSION", "dev")},
         "conns": [
             {"n": "Home Assistant", "s": "ok" if connected else "bad"},

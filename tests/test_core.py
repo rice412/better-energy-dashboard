@@ -86,3 +86,30 @@ def test_broken_settings_file_keeps_last_good(tmp_path):
     import os, time
     os.utime(tmp_path / "settings.yaml", (time.time() + 5, time.time() + 5))
     assert s.get()["display"]["theme"] == "nachtblau"
+
+
+def test_heatpump_block_computes_cop_and_circuit_labels():
+    cfg = copy.deepcopy(DEFAULTS)
+    cfg["entities"]["heatpump_circuit"] = ["sensor.boiler_hptc0"]
+    states = {
+        "sensor.boiler_hpcurrpower": _st("1250", "W"),
+        "sensor.boiler_nrgconscomptotal": _st("1000", "kWh"),
+        "sensor.boiler_auxelecheatnrgconstotal": _st("100", "kWh"),
+        "sensor.boiler_nrgsupptotal": _st("3300", "kWh"),
+        "sensor.boiler_curflowtemp": _st("30", "°C"),
+        "sensor.boiler_rettemp": _st("25", "°C"),
+        "sensor.boiler_hptc0": _st("23.5", "°C", friendly_name="ems-esp Boiler Kältemittelrücklauf (TC0)"),
+    }
+    hp = compute.build(states, cfg, True)["hp"]
+    assert hp["power"] == 1250
+    assert hp["cop"] == 3.0  # 3300 / (1000 + 100)
+    assert hp["delta_t"] == 5.0
+    assert hp["circuit"] == [{"label": "Kältemittelrücklauf (TC0)", "value": 23.5, "unit": "°C"}]
+
+
+def test_old_settings_file_gets_new_entity_defaults(tmp_path):
+    (tmp_path / "settings.yaml").write_text("display:\n  theme: oled\nentities:\n  pv_power: sensor.x\n", encoding="utf-8")
+    cfg = Settings(tmp_path).get()
+    assert cfg["display"]["theme"] == "oled"
+    assert cfg["entities"]["pv_power"] == "sensor.x"
+    assert cfg["entities"]["heatpump_return_temp"] == "sensor.boiler_rettemp"
