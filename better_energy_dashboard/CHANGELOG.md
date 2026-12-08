@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.1.4
+
+- Die installierte Version steht oben rechts in der Oberfläche und unter `/api/health`.
+
 ## 0.1.3
 
 - Die Oberfläche wird nicht mehr zwischengespeichert, Updates erscheinen sofort nach dem Neuladen.

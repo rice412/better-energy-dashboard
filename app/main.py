@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import os
 import logging
 
 from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
@@ -74,7 +75,7 @@ async def no_cache(request, call_next):
 
 @app.get("/api/health")
 async def health() -> dict:
-    return {"ok": True, "ha_connected": ha.connected, "entities": len(ha.states)}
+    return {"ok": True, "version": os.environ.get("BED_VERSION", "dev"), "ha_connected": ha.connected, "entities": len(ha.states)}
 
 
 @app.get("/api/state")
