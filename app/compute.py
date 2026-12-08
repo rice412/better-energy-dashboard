@@ -135,7 +135,20 @@ LIMITS: dict[str, tuple[float, float]] = {
     "number.boiler_wwdisinfectiontemp": (60, 70),   # unter 60 °C wirkt die Desinfektion nicht mehr
     "number.boiler_wwhyston": (-10, 0),
     "number.boiler_wwhystoff": (-5, 5),
+    # Wallbox: nie mehr als 16 A (11 kW), nie weniger als 6 A
+    "input_number.lastmanagement_wallbox_max_strom": (6, 16),
+    "input_number.lastmanagement_wallbox_max_ladepreis": (-20, 80),
+    "input_number.lastmanagement_wallbox_min_pv_uberschuss": (0, 11000),
+    "input_number.lastmanagement_wallbox_ein_verzogerung": (0, 30),
+    "input_number.lastmanagement_wallbox_aus_verzogerung": (0, 60),
 }
+
+# Ladeeinstellungen der Wallbox: Schlüssel in settings.yaml (entities.wallbox_ctl_*) -> Name in der Oberfläche.
+WALLBOX_CTL = ("aktiv", "sofort", "max_strom", "max_preis", "min_pv", "ein", "aus")
+
+
+def wallbox_control_ids(e: dict) -> list[str]:
+    return [i for k in WALLBOX_CTL for i in _ids(e.get(f"wallbox_ctl_{k}"))]
 
 
 def _label(st: dict | None, fallback: str) -> str:
@@ -163,7 +176,7 @@ def control_spec(eid: str, st: dict | None) -> dict | None:
     spec: dict[str, Any] = {"id": eid, "domain": domain, "label": _label(st, eid), "state": str(st.get("state")), "upd": _epoch(st.get("last_updated"))}
     if domain == "select":
         spec["options"] = list(attrs.get("options") or [])
-    elif domain == "number":
+    elif domain in ("number", "input_number"):
         lo = float(attrs.get("min", 0))
         hi = float(attrs.get("max", 100))
         if eid in LIMITS:
@@ -295,6 +308,8 @@ def build(states: dict, cfg: dict, connected: bool) -> dict:
             "pv_forecast_tomorrow": rnd(energy_kwh(states, e["pv_forecast_tomorrow"]), 1),
         },
         "wallbox": {
+            "ctl": {k: control_spec(i, states.get(i)) for k in WALLBOX_CTL for i in _ids(e.get(f"wallbox_ctl_{k}"))[:1]},
+            "enabled": flag(states, e["wallbox_freigabe"]),
             "plugged": plugged,
             "charging": wb_active,
             "session_kwh": rnd(energy_kwh(states, e["wallbox_session_energy"]), 1),
@@ -303,6 +318,7 @@ def build(states: dict, cfg: dict, connected: bool) -> dict:
             "auto_on": flag(states, e["wallbox_automation"]),
         },
         "car": {
+            **{k: cfg["car"][k] for k in ("name", "battery_kwh", "target_soc", "ready_by")},
             "soc": rnd(number(states, e["car_soc"]), 0),
             "range_km": rnd(number(states, e["car_range"]), 0),
             "charging": flag(states, e["car_charging"]),

@@ -356,3 +356,46 @@ def test_settings_update_keeps_new_defaults_alive(tmp_path):
     assert "heatpump_controls" not in text                    # Standardwerte werden nicht eingefroren
     assert "limit_ct: 22" in text and "theme: oled" in text
     assert "number.boiler_wwecooff" in Settings(tmp_path).get()["entities"]["heatpump_controls"]
+
+
+def test_wallbox_controls_work_with_limits_and_whitelist():
+    import asyncio
+    from app import control
+    states = {
+        "input_number.lastmanagement_wallbox_max_strom": _st(10, "A", min=1, max=32, step=1),
+        "input_number.lastmanagement_wallbox_max_ladepreis": _st(35, "ct", min=0, max=100, step=0.5),
+        "input_boolean.lastmanagement_wallbox_sofortladen": _st("off"),
+        "input_boolean.lastmanagement_wallbox_freigabe": _st("off"),
+    }
+    ha = _FakeHA(states)
+    cfg = copy.deepcopy(DEFAULTS)
+    asyncio.run(control.apply(ha, cfg, "input_number.lastmanagement_wallbox_max_strom", 14))
+    asyncio.run(control.apply(ha, cfg, "input_boolean.lastmanagement_wallbox_sofortladen", True))
+    assert ha.calls == [
+        ("input_number", "set_value", {"entity_id": "input_number.lastmanagement_wallbox_max_strom", "value": 14}),
+        ("input_boolean", "turn_on", {"entity_id": "input_boolean.lastmanagement_wallbox_sofortladen"}),
+    ]
+    with pytest.raises(control.ControlError) as e:  # mehr als 16 A (11 kW) geht nie
+        asyncio.run(control.apply(ha, cfg, "input_number.lastmanagement_wallbox_max_strom", 20))
+    assert e.value.status == 422
+    with pytest.raises(control.ControlError) as e:  # die Freigabe setzt nur die Automation
+        asyncio.run(control.apply(ha, cfg, "input_boolean.lastmanagement_wallbox_freigabe", True))
+    assert e.value.status == 403
+
+
+def test_car_settings_validation():
+    assert validate({"car": {"target_soc": 90, "ready_by": "07:30", "battery_kwh": 77, "name": "Tavascan"}})["car"]["ready_by"] == "07:30"
+    for bad in ({"target_soc": 10}, {"ready_by": "25:00"}, {"ready_by": "8:00"}, {"battery_kwh": 0}, {"name": ""}, {"nope": 1}):
+        with pytest.raises(ValueError):
+            validate({"car": bad})
+
+
+def test_old_wallbox_defaults_in_file_are_replaced(tmp_path):
+    # Eine ältere Installation hat die damaligen Standardwerte in die Datei geschrieben.
+    (tmp_path / "settings.yaml").write_text(
+        "entities:\n  wallbox_power: sensor.keba_p30_charging_power\n  wallbox_plugged: binary_sensor.26952922_stecker\n"
+        "  wallbox_max_current: sensor.mein_eigener\n", encoding="utf-8")
+    e = Settings(tmp_path).get()["entities"]
+    assert e["wallbox_power"] == "sensor.keba_modbus_ladeleistung"
+    assert e["wallbox_plugged"] == "binary_sensor.keba_modbus_stecker"
+    assert e["wallbox_max_current"] == "sensor.mein_eigener"   # eigene Werte bleiben

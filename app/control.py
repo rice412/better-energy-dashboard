@@ -5,7 +5,7 @@ import logging
 import math
 from typing import Any
 
-from .compute import _ids, control_spec
+from .compute import _ids, control_spec, wallbox_control_ids
 from .ha import HAClient
 
 log = logging.getLogger("bed.control")
@@ -21,18 +21,19 @@ class ControlError(Exception):
 async def apply(ha: HAClient, cfg: dict, entity_id: str, value: Any) -> dict:
     if not cfg["system"].get("control_enabled", True):
         raise ControlError(403, "Steuerung ist in den Einstellungen ausgeschaltet")
-    if entity_id not in _ids(cfg["entities"].get("heatpump_controls")):
+    allowed = _ids(cfg["entities"].get("heatpump_controls")) + wallbox_control_ids(cfg["entities"])
+    if entity_id not in allowed:
         raise ControlError(403, "Dieser Regler ist nicht freigegeben")
     st = ha.states.get(entity_id)
     if st is None or str(st.get("state", "")).lower() == "unavailable":
         raise ControlError(409, "Regler ist in Home Assistant gerade nicht verfügbar")
     spec = control_spec(entity_id, st)
     domain = spec["domain"]
-    if domain == "switch":
+    if domain in ("switch", "input_boolean"):
         if not isinstance(value, bool):
             raise ControlError(422, "Schalter erwartet true oder false")
         service, data = ("turn_on" if value else "turn_off"), {"entity_id": entity_id}
-    elif domain == "number":
+    elif domain in ("number", "input_number"):
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
             raise ControlError(422, "Zahl erwartet")
         if not spec["min"] <= value <= spec["max"]:
