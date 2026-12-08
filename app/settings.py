@@ -91,6 +91,8 @@ DEFAULTS: dict[str, Any] = {
         "heatpump_ww_temp": "sensor.boiler_hptw1",
         "heatpump_ww_temp_internal": "sensor.boiler_wwcurtemp",
         "heatpump_ww_setpoint": "number.boiler_wwseltemp",
+        "heatpump_ww_target": "sensor.boiler_wwsettemp",       # Ziel des laufenden Ladevorgangs, 0 = kein Ladevorgang
+        "heatpump_ww_program": "select.thermostat_wwmode",     # Betriebsart Warmwasser am Regler
         "heatpump_ww_charging": "binary_sensor.boiler_wwcharging",
         "heatpump_heating_active": "binary_sensor.boiler_heatingactive",
         "heatpump_aux_status": "sensor.boiler_auxheaterstatus",
@@ -113,6 +115,10 @@ DEFAULTS: dict[str, Any] = {
             "select.boiler_silentmode", "number.boiler_silentfrom", "number.boiler_silentto", "select.boiler_hppumpmode",
             "switch.boiler_auxheateroff", "select.boiler_auxheatrmode", "select.boiler_maxheatheat",
             "select.boiler_maxheatcomp", "select.boiler_wwmaxheat",
+            # Warmwasser-Modi: Komfort, ECO, ECO+, Sonstiges, Hysterese
+            "number.boiler_wwcomfoff", "number.boiler_wwecooff", "number.boiler_wwtempecoplus", "number.boiler_wwecoplusoff",
+            "number.boiler_wwmaxtemp", "number.boiler_wwseltempsingle", "number.boiler_wwdisinfectiontemp",
+            "number.boiler_wwhyston", "number.boiler_wwhystoff",
         ],
     },
 }
@@ -269,5 +275,11 @@ class Settings:
             if merged["ww_auto"]["boost_temp"] < merged["ww_auto"]["base_temp"]:
                 raise ValueError("ww_auto: boost_temp muss mindestens so hoch wie base_temp sein")
             self._data = merged
-            self._write(self._data)
+            # In die Datei kommt nur, was schon dort stand oder jetzt geändert wurde. So bleiben
+            # neue Standardwerte (z. B. weitere freigegebene Regler) nach einem Update wirksam.
+            try:
+                raw = yaml.safe_load(self.path.read_text(encoding="utf-8")) or {}
+            except (OSError, yaml.YAMLError):
+                raw = copy.deepcopy(DEFAULTS)
+            self._write(_merge(raw if isinstance(raw, dict) else {}, clean))
             return copy.deepcopy(self._data)

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import time
+from datetime import datetime
 from typing import Any
 
 _BAD = {"", "unknown", "unavailable", "none"}
@@ -125,6 +126,15 @@ LIMITS: dict[str, tuple[float, float]] = {
     "number.boiler_hpmaxpower": (20, 100),
     "number.boiler_silentfrom": (0, 1425),
     "number.boiler_silentto": (0, 1425),
+    "number.boiler_wwcomfoff": (40, 65),
+    "number.boiler_wwecooff": (40, 65),
+    "number.boiler_wwtempecoplus": (30, 60),
+    "number.boiler_wwecoplusoff": (40, 65),
+    "number.boiler_wwmaxtemp": (50, 65),
+    "number.boiler_wwseltempsingle": (40, 65),
+    "number.boiler_wwdisinfectiontemp": (60, 70),   # unter 60 °C wirkt die Desinfektion nicht mehr
+    "number.boiler_wwhyston": (-10, 0),
+    "number.boiler_wwhystoff": (-5, 5),
 }
 
 
@@ -136,13 +146,21 @@ def _label(st: dict | None, fallback: str) -> str:
     return name
 
 
+def _epoch(iso: Any) -> int | None:
+    """Zeitpunkt der letzten Aktualisierung eines Werts in Home Assistant (Sekunden)."""
+    try:
+        return int(datetime.fromisoformat(str(iso).replace("Z", "+00:00")).timestamp())
+    except ValueError:
+        return None
+
+
 def control_spec(eid: str, st: dict | None) -> dict | None:
     """Beschreibung eines Reglers für die Oberfläche, mit den wirksamen Grenzen."""
     if st is None:
         return None
     attrs = st.get("attributes") or {}
     domain = eid.split(".", 1)[0]
-    spec: dict[str, Any] = {"id": eid, "domain": domain, "label": _label(st, eid), "state": str(st.get("state"))}
+    spec: dict[str, Any] = {"id": eid, "domain": domain, "label": _label(st, eid), "state": str(st.get("state")), "upd": _epoch(st.get("last_updated"))}
     if domain == "select":
         spec["options"] = list(attrs.get("options") or [])
     elif domain == "number":
@@ -176,6 +194,8 @@ def _hp_block(states: dict, e: dict, hp_power: float | None) -> dict:
         "ww_temp_internal": r(number(states, e["heatpump_ww_temp_internal"]), 1),
         "ww_setpoint": r(number(states, e["heatpump_ww_setpoint"]), 0),
         "ww_charging": flag(states, e["heatpump_ww_charging"]),
+        "ww_target": r(number(states, e["heatpump_ww_target"]), 0),
+        "ww_program": text(states, e["heatpump_ww_program"]),
         "heating_active": flag(states, e["heatpump_heating_active"]),
         "aux": text(states, e["heatpump_aux_status"]),
         "silent": text(states, e["heatpump_silent_mode"]),

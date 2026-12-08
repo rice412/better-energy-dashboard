@@ -337,3 +337,22 @@ def test_guard_closes_websockets_from_outside():
     seen, sent = _call_guard("192.168.1.50", kind="websocket")
     assert seen == [] and sent == [{"type": "websocket.close", "code": 1008}]
     assert _call_guard("172.30.32.2", kind="lifespan")[0] == ["durchgelassen"]
+
+
+def test_new_ww_limits_and_stale_stamp():
+    spec = compute.control_spec("number.boiler_wwdisinfectiontemp", {
+        "state": "65", "last_updated": "2026-12-08T13:39:32.293142+00:00",
+        "attributes": {"min": 0, "max": 254, "step": 1, "unit_of_measurement": "°C"}})
+    assert (spec["min"], spec["max"]) == (60, 70)           # nie unter 60 °C (Desinfektion)
+    assert spec["upd"] == 1796737172
+
+
+def test_settings_update_keeps_new_defaults_alive(tmp_path):
+    # Datei aus einer älteren Version: enthält die Freigabeliste nicht
+    (tmp_path / "settings.yaml").write_text("display:\n  theme: oled\n", encoding="utf-8")
+    st = Settings(tmp_path)
+    st.update({"ww_auto": {"limit_ct": 22}})
+    text = (tmp_path / "settings.yaml").read_text(encoding="utf-8")
+    assert "heatpump_controls" not in text                    # Standardwerte werden nicht eingefroren
+    assert "limit_ct: 22" in text and "theme: oled" in text
+    assert "number.boiler_wwecooff" in Settings(tmp_path).get()["entities"]["heatpump_controls"]
