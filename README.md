@@ -68,3 +68,9 @@ Aufbau: `app/` (Server: HA-Verbindung, Berechnung, Einstellungen), `web/` (Oberf
 ## Eigenes Foto der Wärmepumpe
 
 Lege eine Datei `waermepumpe.jpg` (oder `.png`, `.webp`) in den Konfigurationsordner der App (dort, wo auch `settings.yaml` liegt). Sie ersetzt auf der Seite „Wärmepumpe“ die Zeichnung. Zum Entfernen die Datei löschen.
+
+## Steuerung der Wärmepumpe
+
+Der Reiter „Steuerung“ unter „Wärmepumpe“ schaltet über Home Assistant. Freigegeben ist nur, was unter `entities.heatpump_controls` in `settings.yaml` steht; Temperaturen und Leistung bleiben in festen Grenzen, und riskante Änderungen fragen vorher nach. Mit `system.control_enabled: false` zeigt die App nur an.
+
+Hinweis: Die App hat keine eigene Anmeldung. Als HA-App ist sie nur über die HA-Oberfläche (Ingress) erreichbar. Wer den Port 8099 freigibt oder die App als Container im Heimnetz betreibt, sollte `control_enabled` ausschalten oder den Zugriff auf den Port einschränken.

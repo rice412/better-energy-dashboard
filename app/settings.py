@@ -26,6 +26,8 @@ DEFAULTS: dict[str, Any] = {
     },
     "system": {
         "pv_kwp": 11.1,
+        # false = die App zeigt nur an und schaltet nichts
+        "control_enabled": True,
     },
     # Zuordnung der Home-Assistant-Entities. Ein Eintrag kann auch eine Liste sein,
     # die Werte werden dann addiert (z. B. zwei Prognose-Strings Ost und West).
@@ -91,16 +93,19 @@ DEFAULTS: dict[str, Any] = {
         "heatpump_heat_ww": "sensor.boiler_nrgsuppww",
         "heatpump_starts": "sensor.boiler_totalcompstarts",
         "heatpump_runtime": "sensor.boiler_uptimetotal",
-        # Kältekreis und Sensoren (Liste, Beschriftung kommt aus Home Assistant)
-        "heatpump_circuit": [
-            "sensor.boiler_hptc0", "sensor.boiler_hptc1", "sensor.boiler_hptc3", "sensor.boiler_hptr1",
-            "sensor.boiler_hptr3", "sensor.boiler_hptr4", "sensor.boiler_hptr5", "sensor.boiler_hptr6",
-            "sensor.boiler_hpta4", "sensor.boiler_hptl2", "sensor.boiler_hpph1", "sensor.boiler_hppl1",
-            "sensor.boiler_hpcircspd", "sensor.boiler_heatingpumpmod", "sensor.boiler_hp4way", "sensor.boiler_hpbrinepumpspd",
+        # Steuerung: nur diese Entities darf die App schalten (Freigabeliste)
+        "heatpump_controls": [
+            "switch.boiler_wwactivated", "switch.boiler_wwonetime", "number.boiler_wwseltemp",
+            "number.boiler_wwseltemplow", "select.boiler_wwcomfort1",
+            "switch.boiler_heatingactivated", "number.boiler_selflowtemp", "number.boiler_hpmaxpower",
+            "select.boiler_silentmode", "number.boiler_silentfrom", "number.boiler_silentto", "select.boiler_hppumpmode",
+            "switch.boiler_auxheateroff", "select.boiler_auxheatrmode", "select.boiler_maxheatheat",
+            "select.boiler_maxheatcomp", "select.boiler_wwmaxheat",
         ],
     },
 }
 
+_OBSOLETE = ("heatpump_circuit",)
 _ENTITY_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
 _COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -172,6 +177,10 @@ def validate(patch: Any) -> dict:
             elif section == "system":
                 if key == "pv_kwp":
                     clean[key] = _num(val, 0, 1000, key)
+                elif key == "control_enabled":
+                    if not isinstance(val, bool):
+                        raise ValueError("control_enabled: true oder false")
+                    clean[key] = val
         out[section] = clean
     return out
 
@@ -197,6 +206,8 @@ class Settings:
             return
         try:
             raw = yaml.safe_load(self.path.read_text(encoding="utf-8")) or {}
+            for gone in _OBSOLETE:  # Felder aus älteren Versionen ignorieren
+                (raw.get("entities") or {}).pop(gone, None)
             data = _merge(DEFAULTS, validate(raw))
         except (OSError, yaml.YAMLError, ValueError) as exc:
             # Kaputte Datei: weiter mit den letzten guten Werten.

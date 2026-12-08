@@ -12,7 +12,7 @@ from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import compute, config, history, hp_history
+from . import compute, config, control, history, hp_history
 from .ha import HAClient
 from .settings import Settings
 
@@ -94,6 +94,18 @@ async def day_history() -> dict:
     except Exception as exc:  # noqa: BLE001
         log.warning("Verlauf nicht lesbar: %s", exc)
         raise HTTPException(502, "Verlauf nicht lesbar") from exc
+
+
+@app.post("/api/control")
+async def post_control(payload: dict = Body(...)) -> dict:
+    if not ha.connected:
+        raise HTTPException(503, "Home Assistant nicht verbunden")
+    try:
+        result = await control.apply(ha, settings.get(), str(payload.get("entity_id", "")), payload.get("value"))
+    except control.ControlError as exc:
+        raise HTTPException(exc.status, exc.message) from exc
+    ha.changed.set()
+    return result
 
 
 @app.get("/api/hp/day")

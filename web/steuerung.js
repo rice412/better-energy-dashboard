@@ -1,0 +1,163 @@
+import { esc, fmt } from './util.js';
+
+// Anordnung und deutsche Beschriftung der Regler. Welche Regler es überhaupt gibt,
+// bestimmt die Freigabeliste heatpump_controls in settings.yaml.
+const GROUPS = [
+  ['Warmwasser', ['switch.boiler_wwactivated', 'number.boiler_wwseltemp', 'number.boiler_wwseltemplow', 'select.boiler_wwcomfort1', 'switch.boiler_wwonetime']],
+  ['Heizen', ['switch.boiler_heatingactivated', 'number.boiler_selflowtemp', 'number.boiler_hpmaxpower']],
+  ['Silentmodus und Betrieb', ['select.boiler_silentmode', 'number.boiler_silentfrom', 'number.boiler_silentto', 'select.boiler_hppumpmode']],
+  ['Zusatzheizer (Heizstab)', ['switch.boiler_auxheateroff', 'select.boiler_auxheatrmode', 'select.boiler_maxheatheat', 'select.boiler_maxheatcomp', 'select.boiler_wwmaxheat']],
+];
+
+const TEXT = {
+  'switch.boiler_wwactivated': ['Warmwasserbereitung', 'aus = kein Warmwasser'],
+  'number.boiler_wwseltemp': ['Solltemperatur', 'Normaler Betrieb'],
+  'number.boiler_wwseltemplow': ['Reduzierte Solltemperatur', 'Eco und Absenkung'],
+  'select.boiler_wwcomfort1': ['Komfort-Modus', ''],
+  'switch.boiler_wwonetime': ['Einmalladung', 'lädt den Speicher einmal auf'],
+  'switch.boiler_heatingactivated': ['Heizbetrieb', 'aus = keine Heizung'],
+  'number.boiler_selflowtemp': ['Vorlauf-Solltemperatur', 'gewählte Vorlauftemperatur'],
+  'number.boiler_hpmaxpower': ['Max. Kompressorleistung', 'Begrenzung der Leistung'],
+  'select.boiler_silentmode': ['Silentmodus', 'leiser Betrieb mit weniger Leistung'],
+  'number.boiler_silentfrom': ['Silentmodus von', 'Uhrzeit'],
+  'number.boiler_silentto': ['Silentmodus bis', 'Uhrzeit'],
+  'select.boiler_hppumpmode': ['Pumpenmodus', ''],
+  'switch.boiler_auxheateroff': ['Zusatzheizer gesperrt', 'an = Heizstab ist gesperrt'],
+  'select.boiler_auxheatrmode': ['Zusatzheizer-Modus', ''],
+  'select.boiler_maxheatheat': ['Heizstab-Limit Heizen', 'maximale Leistung'],
+  'select.boiler_maxheatcomp': ['Heizstab-Limit mit Kompressor', 'maximale Leistung'],
+  'select.boiler_wwmaxheat': ['Heizstab-Limit Warmwasser', 'maximale Leistung'],
+};
+
+const name = (c) => (TEXT[c.id] ? TEXT[c.id][0] : c.label);
+const hint = (c) => (TEXT[c.id] ? TEXT[c.id][1] : '');
+const pad = (n) => String(n).padStart(2, '0');
+
+function decimals(step) {
+  const s = String(step);
+  return s.includes('.') ? s.split('.')[1].length : 0;
+}
+
+/** Wert eines Reglers als Text (Zeit-Regler in Minuten werden zu hh:mm). */
+export function valueText(c, v) {
+  if (v == null || Number.isNaN(Number(v))) return '–';
+  if (c.unit === 'min') {
+    const m = Math.round(Number(v)) % 1440;
+    return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+  }
+  return `${fmt(Number(v), decimals(c.step))}${c.unit ? ' ' + c.unit : ''}`;
+}
+
+/** Rückfrage vor Änderungen mit Folgen für Komfort oder Stromkosten. */
+function confirmFor(c, value) {
+  if (c.id === 'switch.boiler_heatingactivated' && value === false) return ['Heizbetrieb ausschalten?', 'Das Haus wird dann nicht mehr geheizt.'];
+  if (c.id === 'switch.boiler_wwactivated' && value === false) return ['Warmwasserbereitung ausschalten?', 'Es wird dann kein Warmwasser mehr bereitet.'];
+  if (c.id === 'switch.boiler_auxheateroff' && value === false) return ['Zusatzheizer freigeben?', 'Der Heizstab kann dann viel Strom verbrauchen.'];
+  if (/^select\.boiler_(maxheat|wwmaxheat)/.test(c.id)) {
+    const num = (s) => parseFloat(String(s));
+    if (num(value) > num(c.state)) return ['Heizstab-Limit erhöhen?', `Von ${c.state} auf ${value}. Der Heizstab kann dann mehr Strom verbrauchen.`];
+  }
+  return null;
+}
+
+function describe(c, value) {
+  if (c.domain === 'switch') return `${name(c)}: ${value ? 'ein' : 'aus'}`;
+  if (c.domain === 'number') return `${name(c)}: ${valueText(c, value)}`;
+  return `${name(c)}: ${value}`;
+}
+
+// --- Anzeige ----------------------------------------------------------------------------
+
+const btn = 'border:0;border-radius:10px;font-weight:600;white-space:nowrap';
+
+function row(c, U, locked) {
+  const busy = U.ctlBusy === c.id;
+  const dis = locked || busy ? 'disabled' : '';
+  let ctl = '';
+  if (c.domain === 'switch') {
+    const on = c.state === 'on';
+    ctl = `<button type="button" data-act="ctl:toggle" data-id="${c.id}" ${dis} role="switch" aria-checked="${on}" aria-label="${esc(name(c))}" style="flex:none;width:52px;height:30px;border-radius:15px;border:0;padding:3px;display:flex;align-items:center;justify-content:${on ? 'flex-end' : 'flex-start'};background:${on ? 'var(--accent)' : 'var(--track, rgba(255,255,255,.14))'}"><i style="width:24px;height:24px;border-radius:50%;background:#fff;display:block"></i></button>`;
+  } else if (c.domain === 'number') {
+    const cur = Number(c.state);
+    const draft = U.drafts[c.id];
+    const shown = draft != null ? draft : cur;
+    const changed = draft != null && draft !== cur;
+    const sb = `${btn};width:36px;height:36px;font-size:20px;background:var(--tile);color:var(--text)`;
+    ctl = `<div style="display:flex;align-items:center;gap:6px;flex:none">
+<button type="button" data-act="ctl:step" data-id="${c.id}" data-dir="-1" ${dis} aria-label="weniger" style="${sb}">−</button>
+<span class="num" style="min-width:64px;text-align:center;font-size:16px;color:${changed ? 'var(--accent)' : 'var(--text)'}">${valueText(c, shown)}</span>
+<button type="button" data-act="ctl:step" data-id="${c.id}" data-dir="1" ${dis} aria-label="mehr" style="${sb}">+</button>
+${changed ? `<button type="button" data-act="ctl:apply" data-id="${c.id}" ${dis} style="${btn};height:36px;padding:0 11px;font-size:12px;background:var(--accent);color:#08121c">Setzen</button><button type="button" data-act="ctl:reset" data-id="${c.id}" aria-label="Verwerfen" style="${btn};height:36px;width:26px;padding:0;background:transparent;color:var(--mute)">×</button>` : ''}
+</div>`;
+  } else {
+    const opts = (c.options || []).map((o) => {
+      const on = o === c.state;
+      return `<button type="button" data-act="ctl:pick" data-id="${c.id}" data-val="${esc(o)}" ${dis} aria-pressed="${on}" style="${btn};height:32px;padding:0 11px;font-size:12px;background:${on ? 'var(--accent)' : 'var(--tile)'};color:${on ? '#08121c' : 'var(--soft)'}">${esc(o)}</button>`;
+    }).join('');
+    return `<div style="display:flex;flex-direction:column;gap:6px;padding:7px 0;border-top:1px solid var(--line);opacity:${busy ? 0.6 : 1}">
+<div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:13px;font-weight:600">${esc(name(c))}</span><span class="k">${esc(hint(c))}</span></div>
+<div style="display:flex;flex-wrap:wrap;gap:5px">${opts}</div></div>`;
+  }
+  return `<div style="display:flex;align-items:center;gap:10px;min-height:48px;padding:5px 0;border-top:1px solid var(--line);opacity:${busy ? 0.6 : 1}">
+<div style="display:flex;flex-direction:column;min-width:0;flex:1"><span style="font-size:13px;font-weight:600">${esc(name(c))}</span><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(hint(c))}</span></div>${ctl}</div>`;
+}
+
+export function controlHtml(S, U) {
+  const list = S.hp?.controls || [];
+  const byId = Object.fromEntries(list.map((c) => [c.id, c]));
+  const enabled = S.control?.enabled !== false;
+  const locked = !enabled || !U.wsOpen;
+  // Spalte 1 Warmwasser, Spalte 2 Heizen über Silentmodus, Spalte 3 Zusatzheizer
+  const place = ['grid-column:1;grid-row:1/3', 'grid-column:2;grid-row:1', 'grid-column:2;grid-row:2', 'grid-column:3;grid-row:1/3'];
+  const cards = GROUPS.map(([title, ids], gi) => {
+    const rows = ids.map((id) => byId[id]).filter(Boolean).map((c) => row(c, U, locked)).join('');
+    if (!rows) return '';
+    return `<section class="card" style="${place[gi]};display:flex;flex-direction:column;gap:2px;min-height:0;overflow:hidden"><span class="lbl" style="margin-bottom:4px">${title}</span>${rows}</section>`;
+  }).join('');
+  const extra = list.filter((c) => !GROUPS.some(([, ids]) => ids.includes(c.id)));
+  const more = extra.length ? `<section class="card" style="grid-column:1/-1;display:flex;flex-direction:column;gap:2px"><span class="lbl" style="margin-bottom:4px">Weitere</span>${extra.map((c) => row(c, U, locked)).join('')}</section>` : '';
+  const banner = !enabled
+    ? '<div style="padding:10px 14px;border-radius:12px;background:rgba(245,183,59,.12);color:#F5B73B;font-size:13px">Die Steuerung ist ausgeschaltet (<code>system.control_enabled</code> in settings.yaml). Die Werte werden nur angezeigt.</div>'
+    : '';
+  const empty = !list.length ? '<section class="card" style="grid-column:1/-1;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:14px">Keine Regler gefunden. Prüfe die Liste heatpump_controls in settings.yaml.</section>' : '';
+  let modal = '';
+  if (U.confirm) {
+    modal = `<div style="position:absolute;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center"><div role="alertdialog" aria-label="${esc(U.confirm.title)}" class="card" style="width:420px;display:flex;flex-direction:column;gap:12px;padding:20px"><b style="font-size:17px">${esc(U.confirm.title)}</b><span style="font-size:14px;line-height:1.5;color:var(--soft)">${esc(U.confirm.text)}</span><div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" data-act="ctl:cancel" style="${btn};height:40px;padding:0 18px;background:var(--tile);color:var(--text)">Abbrechen</button><button type="button" data-act="ctl:confirm" style="${btn};height:40px;padding:0 18px;background:var(--accent);color:#08121c">Ja, ändern</button></div></div></div>`;
+  }
+  return `<div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:12px">${banner}
+<div style="flex:1 1 0;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:14px">${cards}${more}${empty}</div>${modal}</div>`;
+}
+
+/** Meldung über die letzte Änderung, rechts neben den Reitern. */
+export function controlNote(U) {
+  if (U.ctlErr && Date.now() - U.ctlErr.at < 15000) return `<span class="pill" style="margin-left:auto;background:rgba(239,83,80,.14);color:#EF5350;font-size:12px;padding:6px 12px">Nicht geändert: ${esc(U.ctlErr.text)}</span>`;
+  if (U.lastCtl && Date.now() - U.lastCtl.at < 30000) return `<span class="pill" style="margin-left:auto;background:rgba(61,214,140,.14);color:#3DD68C;font-size:12px;padding:6px 12px">${esc(U.lastCtl.text)} gesetzt</span>`;
+  return '';
+}
+
+// --- Bedienung --------------------------------------------------------------------------
+
+/** Verarbeitet einen Tipp auf einen Regler. send(id, value, text) schickt den Befehl ab. */
+export function controlAction(U, S, op, ds, send) {
+  const c = (S.hp?.controls || []).find((x) => x.id === ds.id);
+  const ask = (value) => {
+    const q = c && confirmFor(c, value);
+    if (q) U.confirm = { id: c.id, value, title: q[0], text: q[1], note: describe(c, value) };
+    else send(c.id, value, describe(c, value));
+  };
+  if (op === 'cancel') { U.confirm = null; return; }
+  if (op === 'confirm') {
+    const q = U.confirm; U.confirm = null;
+    if (q) send(q.id, q.value, q.note);
+    return;
+  }
+  if (!c) return;
+  if (op === 'toggle') ask(c.state !== 'on');
+  else if (op === 'pick') { if (ds.val !== c.state) ask(ds.val); }
+  else if (op === 'step') {
+    const cur = U.drafts[c.id] != null ? U.drafts[c.id] : Number(c.state);
+    const next = Math.min(c.max, Math.max(c.min, Math.round((cur + Number(ds.dir) * c.step) / c.step) * c.step));
+    U.drafts[c.id] = Number(next.toFixed(3));
+  } else if (op === 'reset') delete U.drafts[c.id];
+  else if (op === 'apply') { const v = U.drafts[c.id]; if (v != null) ask(v); }
+}
