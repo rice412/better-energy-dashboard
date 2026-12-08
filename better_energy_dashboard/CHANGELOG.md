@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.1.3
+
+- Die Oberfläche wird nicht mehr zwischengespeichert, Updates erscheinen sofort nach dem Neuladen.
+
 ## 0.1.2
 
 - Energiefluss: durchgehende Linien statt Punkten, dazu ein Lichtstrahl, der in Flussrichtung läuft.
