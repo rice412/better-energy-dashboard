@@ -139,6 +139,7 @@ def test_control_accepts_valid_values():
 
     ha = _FakeHA(_ctl_states())
     cfg = copy.deepcopy(DEFAULTS)
+    cfg["system"]["control_enabled"] = True
     asyncio.run(control.apply(ha, cfg, "number.boiler_wwseltemp", 55))
     asyncio.run(control.apply(ha, cfg, "switch.boiler_wwactivated", False))
     asyncio.run(control.apply(ha, cfg, "select.boiler_silentmode", "an"))
@@ -162,10 +163,16 @@ def test_control_rejects_bad_requests(entity, value, status):
     from app import control
 
     ha = _FakeHA(_ctl_states())
+    cfg = copy.deepcopy(DEFAULTS)
+    cfg["system"]["control_enabled"] = True
     with pytest.raises(control.ControlError) as err:
-        asyncio.run(control.apply(ha, copy.deepcopy(DEFAULTS), entity, value))
+        asyncio.run(control.apply(ha, cfg, entity, value))
     assert err.value.status == status
     assert ha.calls == []
+
+
+def test_control_is_off_by_default():
+    assert DEFAULTS["system"]["control_enabled"] is False
 
 
 def test_control_can_be_switched_off():

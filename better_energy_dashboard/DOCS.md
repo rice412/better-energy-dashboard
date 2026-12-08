@@ -19,3 +19,14 @@ Sie wird beim ersten Start angelegt und enthält die Zuordnung der Entities. Än
 
 Unter `entities:` steht pro Wert die Home-Assistant-Entity. Einheiten (W/kW, Wh/kWh, ct/€) werden
 automatisch erkannt. Mehrere Entities als Liste werden addiert (z. B. Prognose Ost und West).
+
+## Steuerung einschalten
+
+Die Wärmepumpen-Steuerung ist standardmäßig aus, die App zeigt nur an. Zum Einschalten in der `settings.yaml` (HA-Ordner `addon_configs`) eintragen:
+
+```yaml
+system:
+  control_enabled: true
+```
+
+Danach die App neu starten. Lass den Netzwerk-Port leer, solange die Steuerung an ist, denn die App hat keine eigene Anmeldung.

@@ -71,6 +71,6 @@ Lege eine Datei `waermepumpe.jpg` (oder `.png`, `.webp`) in den Konfigurationsor
 
 ## Steuerung der Wärmepumpe
 
-Der Reiter „Steuerung“ unter „Wärmepumpe“ schaltet über Home Assistant. Freigegeben ist nur, was unter `entities.heatpump_controls` in `settings.yaml` steht; Temperaturen und Leistung bleiben in festen Grenzen, und riskante Änderungen fragen vorher nach. Mit `system.control_enabled: false` zeigt die App nur an.
+Der Reiter „Steuerung“ unter „Wärmepumpe“ schaltet über Home Assistant. Freigegeben ist nur, was unter `entities.heatpump_controls` in `settings.yaml` steht; Temperaturen und Leistung bleiben in festen Grenzen, und riskante Änderungen fragen vorher nach. Standardmäßig ist die Steuerung **ausgeschaltet**, die App zeigt nur an. Zum Einschalten in `settings.yaml` `system.control_enabled: true` setzen.
 
-Hinweis: Die App hat keine eigene Anmeldung. Als HA-App ist sie nur über die HA-Oberfläche (Ingress) erreichbar. Wer den Port 8099 freigibt oder die App als Container im Heimnetz betreibt, sollte `control_enabled` ausschalten oder den Zugriff auf den Port einschränken.
+Hinweis: Die App hat keine eigene Anmeldung. Als HA-App ist sie nur über die HA-Oberfläche (Ingress) erreichbar. Wer den Port 8099 freigibt oder die App als Container im Heimnetz betreibt, sollte `control_enabled` ausgeschaltet lassen oder den Zugriff auf den Port einschränken.
