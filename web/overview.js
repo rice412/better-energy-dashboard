@@ -148,7 +148,7 @@ export function overviewHtml(S, H) {
 <div style="flex:0 0 780px;display:flex;flex-direction:column;gap:14px;min-height:0">
 <section aria-label="Heute" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px">${kp}</section>
 <section class="card" style="flex:1 1 0;display:flex;flex-direction:column;gap:8px">
-<div style="display:flex;align-items:center;gap:8px"><span class="lbl">Energiefluss · jetzt</span>${pricePill}<span class="k" style="margin-left:auto">Die Punkte zeigen die Flussrichtung</span></div>
+<div style="display:flex;align-items:center;gap:8px"><span class="lbl">Energiefluss · jetzt</span>${pricePill}<span class="k" style="margin-left:auto">Der Lichtstrahl zeigt die Flussrichtung</span></div>
 <div style="flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center"><div style="width:742px;height:350px;margin:0 auto;position:relative"><div style="position:absolute;left:0;top:0;width:1060px;height:500px;transform:scale(.7);transform-origin:0 0">${flowHtml(S)}</div></div></div>
 </section>
 ${priceCard(S)}
