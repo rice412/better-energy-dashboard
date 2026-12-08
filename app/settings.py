@@ -27,7 +27,7 @@ DEFAULTS: dict[str, Any] = {
     "system": {
         "pv_kwp": 11.1,
         # false = die App zeigt nur an und schaltet nichts
-        "control_enabled": True,
+        "control_enabled": False,
     },
     # Zuordnung der Home-Assistant-Entities. Ein Eintrag kann auch eine Liste sein,
     # die Werte werden dann addiert (z. B. zwei Prognose-Strings Ost und West).
