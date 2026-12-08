@@ -1,0 +1,227 @@
+"""Aus den Home-Assistant-Zuständen den Anzeige-Stand berechnen.
+
+Alle Leistungen in Watt, Energien in kWh, Preise in ct/kWh. Fehlende Werte sind None.
+"""
+from __future__ import annotations
+
+import time
+from typing import Any
+
+_BAD = {"", "unknown", "unavailable", "none"}
+_POWER = {"w": 1.0, "kw": 1000.0, "mw": 1_000_000.0}
+_ENERGY = {"wh": 0.001, "kwh": 1.0, "mwh": 1000.0}
+
+
+def _ids(spec: Any) -> list[str]:
+    if not spec:
+        return []
+    items = spec if isinstance(spec, list) else [spec]
+    return [i for i in items if isinstance(i, str) and i]
+
+
+def _float(st: dict | None) -> float | None:
+    if not st:
+        return None
+    raw = str(st.get("state", "")).strip()
+    if raw.lower() in _BAD:
+        return None
+    try:
+        return float(raw)
+    except ValueError:
+        return None
+
+
+def _unit(st: dict) -> str:
+    return str((st.get("attributes") or {}).get("unit_of_measurement", "")).strip().lower()
+
+
+def _sum(states: dict, spec: Any, factors: dict[str, float] | None = None) -> float | None:
+    total: float | None = None
+    for eid in _ids(spec):
+        st = states.get(eid)
+        n = _float(st)
+        if n is None:
+            continue
+        if factors:
+            n *= factors.get(_unit(st), 1.0)
+        total = (total or 0.0) + n
+    return total
+
+
+def power_w(states: dict, spec: Any) -> float | None:
+    return _sum(states, spec, _POWER)
+
+
+def energy_kwh(states: dict, spec: Any) -> float | None:
+    return _sum(states, spec, _ENERGY)
+
+
+def number(states: dict, spec: Any) -> float | None:
+    return _sum(states, spec)
+
+
+def text(states: dict, spec: Any) -> str | None:
+    for eid in _ids(spec):
+        st = states.get(eid)
+        if st and str(st.get("state", "")).lower() not in _BAD:
+            return str(st["state"])
+    return None
+
+
+def flag(states: dict, spec: Any) -> bool | None:
+    s = text(states, spec)
+    if s is None:
+        return None
+    return s.lower() in ("on", "true", "home", "charging", "connected")
+
+
+def _price_ct(value: float, unit: str) -> float:
+    if "ct" in unit or "cent" in unit:
+        return value
+    if "eur" in unit or "€" in unit or value < 5:
+        return value * 100
+    return value
+
+
+def price_now_ct(states: dict, spec: Any) -> float | None:
+    for eid in _ids(spec):
+        st = states.get(eid)
+        n = _float(st)
+        if n is not None:
+            return round(_price_ct(n, _unit(st)), 2)
+    return None
+
+
+def price_series(states: dict, spec: Any) -> dict:
+    """Liest die Attribute today / tomorrow (Liste aus Zahlen oder {'total': ..})."""
+    out: dict[str, list[float]] = {"today": [], "tomorrow": []}
+    for eid in _ids(spec):
+        st = states.get(eid)
+        if not st:
+            continue
+        attrs = st.get("attributes") or {}
+        unit = str(attrs.get("unit_of_measurement", "")).lower()
+        for key in out:
+            raw = attrs.get(key) or []
+            vals: list[float] = []
+            for item in raw:
+                v = item.get("total") if isinstance(item, dict) else item
+                if isinstance(v, (int, float)):
+                    vals.append(float(v))
+            if vals:
+                factor = 1.0 if ("ct" in unit or "cent" in unit) else 100.0
+                out[key] = [round(v * factor, 2) for v in vals]
+        if out["today"]:
+            break
+    return out
+
+
+def _conn(*values: Any) -> str:
+    if all(v is not None for v in values):
+        return "ok"
+    if any(v is not None for v in values):
+        return "warn"
+    return "bad"
+
+
+def build(states: dict, cfg: dict, connected: bool) -> dict:
+    e = cfg["entities"]
+
+    pv = power_w(states, e["pv_power"])
+    imp = power_w(states, e["grid_import_power"])
+    exp = power_w(states, e["grid_export_power"])
+    chg = power_w(states, e["battery_charge_power"])
+    dis = power_w(states, e["battery_discharge_power"])
+    hp = power_w(states, e["heatpump_power"])
+    wb = power_w(states, e["wallbox_power"])
+
+    house = power_w(states, e["house_power"])
+    if house is None and any(v is not None for v in (pv, imp, dis)):
+        house = max(0.0, (pv or 0) + (imp or 0) + (dis or 0) - (exp or 0) - (chg or 0))
+    rest = None
+    if house is not None:
+        rest = max(0.0, house - (hp or 0) - (wb or 0))
+
+    price = price_now_ct(states, e["price_now"])
+    series = price_series(states, e["price_series"])
+    today = series["today"]
+
+    imp_today = energy_kwh(states, e["grid_import_today"])
+    cost = number(states, e["cost_today"])
+    avg_cost = round(cost / imp_today * 100, 1) if (cost is not None and imp_today) else None
+
+    soc = number(states, e["battery_soc"])
+    plugged = flag(states, e["wallbox_plugged"])
+    charging = flag(states, e["wallbox_charging"])
+    wb_active = (wb or 0) > 50 or bool(charging)
+
+    def rnd(v: float | None, d: int = 0) -> float | None:
+        return None if v is None else round(v, d)
+
+    return {
+        "ts": int(time.time()),
+        "ha_connected": connected,
+        "power": {
+            "pv": rnd(pv),
+            "grid_import": rnd(imp),
+            "grid_export": rnd(exp),
+            "grid": rnd((imp or 0) - (exp or 0)) if (imp is not None or exp is not None) else None,
+            "battery_charge": rnd(chg),
+            "battery_discharge": rnd(dis),
+            "battery": rnd((chg or 0) - (dis or 0)) if (chg is not None or dis is not None) else None,
+            "house": rnd(house),
+            "heatpump": rnd(hp),
+            "wallbox": rnd(wb),
+            "rest": rnd(rest),
+        },
+        "battery": {
+            "soc": rnd(soc, 1),
+            "soh": rnd(number(states, e["battery_soh"]), 0),
+            "kwh": rnd(number(states, e["battery_kwh"]), 2),
+            "min_soc": rnd(number(states, e["battery_min_soc"]), 0),
+            "max_soc": rnd(number(states, e["battery_max_soc"]), 0),
+            "mode": text(states, e["battery_mode"]),
+        },
+        "price": {
+            "now": price,
+            "today": today,
+            "tomorrow": series["tomorrow"],
+        },
+        "energy": {
+            "grid_import_today": rnd(imp_today, 1),
+            "grid_export_today": rnd(energy_kwh(states, e["grid_export_today"]), 1),
+            "house_today": rnd(energy_kwh(states, e["house_energy_today"]), 1),
+            "pv_today": rnd(energy_kwh(states, e["pv_energy_today"]), 1),
+            "cost_today": rnd(cost, 2),
+            "avg_price_ct": avg_cost,
+            "pv_forecast_today": rnd(energy_kwh(states, e["pv_forecast_today"]), 1),
+            "pv_forecast_tomorrow": rnd(energy_kwh(states, e["pv_forecast_tomorrow"]), 1),
+        },
+        "wallbox": {
+            "plugged": plugged,
+            "charging": wb_active,
+            "session_kwh": rnd(energy_kwh(states, e["wallbox_session_energy"]), 1),
+            "total_kwh": rnd(energy_kwh(states, e["wallbox_total_energy"]), 0),
+            "max_current": rnd(number(states, e["wallbox_max_current"]), 0),
+            "auto_on": flag(states, e["wallbox_automation"]),
+        },
+        "car": {
+            "soc": rnd(number(states, e["car_soc"]), 0),
+            "range_km": rnd(number(states, e["car_range"]), 0),
+            "charging": flag(states, e["car_charging"]),
+        },
+        "heatpump": {
+            "activity": text(states, e["heatpump_activity"]),
+            "flow_temp": rnd(number(states, e["heatpump_flow_temp"]), 1),
+            "compressor": rnd(number(states, e["heatpump_compressor"]), 0),
+            "outdoor_temp": rnd(number(states, e["outdoor_temp"]), 1),
+        },
+        "system": {"pv_kwp": cfg["system"]["pv_kwp"]},
+        "conns": [
+            {"n": "Home Assistant", "s": "ok" if connected else "bad"},
+            {"n": "FoxESS", "s": _conn(pv, soc)},
+            {"n": "KEBA", "s": _conn(plugged)},
+            {"n": "Buderus", "s": _conn(hp)},
+            {"n": "Tibber", "s": _conn(price)},
+        ],
+    }

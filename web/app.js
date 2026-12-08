@@ -1,0 +1,117 @@
+import { esc, render } from './util.js';
+import { overviewHtml } from './overview.js';
+
+const DESIGN_W = 1280;
+const DESIGN_H = 800;
+
+// Relative Adressen, damit es auch hinter dem HA-Ingress (Unterpfad) funktioniert.
+const base = location.pathname.endsWith('/') ? location.pathname : location.pathname + '/';
+const api = (p) => base + p;
+
+const NAV = [
+  ['uebersicht', 'Übersicht', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'],
+  ['auto', 'Auto', 'M3 16v-3l2-5h14l2 5v3M3 16h18M7 19v-3M17 19v-3'],
+  ['waermepumpe', 'Wärmepumpe', 'M12 3c3 4 6 6 6 10a6 6 0 0 1-12 0c0-4 3-6 6-10z'],
+  ['einstellungen', 'Einstellungen', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'],
+];
+
+const SOON = {
+  auto: 'Fahrzeug, Ladevorschau mit PV-Prognose und alle Ladeeinstellungen.',
+  waermepumpe: 'Live-Werte, Statistik, Warmwasser nach Strompreis und alle Einstellungen.',
+  einstellungen: 'Themes, Displayprofile und die Zuordnung der Home-Assistant-Entities.',
+};
+
+const ui = { S: null, H: null, wsOpen: false };
+const $top = document.getElementById('top');
+const $view = document.getElementById('view');
+const $stage = document.getElementById('stage');
+
+const route = () => {
+  const r = (location.hash || '').replace(/^#\/?/, '');
+  return NAV.some((n) => n[0] === r) ? r : 'uebersicht';
+};
+
+function topHtml(cur) {
+  const tabs = NAV.map(([id, label, d]) => {
+    const on = id === cur;
+    return `<a class="tab" href="#/${id}" aria-current="${on ? 'page' : 'false'}" style="display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:12px;font-size:14px;font-weight:600;background:${on ? 'var(--tile)' : 'transparent'};color:${on ? 'var(--text)' : 'var(--soft)'}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>${label}</a>`;
+  }).join('');
+  const colors = { ok: '#3DD68C', warn: '#F5B73B', bad: '#EF5350' };
+  const conns = (ui.S?.conns || [{ n: 'Home Assistant', s: 'bad' }]).map((c) => {
+    const s = c.n === 'Home Assistant' && !ui.wsOpen ? 'bad' : c.s;
+    return `<span style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute2)"><span style="width:7px;height:7px;border-radius:50%;background:${colors[s]}"></span>${esc(c.n)}</span>`;
+  }).join('');
+  return `<div style="height:52px;display:flex;align-items:center;gap:6px;padding:0 14px;background:var(--bar);border-bottom:1px solid var(--line)">
+<div style="display:flex;align-items:center;gap:10px;margin-right:14px"><span style="width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#5AA9FF,#3DD68C);display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="#0A0E13" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></span><span style="font-weight:700;font-size:15px;white-space:nowrap">Better Energy Dashboard</span></div>
+<nav aria-label="Hauptmenü" style="display:flex;gap:4px">${tabs}</nav>
+<div style="margin-left:auto;display:flex;align-items:center;gap:14px">${conns}</div></div>`;
+}
+
+function viewHtml(cur) {
+  if (!ui.S) {
+    return `<main style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:15px">Verbinde mit Home Assistant …</main>`;
+  }
+  if (cur === 'uebersicht') return overviewHtml(ui.S, ui.H);
+  const [, label] = NAV.find((n) => n[0] === cur);
+  return `<main style="flex:1;display:flex;align-items:center;justify-content:center"><section class="card" style="width:520px;display:flex;flex-direction:column;gap:8px;text-align:center;padding:28px"><span class="lbl">${label}</span><b style="font-size:20px">Kommt als Nächstes</b><span style="font-size:14px;color:var(--soft);line-height:1.5">${SOON[cur]}</span></section></main>`;
+}
+
+let queued = false;
+function draw() {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => {
+    queued = false;
+    const cur = route();
+    render($top, topHtml(cur));
+    render($view, viewHtml(cur));
+  });
+}
+
+// --- Einpassen auf das Display ----------------------------------------------
+function fit() {
+  const s = Math.min(window.innerWidth / DESIGN_W, window.innerHeight / DESIGN_H);
+  $stage.style.transform = `scale(${s})`;
+  $stage.style.left = `${(window.innerWidth - DESIGN_W * s) / 2}px`;
+  $stage.style.top = `${(window.innerHeight - DESIGN_H * s) / 2}px`;
+}
+window.addEventListener('resize', fit);
+window.addEventListener('hashchange', draw);
+fit();
+
+// --- Einstellungen (Theme, Akzent, Animationen) --------------------------------
+async function loadSettings() {
+  try {
+    const cfg = await (await fetch(api('api/settings'))).json();
+    const d = cfg.display || {};
+    document.documentElement.dataset.theme = d.theme || 'nachtblau';
+    document.documentElement.style.setProperty('--accent', d.accent || '');
+    if (!d.accent) document.documentElement.style.removeProperty('--accent');
+    document.body.classList.toggle('no-anim', d.animations === false);
+  } catch { /* Standardwerte bleiben */ }
+}
+
+// --- Live-Daten ----------------------------------------------------------------
+function connect() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const ws = new WebSocket(`${proto}://${location.host}${base}ws`);
+  ws.onopen = () => { ui.wsOpen = true; draw(); };
+  ws.onmessage = (ev) => { ui.S = JSON.parse(ev.data); draw(); };
+  ws.onclose = () => { ui.wsOpen = false; draw(); setTimeout(connect, 2000); };
+  ws.onerror = () => ws.close();
+}
+
+async function loadHistory() {
+  try {
+    const r = await fetch(api('api/history'));
+    if (r.ok) { ui.H = await r.json(); draw(); }
+  } catch { /* beim nächsten Durchlauf erneut */ }
+}
+
+loadSettings();
+connect();
+loadHistory();
+setInterval(loadHistory, 5 * 60 * 1000);
+setInterval(loadSettings, 60 * 1000);
+setInterval(draw, 30 * 1000); // Uhrzeit-Markierung und aktuelle Stunde
+draw();

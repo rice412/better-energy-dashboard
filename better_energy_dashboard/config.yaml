@@ -1,0 +1,30 @@
+name: Better Energy Dashboard
+version: "0.1.0"
+slug: better_energy_dashboard
+description: Energiemanagement-Anzeige für PV, Batterie, Wärmepumpe, Wallbox und Tibber
+url: https://github.com/rice412/better-energy-dashboard
+arch:
+  - amd64
+  - aarch64
+# Fertiges Image aus der GitHub Container Registry, es wird nichts lokal gebaut.
+image: ghcr.io/rice412/better-energy-dashboard
+init: false
+startup: application
+boot: auto
+# Anzeige in der HA-Seitenleiste ohne eigenes Token
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:lightning-bolt
+panel_title: Energie
+# Zugriff auf die Home-Assistant-API über den Supervisor
+homeassistant_api: true
+# Ordner für settings.yaml, in HA sichtbar unter /addon_configs/
+map:
+  - addon_config:rw
+# Optional: direkter Zugriff ohne Ingress, z. B. für eine Webseiten-Karte im Dashboard.
+# Unter "Netzwerk" in der App einen Port eintragen, um das zu aktivieren.
+ports:
+  8099/tcp: null
+ports_description:
+  8099/tcp: Direkter Zugriff auf die Oberfläche (ohne Anmeldung, nur im Heimnetz verwenden)
+watchdog: http://[HOST]:[PORT:8099]/api/health
