@@ -81,6 +81,23 @@ STATES = {s["entity_id"]: s for s in [
     _st("sensor.boiler_nrgsuppww", 20027, "kWh"),
     _st("sensor.boiler_totalcompstarts", 4591),
     _st("sensor.boiler_uptimetotal", 1749597, "min"),
+    _st("switch.boiler_wwactivated", "on", friendly_name="ems-esp Boiler WWK Aktiviert"),
+    _st("switch.boiler_wwonetime", "off", friendly_name="ems-esp Boiler WWK Einmalladung"),
+    _st("number.boiler_wwseltemp", 51, "°C", min=0, max=254, step=1, friendly_name="ems-esp Boiler WWK Gewählte Temperatur"),
+    _st("number.boiler_wwseltemplow", 46, "°C", min=0, max=254, step=1, friendly_name="ems-esp Boiler WWK Ausgewählte untere Temperatur"),
+    _st("select.boiler_wwcomfort1", "gehobener Komfort", options=["gehobener Komfort", "Eco"], friendly_name="ems-esp Boiler WWK Komfort-Modus"),
+    _st("switch.boiler_heatingactivated", "on", friendly_name="ems-esp Boiler Heizbetrieb aktiviert"),
+    _st("number.boiler_selflowtemp", 24, "°C", min=0, max=90, step=1, friendly_name="ems-esp Boiler Gewählte Vorlauftemperatur"),
+    _st("number.boiler_hpmaxpower", 100, "%", min=0, max=100, step=1, friendly_name="ems-esp Boiler Max. Kompressorleistung"),
+    _st("select.boiler_silentmode", "auto", options=["aus", "auto", "an"], friendly_name="ems-esp Boiler Silentmodus"),
+    _st("number.boiler_silentfrom", 1320, "min", min=0, max=3810, step=15, friendly_name="ems-esp Boiler Silentmodus Start"),
+    _st("number.boiler_silentto", 360, "min", min=0, max=3810, step=15, friendly_name="ems-esp Boiler Silentmodus Ende"),
+    _st("select.boiler_hppumpmode", "auto", options=["auto", "kontinuierlich"], friendly_name="ems-esp Boiler Primärer Wärmepumpenmodus"),
+    _st("switch.boiler_auxheateroff", "on", friendly_name="ems-esp Boiler Zusatzheizer deaktivieren"),
+    _st("select.boiler_auxheatrmode", "Eco", options=["Eco", "Komfort"], friendly_name="ems-esp Boiler Zusatzheizungsmodus"),
+    _st("select.boiler_maxheatheat", "4 kW", options=["0 kW", "2 kW", "3 kW", "4 kW", "6 kW", "9 kW"], friendly_name="ems-esp Boiler Heizstab Limit Leistung"),
+    _st("select.boiler_maxheatcomp", "2 kW", options=["0 kW", "2 kW", "3 kW", "4 kW", "6 kW", "9 kW"], friendly_name="ems-esp Boiler Heizstab Limit mit Kompressor"),
+    _st("select.boiler_wwmaxheat", "2 kW", options=["0 kW", "2 kW", "3 kW", "4 kW", "6 kW", "9 kW"], friendly_name="ems-esp Boiler WWK Heizstab Limit für WW"),
     _st("sensor.boiler_hptc0", 23.5, "°C", friendly_name="ems-esp Boiler Kältemittelrücklauf (TC0)"),
     _st("sensor.boiler_hpph1", 0.6, "°C", friendly_name="ems-esp Boiler Hochdrucktemperatur (PH1)"),
     _st("sensor.boiler_hppl1", 1.2, "°C", friendly_name="ems-esp Boiler Niederdrucktemperatur (PL1)"),
@@ -126,6 +143,7 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
     await ws.send_json({"type": "auth_required", "ha_version": "fake"})
     await ws.receive_json()
     await ws.send_json({"type": "auth_ok", "ha_version": "fake"})
+    subs: list[int] = []
     async for msg in ws:
         if msg.type != WSMsgType.TEXT:
             continue
@@ -133,6 +151,19 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
         mid, kind = data["id"], data["type"]
         if kind == "get_states":
             await ws.send_json({"id": mid, "type": "result", "success": True, "result": list(STATES.values())})
+        elif kind == "subscribe_events":
+            subs.append(mid)
+            await ws.send_json({"id": mid, "type": "result", "success": True, "result": None})
+        elif kind == "call_service":
+            sd = data.get("service_data", {})
+            eid = sd.get("entity_id")
+            if eid in STATES:
+                new = {"turn_on": "on", "turn_off": "off"}.get(data["service"]) or str(sd.get("value", sd.get("option")))
+                STATES[eid]["state"] = new
+                for sid in subs:
+                    await ws.send_json({"id": sid, "type": "event", "event": {"event_type": "state_changed", "data": {"entity_id": eid, "new_state": STATES[eid]}}})
+            print("call_service", data["domain"], data["service"], sd, flush=True)
+            await ws.send_json({"id": mid, "type": "result", "success": True, "result": {}})
         elif kind == "recorder/statistics_during_period":
             await ws.send_json({"id": mid, "type": "result", "success": True, "result": _statistics(data)})
         else:
