@@ -117,12 +117,41 @@ def price_series(states: dict, spec: Any) -> dict:
     return out
 
 
+# Sicherheitsgrenzen für die Steuerung (zusätzlich zu den Grenzen, die Home Assistant meldet).
+LIMITS: dict[str, tuple[float, float]] = {
+    "number.boiler_wwseltemp": (35, 65),
+    "number.boiler_wwseltemplow": (30, 60),
+    "number.boiler_selflowtemp": (20, 60),
+    "number.boiler_hpmaxpower": (20, 100),
+    "number.boiler_silentfrom": (0, 1425),
+    "number.boiler_silentto": (0, 1425),
+}
+
+
 def _label(st: dict | None, fallback: str) -> str:
     name = str(((st or {}).get("attributes") or {}).get("friendly_name") or fallback)
     for prefix in ("ems-esp Boiler ", "ems-esp "):
         if name.startswith(prefix):
             name = name[len(prefix):]
     return name
+
+
+def control_spec(eid: str, st: dict | None) -> dict | None:
+    """Beschreibung eines Reglers für die Oberfläche, mit den wirksamen Grenzen."""
+    if st is None:
+        return None
+    attrs = st.get("attributes") or {}
+    domain = eid.split(".", 1)[0]
+    spec: dict[str, Any] = {"id": eid, "domain": domain, "label": _label(st, eid), "state": str(st.get("state"))}
+    if domain == "select":
+        spec["options"] = list(attrs.get("options") or [])
+    elif domain == "number":
+        lo = float(attrs.get("min", 0))
+        hi = float(attrs.get("max", 100))
+        if eid in LIMITS:
+            lo, hi = max(lo, LIMITS[eid][0]), min(hi, LIMITS[eid][1])
+        spec.update(min=lo, max=hi, step=float(attrs.get("step", 1)), unit=attrs.get("unit_of_measurement", ""))
+    return spec
 
 
 def _hp_block(states: dict, e: dict, hp_power: float | None) -> dict:
@@ -135,17 +164,6 @@ def _hp_block(states: dict, e: dict, hp_power: float | None) -> dict:
     cop = round(heat / (cons + (aux or 0)), 2) if (heat and cons) else None
     flow = number(states, e["heatpump_flow_temp"])
     ret = number(states, e["heatpump_return_temp"])
-    circuit = []
-    for eid in _ids(e.get("heatpump_circuit")):
-        st = states.get(eid)
-        if st is None:
-            continue
-        val = _float(st)
-        circuit.append({
-            "label": _label(st, eid),
-            "value": val if val is not None else (None if str(st.get("state", "")).lower() in _BAD else str(st.get("state"))),
-            "unit": (st.get("attributes") or {}).get("unit_of_measurement", ""),
-        })
     return {
         "power": r(hp_power),
         "activity": text(states, e["heatpump_activity"]),
@@ -171,7 +189,7 @@ def _hp_block(states: dict, e: dict, hp_power: float | None) -> dict:
         "cop": cop,
         "starts": r(number(states, e["heatpump_starts"])),
         "runtime_h": r((number(states, e["heatpump_runtime"]) or 0) / 60) if number(states, e["heatpump_runtime"]) is not None else None,
-        "circuit": circuit,
+        "controls": [c for c in (control_spec(i, states.get(i)) for i in _ids(e.get("heatpump_controls"))) if c],
     }
 
 
@@ -276,6 +294,7 @@ def build(states: dict, cfg: dict, connected: bool) -> dict:
             "outdoor_temp": rnd(number(states, e["outdoor_temp"]), 1),
         },
         "hp": _hp_block(states, e, hp),
+        "control": {"enabled": bool(cfg["system"].get("control_enabled", True))},
         "system": {"pv_kwp": cfg["system"]["pv_kwp"], "version": os.environ.get("BED_VERSION", "dev")},
         "conns": [
             {"n": "Home Assistant", "s": "ok" if connected else "bad"},

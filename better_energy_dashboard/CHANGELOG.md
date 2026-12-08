@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.0
+
+- Wärmepumpe: neuer Reiter **Steuerung** mit Reglern für Warmwasser (ein/aus, Solltemperatur, reduzierte Temperatur, Komfort-Modus, Einmalladung), Heizen (Heizbetrieb, Vorlauf-Solltemperatur, max. Kompressorleistung), Silentmodus (Modus, Zeiten) und Zusatzheizer (Sperre, Modus, Leistungslimits).
+- Sicherheit: Es lässt sich nur schalten, was in `heatpump_controls` freigegeben ist. Temperaturen und Leistung bleiben in festen Grenzen. Rückfrage bei Heizbetrieb aus, Warmwasser aus, Zusatzheizer freigeben und Heizstab-Limit erhöhen. Jede Änderung steht im App-Protokoll.
+- Mit `system.control_enabled: false` in `settings.yaml` zeigt die App nur an.
+- Der Bereich „Kältekreis und Sensoren“ ist entfernt.
+
 ## 0.2.0
 
 - Neue Seite **Wärmepumpe** mit drei Bereichen: Live, Statistik, Warmwasser (bisher nur Anzeige, keine Steuerung).

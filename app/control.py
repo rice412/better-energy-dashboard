@@ -1,0 +1,55 @@
+"""Wärmepumpe schalten: nur Entities aus der Freigabeliste, nur Werte innerhalb sicherer Grenzen."""
+from __future__ import annotations
+
+import logging
+import math
+from typing import Any
+
+from .compute import _ids, control_spec
+from .ha import HAClient
+
+log = logging.getLogger("bed.control")
+
+
+class ControlError(Exception):
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+async def apply(ha: HAClient, cfg: dict, entity_id: str, value: Any) -> dict:
+    if not cfg["system"].get("control_enabled", True):
+        raise ControlError(403, "Steuerung ist in den Einstellungen ausgeschaltet")
+    if entity_id not in _ids(cfg["entities"].get("heatpump_controls")):
+        raise ControlError(403, "Dieser Regler ist nicht freigegeben")
+    st = ha.states.get(entity_id)
+    if st is None or str(st.get("state", "")).lower() == "unavailable":
+        raise ControlError(409, "Regler ist in Home Assistant gerade nicht verfügbar")
+    spec = control_spec(entity_id, st)
+    domain = spec["domain"]
+    if domain == "switch":
+        if not isinstance(value, bool):
+            raise ControlError(422, "Schalter erwartet true oder false")
+        service, data = ("turn_on" if value else "turn_off"), {"entity_id": entity_id}
+    elif domain == "number":
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ControlError(422, "Zahl erwartet")
+        if not spec["min"] <= value <= spec["max"]:
+            raise ControlError(422, f"Wert außerhalb von {spec['min']:g} bis {spec['max']:g}")
+        step = spec["step"] or 1
+        value = round(round(value / step) * step, 3)
+        service, data = "set_value", {"entity_id": entity_id, "value": value}
+    elif domain == "select":
+        if value not in spec["options"]:
+            raise ControlError(422, "Unbekannte Auswahl")
+        service, data = "select_option", {"entity_id": entity_id, "option": value}
+    else:
+        raise ControlError(422, "Nicht unterstützter Reglertyp")
+    log.info("Steuerung: %s %s -> %s (vorher %s)", domain, entity_id, value, st.get("state"))
+    try:
+        await ha.call_service(domain, service, data)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Steuerung fehlgeschlagen: %s", exc)
+        raise ControlError(502, "Home Assistant hat den Befehl nicht angenommen") from exc
+    return {"ok": True, "entity_id": entity_id, "value": value}

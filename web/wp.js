@@ -1,6 +1,7 @@
 import { esc, fmt } from './util.js';
 import { AX, axisOf, gridHtml, chip, tipHtml, tipRow } from './charts.js';
 import { priceCard } from './charts.js';
+import { controlHtml, controlNote } from './steuerung.js';
 
 const HEAT = '#FF7A59', WARM = '#5AA9FF', AUX = '#F5B73B', COP = '#3DD68C', FLOW = '#FFB300', OUT = '#64B5F6', RET = '#C084FC';
 const pad = (n) => String(n).padStart(2, '0');
@@ -9,7 +10,7 @@ const ddmm = (ms) => { const d = new Date(ms); return `${pad(d.getDate())}.${pad
 const kwh = (v, d = 0) => (v == null ? '–' : `${fmt(v, d)} kWh`);
 const deg = (v, d = 1) => (v == null ? '–' : `${fmt(v, d)} °C`);
 
-export const WP_TABS = [['live', 'Live'], ['stat', 'Statistik'], ['ww', 'Warmwasser']];
+export const WP_TABS = [['live', 'Live'], ['stat', 'Statistik'], ['ww', 'Warmwasser'], ['ctl', 'Steuerung']];
 
 // --- Zeichnung des Außengeräts (neutral, technisch) ---------------------------------
 
@@ -36,7 +37,7 @@ function unitFigure(H, photo) {
   const art = photo
     ? '<img src="api/hp/image" alt="Wärmepumpe" style="width:100%;height:100%;object-fit:cover;border-radius:10px;display:block">'
     : unitSvg(running, H.compressor);
-  return `<div style="flex:0 0 150px;height:128px">${art}</div>`;
+  return `<div style="flex:0 0 190px;height:160px">${art}</div>`;
 }
 
 // --- Live -----------------------------------------------------------------------------
@@ -120,7 +121,6 @@ function liveTab(S, U) {
     ['Vorlauf max.', flowMax.length ? deg(Math.max(...flowMax)) : '–'],
     ['Außen min. / max.', outs.length ? `${fmt(Math.min(...outs), 0)} / ${fmt(Math.max(...outs), 0)} °C` : '–'],
   ].map(([k, v]) => `<div class="tile"><span class="k">${k}</span><span class="num" style="font-size:17px">${v}</span></div>`).join('');
-  const circuit = (H.circuit || []).map((c) => `<div class="tile"><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(c.label)}">${esc(c.label)}</span><span class="num" style="font-size:14px;white-space:nowrap">${c.value == null ? '–' : typeof c.value === 'number' ? fmt(c.value, Number.isInteger(c.value) ? 0 : 1) : esc(c.value)}${c.unit ? ' ' + esc(c.unit) : ''}</span></div>`).join('');
   const err = H.last_error ? `<div style="padding:8px 12px;border-radius:10px;background:rgba(245,183,59,.1);color:${AUX};font-size:12px;line-height:1.4"><b>Letzter Fehler:</b> ${esc(H.last_error)}</div>` : '';
   return `<div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:14px">
 <div style="flex:1 1 0;min-height:0;display:flex;gap:14px">
@@ -143,10 +143,6 @@ ${err}
 ${chart24(D, U)}
 </section>
 </div>
-<section class="card" style="flex:0 0 auto;display:flex;flex-direction:column;gap:8px">
-<div style="display:flex;align-items:center"><span class="lbl">Kältekreis und Sensoren</span><span class="k" style="margin-left:auto">für die Diagnose</span></div>
-<div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px">${circuit}</div>
-</section>
 </div>`;
 }
 
@@ -258,7 +254,7 @@ function wwTab(S, U) {
 ${priceCard(S, U, 250)}
 <section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:6px;justify-content:center">
 <b style="font-size:15px">Warmwasser nach Strompreis laden</b>
-<span style="font-size:13px;line-height:1.5;color:var(--soft);max-width:760px">Ladefenster und Preisgrenze in ct werden mit der nächsten Version einstellbar. Dafür braucht die App Schreibzugriff auf die Wärmepumpe, deshalb zeigt diese Seite bisher nur den Zustand. Der Preisverlauf oben zeigt schon, wann ein Laden günstig wäre.</span>
+<span style="font-size:13px;line-height:1.5;color:var(--soft);max-width:760px">Eine Automatik mit Preisgrenze in ct und Ladefenstern folgt in einer nächsten Version. Bis dahin kannst du Solltemperatur und Einmalladung von Hand unter „Steuerung“ einstellen. Der Preisverlauf oben zeigt, wann Laden günstig wäre.</span>
 </section>
 </div>`;
 }
@@ -271,8 +267,8 @@ export function wpHtml(S, U) {
     const on = U.wpTab === id;
     return `<button type="button" role="tab" aria-selected="${on}" data-act="wptab:${id}" style="min-height:36px;padding:0 18px;border:0;border-radius:10px;font-size:14px;font-weight:600;background:${on ? 'var(--tile)' : 'transparent'};color:${on ? 'var(--text)' : 'var(--soft)'}">${label}</button>`;
   }).join('');
-  const body = U.wpTab === 'stat' ? statTab(S, U) : U.wpTab === 'ww' ? wwTab(S, U) : liveTab(S, U);
-  return `<main style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:14px;padding:14px;box-sizing:border-box">
-<div style="flex:0 0 44px;display:flex;align-items:center;gap:12px"><div role="tablist" aria-label="Bereich" style="display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--tile)">${tabs}</div>${pill(H)}</div>
+  const body = U.wpTab === 'stat' ? statTab(S, U) : U.wpTab === 'ww' ? wwTab(S, U) : U.wpTab === 'ctl' ? controlHtml(S, U) : liveTab(S, U);
+  return `<main style="position:relative;flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:14px;padding:14px;box-sizing:border-box">
+<div style="flex:0 0 44px;display:flex;align-items:center;gap:12px"><div role="tablist" aria-label="Bereich" style="display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--tile)">${tabs}</div>${controlNote(U) || pill(H)}</div>
 ${body}</main>`;
 }
