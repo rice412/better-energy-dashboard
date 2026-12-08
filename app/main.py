@@ -6,11 +6,13 @@ import contextlib
 import json
 import os
 import logging
+from pathlib import Path
 
 from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import compute, config, history
+from . import compute, config, history, hp_history
 from .ha import HAClient
 from .settings import Settings
 
@@ -92,6 +94,50 @@ async def day_history() -> dict:
     except Exception as exc:  # noqa: BLE001
         log.warning("Verlauf nicht lesbar: %s", exc)
         raise HTTPException(502, "Verlauf nicht lesbar") from exc
+
+
+@app.get("/api/hp/day")
+async def hp_day() -> dict:
+    if not ha.connected:
+        raise HTTPException(503, "Home Assistant nicht verbunden")
+    try:
+        return await hp_history.last_24h(ha, settings.get())
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Wärmepumpen-Verlauf nicht lesbar: %s", exc)
+        raise HTTPException(502, "Verlauf nicht lesbar") from exc
+
+
+@app.get("/api/hp/days")
+async def hp_days() -> dict:
+    if not ha.connected:
+        raise HTTPException(503, "Home Assistant nicht verbunden")
+    try:
+        return await hp_history.last_days(ha, settings.get())
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Wärmepumpen-Tageswerte nicht lesbar: %s", exc)
+        raise HTTPException(502, "Tageswerte nicht lesbar") from exc
+
+
+def _hp_photo() -> Path | None:
+    for name in ("waermepumpe.jpg", "waermepumpe.jpeg", "waermepumpe.png", "waermepumpe.webp"):
+        path = Path(config.CONFIG_DIR) / name
+        if path.is_file():
+            return path
+    return None
+
+
+@app.get("/api/hp/has-image")
+async def hp_has_image() -> dict:
+    return {"photo": _hp_photo() is not None}
+
+
+@app.get("/api/hp/image")
+async def hp_image():
+    """Eigenes Foto der Wärmepumpe: Datei wärmepumpe.jpg/.png/.webp im Konfigurationsordner."""
+    path = _hp_photo()
+    if path is None:
+        raise HTTPException(404, "kein eigenes Foto hinterlegt")
+    return FileResponse(path, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/api/settings")

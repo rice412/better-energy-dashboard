@@ -1,5 +1,6 @@
 import { esc, render } from './util.js';
 import { overviewHtml } from './overview.js';
+import { wpHtml } from './wp.js';
 
 const DESIGN_W = 1280;
 const DESIGN_H = 800;
@@ -17,17 +18,22 @@ const NAV = [
 
 const SOON = {
   auto: 'Fahrzeug, Ladevorschau mit PV-Prognose und alle Ladeeinstellungen.',
-  waermepumpe: 'Live-Werte, Statistik, Warmwasser nach Strompreis und alle Einstellungen.',
   einstellungen: 'Themes, Displayprofile und die Zuordnung der Home-Assistant-Entities.',
 };
 
 const ui = {
   S: null, H: null, wsOpen: false,
-  sel: { pv: null, price: null },              // angetippter Zeitpunkt je Diagramm
+  sel: { pv: null, price: null, hp24: null, hpd: null },              // angetippter Zeitpunkt je Diagramm
   series: { pv: true, house: true, grid: false, battery: false, heatpump: false },
   priceDay: 'today',
+  wpTab: 'live', hp24: null, hpd: null, hpPhoto: false,
+  hpSeries: { power: true, flow: true, ret: false, outdoor: true, ww: false },
 };
-try { Object.assign(ui.series, JSON.parse(localStorage.getItem('bed.series') || '{}')); } catch { /* ohne Speicher weiter */ }
+try {
+  Object.assign(ui.series, JSON.parse(localStorage.getItem('bed.series') || '{}'));
+  Object.assign(ui.hpSeries, JSON.parse(localStorage.getItem('bed.hpseries') || '{}'));
+  ui.wpTab = localStorage.getItem('bed.wptab') || 'live';
+} catch { /* ohne Speicher weiter */ }
 const $top = document.getElementById('top');
 const $view = document.getElementById('view');
 const $stage = document.getElementById('stage');
@@ -58,6 +64,7 @@ function viewHtml(cur) {
     return `<main style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:15px">Verbinde mit Home Assistant …</main>`;
   }
   if (cur === 'uebersicht') return overviewHtml(ui.S, ui.H, ui);
+  if (cur === 'waermepumpe') return wpHtml(ui.S, ui);
   const [, label] = NAV.find((n) => n[0] === cur);
   return `<main style="flex:1;display:flex;align-items:center;justify-content:center"><section class="card" style="width:520px;display:flex;flex-direction:column;gap:8px;text-align:center;padding:28px"><span class="lbl">${label}</span><b style="font-size:20px">Kommt als Nächstes</b><span style="font-size:14px;color:var(--soft);line-height:1.5">${SOON[cur]}</span></section></main>`;
 }
@@ -82,7 +89,7 @@ function pick(el, e) {
   const i = Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - r.left) / r.width) * n)));
   ui.sel[el.dataset.chart] = i;
   clearTimeout(clearTimer);
-  clearTimer = setTimeout(() => { ui.sel = { pv: null, price: null }; draw(); }, 45 * 1000); // Kiosk: Auswahl verschwindet von selbst
+  clearTimer = setTimeout(() => { ui.sel = { pv: null, price: null, hp24: null, hpd: null }; draw(); }, 45 * 1000); // Kiosk: Auswahl verschwindet von selbst
   draw();
   return i;
 }
@@ -112,6 +119,15 @@ $view.addEventListener('click', (e) => {
   if (kind === 'series') {
     ui.series[id] = !ui.series[id];
     try { localStorage.setItem('bed.series', JSON.stringify(ui.series)); } catch { /* egal */ }
+  }
+  if (kind === 'hpser') {
+    ui.hpSeries[id] = !ui.hpSeries[id];
+    try { localStorage.setItem('bed.hpseries', JSON.stringify(ui.hpSeries)); } catch { /* egal */ }
+  }
+  if (kind === 'wptab') {
+    ui.wpTab = id;
+    try { localStorage.setItem('bed.wptab', id); } catch { /* egal */ }
+    loadHp();
   }
   if (kind === 'day') { ui.priceDay = id; ui.sel.price = null; }
   draw();
@@ -157,10 +173,24 @@ async function loadHistory() {
   } catch { /* beim nächsten Durchlauf erneut */ }
 }
 
+async function loadHp() {
+  if (route() !== 'waermepumpe') return;
+  const get = async (p) => { const r = await fetch(api(p)); return r.ok ? r.json() : null; };
+  try {
+    ui.hp24 = (await get('api/hp/day')) || ui.hp24;
+    if (ui.wpTab === 'stat') ui.hpd = (await get('api/hp/days')) || ui.hpd;
+    if (!ui.hpPhotoChecked) { ui.hpPhotoChecked = true; ui.hpPhoto = !!(await get('api/hp/has-image'))?.photo; }
+    draw();
+  } catch { /* beim nächsten Durchlauf erneut */ }
+}
+window.addEventListener('hashchange', loadHp);
+
 loadSettings();
 connect();
 loadHistory();
 setInterval(loadHistory, 5 * 60 * 1000);
+setInterval(loadHp, 5 * 60 * 1000);
+loadHp();
 setInterval(loadSettings, 60 * 1000);
 setInterval(draw, 30 * 1000); // Uhrzeit-Markierung und aktuelle Stunde
 draw();
