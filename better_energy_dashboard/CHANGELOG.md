@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.1.5
+
+- Beide Diagramme haben jetzt eine Y-Achse mit Gitterlinien und Einheit.
+- Diagramm antippen oder darüberwischen zeigt die Details zum Zeitpunkt (Uhrzeit, Werte, beim Preis auch Rang und Abweichung zum Durchschnitt). Zweites Antippen schließt.
+- Tagesverlauf in Viertelstunden. Netz, Batterie und Wärmepumpe lassen sich per Schalter oberhalb des Diagramms zuschalten.
+- Strompreis: Umschalter Heute/Morgen, sobald die Preise für morgen da sind.
+
 ## 0.1.4
 
 - Die installierte Version steht oben rechts in der Oberfläche und unter `/api/health`.
