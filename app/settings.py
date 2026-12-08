@@ -78,7 +78,7 @@ DEFAULTS: dict[str, Any] = {
         "wallbox_session_energy": "sensor.keba_modbus_sitzungsenergie",
         "wallbox_total_energy": "sensor.keba_modbus_gesamtenergie",
         "wallbox_max_current": "sensor.keba_modbus_maximalstrom",
-        "wallbox_automation": "automation.lastmanagement_wallbox_dynamischer_ladestrom",
+        "wallbox_automation": "automation.lastmanagement_wallbox_dynamischer_ladestrom_modbus",
         "car_soc": "input_number.tavascan_akkustand",
         "car_range": "input_number.tavascan_reichweite",
         "car_charging": "input_boolean.tavascan_ladt",

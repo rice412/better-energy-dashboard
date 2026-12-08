@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.5.2
+
+- Die App liest den Schalter „Lastmanagement“ der Wallbox jetzt von der neuen Modbus-Automation `automation.lastmanagement_wallbox_dynamischer_ladestrom_modbus`.
+
 ## 0.5.1
 
 - Wallbox (KEBA P30) jetzt über Modbus TCP statt UDP: Standard-Entitäten sind `sensor.keba_modbus_*` (Leistung, Sitzungs- und Gesamtenergie, Maximalstrom) sowie `binary_sensor.keba_modbus_stecker` und `binary_sensor.keba_modbus_ladestatus`. Der Steckerstatus kommt damit lokal von der Wallbox und nicht mehr aus der Tibber-Cloud. Wer eigene Entitäten in `settings.yaml` eingetragen hat, behält diese.
