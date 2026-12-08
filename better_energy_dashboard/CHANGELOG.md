@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.1.2
+
+- Energiefluss: durchgehende Linien statt Punkten, dazu ein Lichtstrahl, der in Flussrichtung läuft.
+- Die Animation ignoriert die Android-Einstellung „Animationen entfernen“ nicht mehr automatisch. Abschalten geht in den Einstellungen (`display.animations`).
+
 ## 0.1.1
 
 - Übersicht: Strompreis-Diagramm steht jetzt links unten, das PV-Diagramm rechts.
