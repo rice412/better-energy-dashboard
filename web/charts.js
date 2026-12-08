@@ -43,7 +43,7 @@ export const chip = (act, label, color, on) =>
 
 // --- Strompreis -----------------------------------------------------------------
 
-export function priceCard(S, U, plotH = 82) {
+export function priceCard(S, U, plotH = 82, limit = null) {
   const tomorrowOk = (S.price?.tomorrow?.length || 0) >= 24;
   const day = U.priceDay === 'tomorrow' && tomorrowOk ? 'tomorrow' : 'today';
   const q = (day === 'tomorrow' ? S.price?.tomorrow : S.price?.today) || [];
@@ -65,12 +65,13 @@ export function priceCard(S, U, plotH = 82) {
   const bestAvg = bestSum / win;
   const peak = q.indexOf(Math.max(...q));
   const lo = Math.min(...q), hi = Math.max(...q);
-  const ax = axisOf(Math.min(0, lo), hi);
+  const ax = axisOf(Math.min(0, lo), limit != null ? Math.max(hi, limit) : hi);
   const range = ax.max - ax.min;
   const d = new Date();
   const nowI = day === 'today' ? Math.min(n - 1, Math.floor(((d.getHours() * 60 + d.getMinutes()) / 1440) * n)) : -1;
   const sel = U.sel.price != null && U.sel.price < n ? U.sel.price : null;
   const zero = ((0 - ax.min) / range) * 100;
+  const limitLine = limit != null ? `<div style="position:absolute;left:0;right:0;top:${(((ax.max - limit) / range) * 100).toFixed(2)}%;border-top:1px dashed #3DD68C;pointer-events:none"><span style="position:absolute;right:0;top:-14px;font-size:10px;color:#3DD68C;white-space:nowrap">Grenze ${fmt(limit, 1)} ct</span></div>` : '';
   const bars = q.map((p, i) => {
     let c = '#3A4757';
     if (i >= bestStart && i < bestStart + win) c = '#3DD68C';
@@ -95,7 +96,7 @@ export function priceCard(S, U, plotH = 82) {
   }
   return `<section class="card" style="flex:0 0 auto;display:flex;flex-direction:column;gap:6px">${head}
 <div style="position:relative;margin:14px 0 0 ${AX}px;height:${plotH}px">${gridHtml(ax, 'ct')}
-<div data-chart="price" data-n="${n}" style="position:absolute;inset:0;display:flex;gap:1px;touch-action:none;cursor:pointer">${bars}</div></div>
+<div data-chart="price" data-n="${n}" style="position:absolute;inset:0;display:flex;gap:1px;touch-action:none;cursor:pointer">${bars}</div>${limitLine}</div>
 <div style="position:relative;height:12px;margin-left:${AX}px">${ticks}</div>
 <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;min-height:18px">${info}</div></section>`;
 }

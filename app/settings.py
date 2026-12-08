@@ -27,7 +27,19 @@ DEFAULTS: dict[str, Any] = {
     "system": {
         "pv_kwp": 11.1,
         # false = die App zeigt nur an und schaltet nichts
-        "control_enabled": False,
+        "control_enabled": True,
+        # false = als HA-App nur über die HA-Oberfläche (Ingress) erreichbar, direkte Zugriffe aufs Netz werden abgewiesen
+        "allow_direct_access": False,
+    },
+    # Warmwasser nach Strompreis: bei günstigem Strom wird die Solltemperatur auf "boost_temp" angehoben,
+    # sonst gilt "base_temp". Geschaltet wird nur number.boiler_wwseltemp (Freigabeliste und Grenzen gelten).
+    "ww_auto": {
+        "enabled": False,
+        "limit_ct": 25.0,      # günstig = Strompreis höchstens so viele ct/kWh
+        "pv_surplus_w": 0,     # 0 = aus; sonst auch boosten, wenn so viel Watt ins Netz eingespeist werden
+        "base_temp": 48,       # normale Solltemperatur in °C
+        "boost_temp": 55,      # Solltemperatur bei günstigem Strom in °C
+        "hold_min": 20,        # frühestens nach so vielen Minuten wieder umschalten
     },
     # Zuordnung der Home-Assistant-Entities. Ein Eintrag kann auch eine Liste sein,
     # die Werte werden dann addiert (z. B. zwei Prognose-Strings Ost und West).
@@ -177,10 +189,25 @@ def validate(patch: Any) -> dict:
             elif section == "system":
                 if key == "pv_kwp":
                     clean[key] = _num(val, 0, 1000, key)
-                elif key == "control_enabled":
+                elif key in ("control_enabled", "allow_direct_access"):
                     if not isinstance(val, bool):
-                        raise ValueError("control_enabled: true oder false")
+                        raise ValueError(f"{key}: true oder false")
                     clean[key] = val
+            elif section == "ww_auto":
+                if key == "enabled":
+                    if not isinstance(val, bool):
+                        raise ValueError("ww_auto.enabled: true oder false")
+                    clean[key] = val
+                elif key == "limit_ct":
+                    clean[key] = round(_num(val, -50, 200, "limit_ct"), 2)
+                elif key == "pv_surplus_w":
+                    clean[key] = int(_num(val, 0, 30000, "pv_surplus_w"))
+                elif key == "base_temp":
+                    clean[key] = int(_num(val, 35, 60, "base_temp"))
+                elif key == "boost_temp":
+                    clean[key] = int(_num(val, 35, 65, "boost_temp"))
+                elif key == "hold_min":
+                    clean[key] = int(_num(val, 5, 180, "hold_min"))
         out[section] = clean
     return out
 
@@ -238,6 +265,9 @@ class Settings:
         clean = validate(patch)
         with self._lock:
             self._load()
-            self._data = _merge(self._data, clean)
+            merged = _merge(self._data, clean)
+            if merged["ww_auto"]["boost_temp"] < merged["ww_auto"]["base_temp"]:
+                raise ValueError("ww_auto: boost_temp muss mindestens so hoch wie base_temp sein")
+            self._data = merged
             self._write(self._data)
             return copy.deepcopy(self._data)
