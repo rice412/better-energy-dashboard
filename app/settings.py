@@ -41,6 +41,13 @@ DEFAULTS: dict[str, Any] = {
         "boost_temp": 55,      # Solltemperatur bei günstigem Strom in °C
         "hold_min": 20,        # frühestens nach so vielen Minuten wieder umschalten
     },
+    # Fahrzeug und Ladeziel für die Ladevorschau auf der Seite "Auto".
+    "car": {
+        "name": "Cupra Tavascan",
+        "battery_kwh": 77.0,   # nutzbare Akkukapazität in kWh
+        "target_soc": 80,      # Ladeziel in Prozent
+        "ready_by": "08:00",   # bis dann soll das Ziel erreicht sein
+    },
     # Zuordnung der Home-Assistant-Entities. Ein Eintrag kann auch eine Liste sein,
     # die Werte werden dann addiert (z. B. zwei Prognose-Strings Ost und West).
     # Einheiten (W/kW, Wh/kWh, ct/EUR) werden automatisch erkannt.
@@ -79,6 +86,15 @@ DEFAULTS: dict[str, Any] = {
         "wallbox_total_energy": "sensor.keba_modbus_gesamtenergie",
         "wallbox_max_current": "sensor.keba_modbus_maximalstrom",
         "wallbox_automation": "automation.lastmanagement_wallbox_dynamischer_ladestrom_modbus",
+        # Ladeeinstellungen der Lastmanagement-Automation (Helfer in Home Assistant); die App darf diese schalten
+        "wallbox_ctl_aktiv": "input_boolean.lastmanagement_aktiv",
+        "wallbox_ctl_sofort": "input_boolean.lastmanagement_wallbox_sofortladen",
+        "wallbox_ctl_max_strom": "input_number.lastmanagement_wallbox_max_strom",
+        "wallbox_ctl_max_preis": "input_number.lastmanagement_wallbox_max_ladepreis",
+        "wallbox_ctl_min_pv": "input_number.lastmanagement_wallbox_min_pv_uberschuss",
+        "wallbox_ctl_ein": "input_number.lastmanagement_wallbox_ein_verzogerung",
+        "wallbox_ctl_aus": "input_number.lastmanagement_wallbox_aus_verzogerung",
+        "wallbox_freigabe": "input_boolean.lastmanagement_wallbox_freigabe",
         "car_soc": "input_number.tavascan_akkustand",
         "car_range": "input_number.tavascan_reichweite",
         "car_charging": "input_boolean.tavascan_ladt",
@@ -124,7 +140,19 @@ DEFAULTS: dict[str, Any] = {
 }
 
 _OBSOLETE = ("heatpump_circuit",)
+# Frühere Standardwerte, die beim ersten Start in settings.yaml geschrieben wurden. Steht dort noch der alte
+# Standard, gilt wieder der neue (Wallbox über Modbus statt UDP und Tibber-Cloud). Eigene Werte bleiben.
+_MOVED = {
+    "wallbox_power": "sensor.keba_p30_charging_power",
+    "wallbox_plugged": "binary_sensor.26952922_stecker",
+    "wallbox_charging": "binary_sensor.26952922_ladestatus",
+    "wallbox_session_energy": "sensor.keba_p30_session_energy",
+    "wallbox_total_energy": "sensor.keba_p30_total_energy",
+    "wallbox_max_current": "sensor.keba_p30_max_current",
+    "wallbox_automation": "automation.lastmanagement_wallbox_dynamischer_ladestrom",
+}
 _ENTITY_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
+_TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 _COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 HEADER = (
@@ -214,6 +242,19 @@ def validate(patch: Any) -> dict:
                     clean[key] = int(_num(val, 35, 65, "boost_temp"))
                 elif key == "hold_min":
                     clean[key] = int(_num(val, 5, 180, "hold_min"))
+            elif section == "car":
+                if key == "name":
+                    if not isinstance(val, str) or not 1 <= len(val) <= 40:
+                        raise ValueError("car.name: Text bis 40 Zeichen")
+                    clean[key] = val.strip()
+                elif key == "battery_kwh":
+                    clean[key] = round(_num(val, 10, 250, "battery_kwh"), 1)
+                elif key == "target_soc":
+                    clean[key] = int(_num(val, 20, 100, "target_soc"))
+                elif key == "ready_by":
+                    if not isinstance(val, str) or not _TIME_RE.match(val):
+                        raise ValueError("car.ready_by: Uhrzeit wie 08:00")
+                    clean[key] = val
         out[section] = clean
     return out
 
@@ -239,8 +280,12 @@ class Settings:
             return
         try:
             raw = yaml.safe_load(self.path.read_text(encoding="utf-8")) or {}
+            ents = raw.get("entities") or {}
             for gone in _OBSOLETE:  # Felder aus älteren Versionen ignorieren
-                (raw.get("entities") or {}).pop(gone, None)
+                ents.pop(gone, None)
+            for key, old in _MOVED.items():
+                if ents.get(key) == old:
+                    ents.pop(key)
             data = _merge(DEFAULTS, validate(raw))
         except (OSError, yaml.YAMLError, ValueError) as exc:
             # Kaputte Datei: weiter mit den letzten guten Werten.
