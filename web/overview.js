@@ -1,5 +1,6 @@
 import { esc, fmt, kw } from './util.js';
 import { flowHtml, priceLevel } from './flow.js';
+import { chartCard, priceCard } from './charts.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -11,78 +12,6 @@ function kpis(S) {
     { label: 'PV-Ertrag heute', value: fmt(E.pv_today, 1), unit: 'kWh', sub: `Prognose ${fmt(E.pv_forecast_today, 1)} · morgen ${fmt(E.pv_forecast_tomorrow, 1)}`, color: '#F5B73B' },
     { label: 'Kosten heute', value: fmt(E.cost_today, 2), unit: '€', sub: E.avg_price_ct != null ? `Tibber, Ø ${fmt(E.avg_price_ct, 0)} ct/kWh` : 'Tibber', color: '#3DD68C' },
   ];
-}
-
-function priceCard(S) {
-  const q = S.price?.today || [];
-  const n = q.length;
-  const head = `<div style="display:flex;align-items:center"><span class="lbl">Strompreis · Tibber · Viertelstunden</span><span class="k" style="margin-left:auto">${n ? 'Ø heute ' + fmt(q.reduce((a, b) => a + b, 0) / n, 0) + ' ct' : ''}</span></div>`;
-  if (n < 24) {
-    return `<section class="card" style="flex:0 0 auto;display:flex;flex-direction:column;gap:8px">${head}<div style="height:96px;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:13px">Keine Preisdaten</div></section>`;
-  }
-  const perH = n / 24;                       // Werte pro Stunde (96 -> 4)
-  const win = Math.round(perH * 4);          // günstigstes 4-Stunden-Fenster
-  let bestStart = 0, bestSum = Infinity;
-  for (let i = 0; i + win <= n; i++) {
-    let sum = 0;
-    for (let j = i; j < i + win; j++) sum += q[j];
-    if (sum < bestSum) { bestSum = sum; bestStart = i; }
-  }
-  const bestAvg = bestSum / win;
-  const peak = q.indexOf(Math.max(...q));
-  const lo = Math.min(...q), hi = Math.max(...q);
-  const d = new Date();
-  const nowI = Math.min(n - 1, Math.floor(((d.getHours() * 60 + d.getMinutes()) / 1440) * n));
-  const clock = (i) => { const m = Math.round((i / n) * 1440); return `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`; };
-  const bars = q.map((p, i) => {
-    let c = '#3A4757';
-    if (i >= bestStart && i < bestStart + win) c = '#3DD68C';
-    if (i === peak) c = '#F5B73B';
-    if (i === nowI) c = 'var(--accent)';
-    const h = Math.round(((p - lo) / Math.max(0.5, hi - lo)) * 78) + 8;
-    return `<div style="flex:1 1 0;min-width:0;height:${h}px;border-radius:2px;background:${c}"></div>`;
-  }).join('');
-  const ticks = [0, 3, 6, 9, 12, 15, 18, 21].map((h) => `<span style="position:absolute;left:${(h / 24) * 100}%;font-size:10px;color:var(--mute)">${pad(h)}</span>`).join('');
-  const tomorrow = S.price?.tomorrow?.length ? '' : '<span class="k">Preise für morgen kommen am Nachmittag</span>';
-  return `<section class="card" style="flex:0 0 auto;display:flex;flex-direction:column;gap:6px">${head}
-<div style="display:flex;align-items:flex-end;gap:1px;height:88px">${bars}</div>
-<div style="position:relative;height:12px">${ticks}</div>
-<div style="display:flex;gap:14px;font-size:11px;color:var(--soft);flex-wrap:wrap">
-<span style="display:flex;align-items:center;gap:5px"><span style="width:9px;height:9px;border-radius:3px;background:#3DD68C"></span>Bestpreis ${clock(bestStart)} – ${clock(bestStart + win)} Uhr · Ø ${fmt(bestAvg, 1)} ct</span>
-<span style="display:flex;align-items:center;gap:5px"><span style="width:9px;height:9px;border-radius:3px;background:#F5B73B"></span>Spitze ${clock(peak)} Uhr · ${fmt(q[peak], 0)} ct</span>${tomorrow}
-</div></section>`;
-}
-
-function chartCard(S, H) {
-  const pvs = H?.pv || [], loads = H?.house || [];
-  const vals = [...pvs, ...loads].filter((v) => v != null);
-  const max = Math.max(500, ...vals) * 1.08;
-  const X = (i) => Math.round(((i + 0.5) / 24) * 748);
-  const Y = (v) => Math.round(100 - (v / max) * 88);
-  const pts = (arr) => arr.map((v, i) => (v == null ? null : [X(i), Y(v)])).filter(Boolean);
-  const pvP = pts(pvs), loadP = pts(loads);
-  const str = (p) => p.map((q) => q.join(',')).join(' ');
-  const ns = 'vector-effect="non-scaling-stroke"';
-  const area = pvP.length ? `<polygon points="${pvP[0][0]},100 ${str(pvP)} ${pvP[pvP.length - 1][0]},100" fill="rgba(245,183,59,.16)"/><polyline ${ns} points="${str(pvP)}" fill="none" stroke="#F5B73B" stroke-width="2"/>` : '';
-  const line = loadP.length ? `<polyline ${ns} points="${str(loadP)}" fill="none" stroke="#5AA9FF" stroke-width="2.5" stroke-linejoin="round"/>` : '';
-  const d = new Date();
-  const nowX = Math.min(748, Math.round(((d.getHours() + d.getMinutes() / 60) / 24) * 748));
-  const empty = !pvP.length && !loadP.length ? '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--mute)">Verlauf wird geladen …</div>' : '';
-  const fc = S.energy?.pv_forecast_tomorrow;
-  const peakW = vals.length ? Math.max(...vals) : 0;
-  const ticks = [0, 6, 12, 18, 24].map((h) => `<span style="position:absolute;left:${(h / 24) * 100}%;transform:translateX(${h === 24 ? '-100%' : h === 0 ? '0' : '-50%'});font-size:10px;color:var(--mute)">${pad(h)}</span>`).join('');
-  return `<section class="card" style="flex:1 1 0;display:flex;flex-direction:column;gap:8px">
-<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="lbl">Heute · PV und Verbrauch</span>
-<span style="margin-left:auto;display:flex;gap:12px;font-size:12px;color:var(--soft)"><span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:3px;background:#F5B73B"></span>PV</span><span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:3px;background:#5AA9FF"></span>Verbrauch</span></span></div>
-<div style="position:relative;flex:1 1 0;min-height:0">
-<svg viewBox="0 0 748 100" preserveAspectRatio="none" width="100%" height="100%" style="display:block;position:absolute;inset:0" role="img" aria-label="Verlauf von PV-Leistung und Hausverbrauch über den Tag">
-<line ${ns} x1="0" y1="99" x2="748" y2="99" style="stroke:var(--line)"/><line ${ns} x1="0" y1="56" x2="748" y2="56" style="stroke:var(--line)"/><line ${ns} x1="0" y1="12" x2="748" y2="12" style="stroke:var(--line)"/>
-${area}${line}
-<line ${ns} x1="${nowX}" y1="4" x2="${nowX}" y2="99" style="stroke:var(--text)" stroke-width="1" stroke-dasharray="2 3"/>
-</svg>${empty}
-<span style="position:absolute;left:0;top:-2px;font-size:10px;color:var(--mute)">${peakW ? fmt(max / 1000, 1) + ' kW' : ''}</span></div>
-<div style="position:relative;height:12px">${ticks}</div>
-${fc != null ? `<span class="pill" style="align-self:flex-start;background:rgba(245,183,59,.14);color:#F5B73B">Morgen: ${fmt(fc, 1)} kWh PV (Prognose)</span>` : ''}</section>`;
 }
 
 function wallboxCard(S) {
@@ -140,7 +69,7 @@ ${comp == null ? '' : `<div style="display:flex;flex-direction:column;gap:3px"><
 </section>`;
 }
 
-export function overviewHtml(S, H) {
+export function overviewHtml(S, H, U) {
   const lvl = priceLevel(S);
   const kp = kpis(S).map((k) => `<div class="card" style="display:flex;flex-direction:column;gap:2px;border-top:3px solid ${k.color}"><span class="lbl">${k.label}</span><div style="display:flex;align-items:baseline;gap:5px"><span class="num" style="font-size:26px">${k.value}</span><span style="font-size:13px;color:var(--mute)">${k.unit}</span></div><span class="k">${k.sub}</span></div>`).join('');
   const pricePill = S.price?.now != null ? `<span class="pill" style="background:${lvl.bg};color:${lvl.color}">Preis ${lvl.text ? lvl.text + ' · ' : ''}${fmt(S.price.now, 1)} ct/kWh</span>` : '';
@@ -151,11 +80,11 @@ export function overviewHtml(S, H) {
 <div style="display:flex;align-items:center;gap:8px"><span class="lbl">Energiefluss · jetzt</span>${pricePill}<span class="k" style="margin-left:auto">Der Lichtstrahl zeigt die Flussrichtung</span></div>
 <div style="flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center"><div style="width:742px;height:350px;margin:0 auto;position:relative"><div style="position:absolute;left:0;top:0;width:1060px;height:500px;transform:scale(.7);transform-origin:0 0">${flowHtml(S)}</div></div></div>
 </section>
-${priceCard(S)}
+${priceCard(S, U)}
 </div>
 <div style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:14px;min-height:0">
 ${wallboxCard(S)}
-${chartCard(S, H)}
+${chartCard(S, H, U)}
 <div style="flex:0 0 auto;display:flex;gap:14px">${batteryCard(S)}${heatpumpCard(S)}</div>
 </div></main>`;
 }

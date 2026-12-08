@@ -1,4 +1,4 @@
-"""Tagesverlauf (PV und Hausverbrauch) aus der Home-Assistant-Historie, stündlich gemittelt."""
+"""Tagesverlauf (PV, Verbrauch, Netz, Batterie, Wärmepumpe) aus der Home-Assistant-Historie, in Viertelstunden gemittelt."""
 from __future__ import annotations
 
 import time
@@ -49,11 +49,15 @@ def _samples(entries: list[dict], factor_of, start: datetime, now: datetime) -> 
     return out
 
 
-def _hourly(values: list[float | None]) -> list[float | None]:
-    per_hour = 60 // _STEP_MIN
+SLOT_MIN = 15
+SLOTS = 24 * 60 // SLOT_MIN  # 96 Viertelstunden pro Tag
+
+
+def _slots(values: list[float | None]) -> list[float | None]:
+    per = SLOT_MIN // _STEP_MIN
     out: list[float | None] = []
-    for h in range(24):
-        chunk = [v for v in values[h * per_hour:(h + 1) * per_hour] if v is not None]
+    for n in range(SLOTS):
+        chunk = [v for v in values[n * per:(n + 1) * per] if v is not None]
         out.append(round(sum(chunk) / len(chunk), 0) if chunk else None)
     return out
 
@@ -64,11 +68,12 @@ async def day_series(ha: HAClient, cfg: dict) -> dict:
 
     e = cfg["entities"]
     keys = ["pv_power", "grid_import_power", "grid_export_power",
-            "battery_charge_power", "battery_discharge_power", "house_power"]
+            "battery_charge_power", "battery_discharge_power", "house_power", "heatpump_power"]
     wanted = {k: _ids(e.get(k)) for k in keys}
     all_ids = sorted({i for ids in wanted.values() for i in ids})
     if not all_ids:
-        return {"pv": [None] * 24, "house": [None] * 24}
+        empty = [None] * SLOTS
+        return {"slot_min": SLOT_MIN, "pv": empty, "house": empty, "grid": empty, "battery": empty, "heatpump": empty}
 
     tz = await _timezone(ha)
     now = datetime.now(tz)
@@ -89,27 +94,30 @@ async def day_series(ha: HAClient, cfg: dict) -> dict:
         eid = entries[0].get("entity_id")
         live = ha.states.get(eid)
         factor = _POWER.get(_unit(live), 1.0) if live else 1.0
-        hourly[eid] = _hourly(_samples(entries, factor, start, now))
+        hourly[eid] = _slots(_samples(entries, factor, start, now))
 
     def combine(key: str) -> list[float | None]:
         rows = [hourly[i] for i in wanted[key] if i in hourly]
         if not rows:
-            return [None] * 24
-        return [None if all(r[h] is None for r in rows) else sum(r[h] or 0 for r in rows) for h in range(24)]
+            return [None] * SLOTS
+        return [None if all(r[n] is None for r in rows) else sum(r[n] or 0 for r in rows) for n in range(SLOTS)]
 
     pv = combine("pv_power")
+    imp, exp = combine("grid_import_power"), combine("grid_export_power")
+    chg, dis = combine("battery_charge_power"), combine("battery_discharge_power")
     house = combine("house_power")
     if all(v is None for v in house):
-        imp, exp = combine("grid_import_power"), combine("grid_export_power")
-        chg, dis = combine("battery_charge_power"), combine("battery_discharge_power")
         house = []
-        for h in range(24):
-            parts = (pv[h], imp[h], dis[h])
-            if all(p is None for p in parts):
+        for n in range(SLOTS):
+            if all(p is None for p in (pv[n], imp[n], dis[n])):
                 house.append(None)
             else:
-                house.append(max(0.0, (pv[h] or 0) + (imp[h] or 0) + (dis[h] or 0) - (exp[h] or 0) - (chg[h] or 0)))
+                house.append(max(0.0, (pv[n] or 0) + (imp[n] or 0) + (dis[n] or 0) - (exp[n] or 0) - (chg[n] or 0)))
+    # Netz: + Bezug, - Einspeisung. Batterie: + entlädt, - lädt.
+    grid = [None if imp[n] is None and exp[n] is None else (imp[n] or 0) - (exp[n] or 0) for n in range(SLOTS)]
+    battery = [None if chg[n] is None and dis[n] is None else (dis[n] or 0) - (chg[n] or 0) for n in range(SLOTS)]
+    heatpump = combine("heatpump_power")
 
-    data = {"pv": pv, "house": house}
+    data = {"slot_min": SLOT_MIN, "pv": pv, "house": house, "grid": grid, "battery": battery, "heatpump": heatpump}
     _cache.update(at=time.time(), data=data)
     return data
