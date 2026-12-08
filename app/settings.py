@@ -1,0 +1,207 @@
+"""Einstellungen: settings.yaml laden, prüfen, speichern und ohne Neustart neu einlesen."""
+from __future__ import annotations
+
+import copy
+import os
+import re
+import tempfile
+import threading
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+THEMES = ("nachtblau", "anthrazit", "oled", "wald", "glut", "hell")
+
+DEFAULTS: dict[str, Any] = {
+    "display": {
+        "profile": "p12",
+        "width": 2944,
+        "height": 1840,
+        "dpr": 2.0,
+        "top_offset": 56,
+        "theme": "nachtblau",
+        "accent": "",
+        "animations": True,
+    },
+    "system": {
+        "pv_kwp": 11.1,
+    },
+    # Zuordnung der Home-Assistant-Entities. Ein Eintrag kann auch eine Liste sein,
+    # die Werte werden dann addiert (z. B. zwei Prognose-Strings Ost und West).
+    # Einheiten (W/kW, Wh/kWh, ct/EUR) werden automatisch erkannt.
+    "entities": {
+        # Leistungen
+        "pv_power": "sensor.pv_power_foxess_modbus_adapter",
+        "grid_import_power": "sensor.power_kirchstrasse_35",
+        "grid_export_power": "sensor.power_production_kirchstrasse_35",
+        "battery_charge_power": "sensor.foxess_modbus_adapter_battery_charge",
+        "battery_discharge_power": "sensor.foxess_modbus_adapter_battery_discharge",
+        "house_power": "",  # leer = aus den anderen Werten berechnet
+        "heatpump_power": "sensor.boiler_hpcurrpower",
+        "wallbox_power": "sensor.keba_p30_charging_power",
+        # Batterie
+        "battery_soc": "sensor.foxess_modbus_adapter_battery_soc",
+        "battery_soh": "sensor.foxess_modbus_adapter_battery_soh",
+        "battery_kwh": "sensor.foxess_modbus_adapter_bms_kwh_remaining",
+        "battery_min_soc": "number.foxess_modbus_adapter_min_soc",
+        "battery_max_soc": "number.foxess_modbus_adapter_max_soc",
+        "battery_mode": "select.foxess_modbus_adapter_work_mode",
+        # Energie heute
+        "grid_import_today": "sensor.accumulated_consumption_kirchstrasse_35",
+        "grid_export_today": "sensor.accumulated_production_kirchstrasse_35",
+        "house_energy_today": "sensor.foxess_modbus_adapter_load_energy_today",
+        "pv_energy_today": "sensor.foxess_modbus_adapter_solar_energy_today",
+        "cost_today": "sensor.accumulated_cost_kirchstrasse_35",
+        "pv_forecast_today": ["sensor.energy_production_today", "sensor.energy_production_today_2"],
+        "pv_forecast_tomorrow": ["sensor.energy_production_tomorrow", "sensor.energy_production_tomorrow_2"],
+        # Preis
+        "price_now": "sensor.tibber_price_aktueller_strompreis",
+        "price_series": "sensor.tibber_prices",  # Attribute today / tomorrow
+        # Wallbox und Auto
+        "wallbox_plugged": "binary_sensor.26952922_stecker",
+        "wallbox_charging": "binary_sensor.26952922_ladestatus",
+        "wallbox_session_energy": "sensor.keba_p30_session_energy",
+        "wallbox_total_energy": "sensor.keba_p30_total_energy",
+        "wallbox_max_current": "sensor.keba_p30_max_current",
+        "wallbox_automation": "automation.lastmanagement_wallbox_dynamischer_ladestrom",
+        "car_soc": "input_number.tavascan_akkustand",
+        "car_range": "input_number.tavascan_reichweite",
+        "car_charging": "input_boolean.tavascan_ladt",
+        # Wärmepumpe
+        "heatpump_activity": "sensor.boiler_hpactivity",
+        "heatpump_flow_temp": "sensor.boiler_curflowtemp",
+        "heatpump_compressor": "sensor.boiler_hpcompspd",
+        "outdoor_temp": "sensor.boiler_outdoortemp",
+    },
+}
+
+_ENTITY_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
+_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+HEADER = (
+    "# Better Energy Dashboard - Einstellungen\n"
+    "# Diese Datei kann in der Oberfläche oder von Hand geändert werden.\n"
+    "# Änderungen gelten sofort, ein Neustart ist nicht nötig.\n"
+)
+
+
+def _merge(base: dict, patch: dict) -> dict:
+    out = copy.deepcopy(base)
+    for k, v in patch.items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _merge(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+def _num(v: Any, lo: float, hi: float, name: str) -> float:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi:
+        raise ValueError(f"{name}: Zahl zwischen {lo} und {hi} erwartet")
+    return float(v)
+
+
+def validate(patch: Any) -> dict:
+    """Prüft eine (Teil-)Einstellung und gibt sie bereinigt zurück. Wirft ValueError."""
+    if not isinstance(patch, dict):
+        raise ValueError("Objekt erwartet")
+    unknown = set(patch) - set(DEFAULTS)
+    if unknown:
+        raise ValueError(f"Unbekannte Bereiche: {', '.join(sorted(unknown))}")
+    out: dict[str, Any] = {}
+    for section, values in patch.items():
+        if not isinstance(values, dict):
+            raise ValueError(f"{section}: Objekt erwartet")
+        unknown = set(values) - set(DEFAULTS[section])
+        if unknown:
+            raise ValueError(f"{section}: unbekannte Felder {', '.join(sorted(unknown))}")
+        clean: dict[str, Any] = {}
+        for key, val in values.items():
+            if section == "entities":
+                items = val if isinstance(val, list) else [val]
+                if not all(isinstance(i, str) and (i == "" or _ENTITY_RE.match(i)) for i in items):
+                    raise ValueError(f"entities.{key}: ungültige Entity-ID")
+                clean[key] = val
+            elif section == "display":
+                if key in ("width", "height", "top_offset"):
+                    clean[key] = int(_num(val, 0, 8000, key))
+                elif key == "dpr":
+                    clean[key] = _num(val, 0.5, 4, key)
+                elif key in ("profile",):
+                    if not isinstance(val, str) or len(val) > 40:
+                        raise ValueError("profile: Text erwartet")
+                    clean[key] = val
+                elif key == "theme":
+                    if val not in THEMES:
+                        raise ValueError(f"theme: eines von {', '.join(THEMES)}")
+                    clean[key] = val
+                elif key == "accent":
+                    if not isinstance(val, str) or (val != "" and not _COLOR_RE.match(val)):
+                        raise ValueError("accent: Farbe wie #5AA9FF oder leer")
+                    clean[key] = val
+                elif key == "animations":
+                    if not isinstance(val, bool):
+                        raise ValueError("animations: true oder false")
+                    clean[key] = val
+            elif section == "system":
+                if key == "pv_kwp":
+                    clean[key] = _num(val, 0, 1000, key)
+        out[section] = clean
+    return out
+
+
+class Settings:
+    def __init__(self, directory: Path):
+        self.path = Path(directory) / "settings.yaml"
+        self._lock = threading.Lock()
+        self._data: dict = copy.deepcopy(DEFAULTS)
+        self._mtime = 0.0
+        self._load(first=True)
+
+    def _load(self, first: bool = False) -> None:
+        try:
+            mtime = self.path.stat().st_mtime
+        except FileNotFoundError:
+            if first:
+                self._write(self._data)
+            return
+        except OSError:
+            return
+        if mtime == self._mtime:
+            return
+        try:
+            raw = yaml.safe_load(self.path.read_text(encoding="utf-8")) or {}
+            data = _merge(DEFAULTS, validate(raw))
+        except (OSError, yaml.YAMLError, ValueError) as exc:
+            # Kaputte Datei: weiter mit den letzten guten Werten.
+            print(f"[settings] {self.path} nicht lesbar: {exc}", flush=True)
+            self._mtime = mtime
+            return
+        self._data = data
+        self._mtime = mtime
+
+    def _write(self, data: dict) -> None:
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".settings-", suffix=".tmp")
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(HEADER)
+                yaml.safe_dump(data, fh, sort_keys=False, allow_unicode=True)
+            os.replace(tmp, self.path)
+            self._mtime = self.path.stat().st_mtime
+        except OSError as exc:
+            print(f"[settings] Speichern nicht möglich ({self.path}): {exc}", flush=True)
+
+    def get(self) -> dict:
+        with self._lock:
+            self._load()
+            return copy.deepcopy(self._data)
+
+    def update(self, patch: Any) -> dict:
+        clean = validate(patch)
+        with self._lock:
+            self._load()
+            self._data = _merge(self._data, clean)
+            self._write(self._data)
+            return copy.deepcopy(self._data)
