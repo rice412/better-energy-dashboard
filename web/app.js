@@ -44,7 +44,7 @@ function topHtml(cur) {
   return `<div style="height:52px;display:flex;align-items:center;gap:6px;padding:0 14px;background:var(--bar);border-bottom:1px solid var(--line)">
 <div style="display:flex;align-items:center;gap:10px;margin-right:14px"><span style="width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#5AA9FF,#3DD68C);display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="#0A0E13" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></span><span style="font-weight:700;font-size:15px;white-space:nowrap">Better Energy Dashboard</span></div>
 <nav aria-label="Hauptmenü" style="display:flex;gap:4px">${tabs}</nav>
-<div style="margin-left:auto;display:flex;align-items:center;gap:14px">${conns}</div></div>`;
+<div style="margin-left:auto;display:flex;align-items:center;gap:14px">${conns}<span class="k" title="Installierte Version">v${esc(ui.S?.system?.version || '?')}</span></div></div>`;
 }
 
 function viewHtml(cur) {
