@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.5.1
+
+- Wallbox (KEBA P30) jetzt über Modbus TCP statt UDP: Standard-Entitäten sind `sensor.keba_modbus_*` (Leistung, Sitzungs- und Gesamtenergie, Maximalstrom) sowie `binary_sensor.keba_modbus_stecker` und `binary_sensor.keba_modbus_ladestatus`. Der Steckerstatus kommt damit lokal von der Wallbox und nicht mehr aus der Tibber-Cloud. Wer eigene Entitäten in `settings.yaml` eingetragen hat, behält diese.
+
 ## 0.5.0
 
 - Neuer Reiter **WW-Modi** (Wärmepumpe): Temperaturen für Komfort (Ziel, Ausschalttemp.), ECO (Einschalttemp., Ausschalttemp.), ECO+ (Ziel, Ausschalttemp.), Sonstiges (Maximale Temperatur, Einmalladung, Desinfektion) und Hysterese (Ein-/Ausschaltdifferenz). Oben Komfort-Modus (umschaltbar), aktuelles Ziel des Ladevorgangs, Speichertemperatur und Betriebsart des Reglers.

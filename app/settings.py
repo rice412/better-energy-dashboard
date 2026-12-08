@@ -53,7 +53,7 @@ DEFAULTS: dict[str, Any] = {
         "battery_discharge_power": "sensor.foxess_modbus_adapter_battery_discharge",
         "house_power": "",  # leer = aus den anderen Werten berechnet
         "heatpump_power": "sensor.boiler_hpcurrpower",
-        "wallbox_power": "sensor.keba_p30_charging_power",
+        "wallbox_power": "sensor.keba_modbus_ladeleistung",
         # Batterie
         "battery_soc": "sensor.foxess_modbus_adapter_battery_soc",
         "battery_soh": "sensor.foxess_modbus_adapter_battery_soh",
@@ -73,11 +73,11 @@ DEFAULTS: dict[str, Any] = {
         "price_now": "sensor.tibber_price_aktueller_strompreis",
         "price_series": "sensor.tibber_prices",  # Attribute today / tomorrow
         # Wallbox und Auto
-        "wallbox_plugged": "binary_sensor.26952922_stecker",
-        "wallbox_charging": "binary_sensor.26952922_ladestatus",
-        "wallbox_session_energy": "sensor.keba_p30_session_energy",
-        "wallbox_total_energy": "sensor.keba_p30_total_energy",
-        "wallbox_max_current": "sensor.keba_p30_max_current",
+        "wallbox_plugged": "binary_sensor.keba_modbus_stecker",
+        "wallbox_charging": "binary_sensor.keba_modbus_ladestatus",
+        "wallbox_session_energy": "sensor.keba_modbus_sitzungsenergie",
+        "wallbox_total_energy": "sensor.keba_modbus_gesamtenergie",
+        "wallbox_max_current": "sensor.keba_modbus_maximalstrom",
         "wallbox_automation": "automation.lastmanagement_wallbox_dynamischer_ladestrom",
         "car_soc": "input_number.tavascan_akkustand",
         "car_range": "input_number.tavascan_reichweite",
