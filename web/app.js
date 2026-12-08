@@ -3,6 +3,7 @@ import { overviewHtml } from './overview.js';
 import { wpHtml } from './wp.js';
 import { controlAction } from './steuerung.js';
 import { autoAction } from './wwauto.js';
+import { autoHtml, wbAction, carAction } from './auto.js';
 
 const DESIGN_W = 1280;
 const DESIGN_H = 800;
@@ -19,7 +20,6 @@ const NAV = [
 ];
 
 const SOON = {
-  auto: 'Fahrzeug, Ladevorschau mit PV-Prognose und alle Ladeeinstellungen.',
   einstellungen: 'Themes, Displayprofile und die Zuordnung der Home-Assistant-Entities.',
 };
 
@@ -31,6 +31,7 @@ const ui = {
   wpTab: 'live', hp24: null, hpd: null, hpPhoto: false,
   drafts: {}, confirm: null, ctlBusy: null, lastCtl: null, ctlErr: null,
   wwDraft: {}, wwBusy: false, wwErr: null,
+  wbDraft: {}, carDraft: {},
   hpSeries: { power: true, flow: true, ret: false, outdoor: true, ww: false },
 };
 try {
@@ -69,6 +70,7 @@ function viewHtml(cur) {
   }
   if (cur === 'uebersicht') return overviewHtml(ui.S, ui.H, ui);
   if (cur === 'waermepumpe') return wpHtml(ui.S, ui);
+  if (cur === 'auto') return autoHtml(ui.S, ui);
   const [, label] = NAV.find((n) => n[0] === cur);
   return `<main style="flex:1;display:flex;align-items:center;justify-content:center"><section class="card" style="width:520px;display:flex;flex-direction:column;gap:8px;text-align:center;padding:28px"><span class="lbl">${label}</span><b style="font-size:20px">Kommt als Nächstes</b><span style="font-size:14px;color:var(--soft);line-height:1.5">${SOON[cur]}</span></section></main>`;
 }
@@ -114,6 +116,33 @@ async function sendWw(patch) {
   draw();
 }
 
+// --- Wallbox: Ladeeinstellungen (Helfer in Home Assistant) und Ladeziel (Einstellungen car) ----------
+async function sendWb(id, value, text) {
+  ui.wbDraft[id] = value; ui.ctlErr = null; draw();
+  try {
+    const r = await fetch(api('api/control'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entity_id: id, value }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Fehler ${r.status}`);
+  } catch (e) {
+    ui.ctlErr = { text: String(e.message || e), at: Date.now() };
+    delete ui.wbDraft[id];
+  }
+  setTimeout(() => { delete ui.wbDraft[id]; draw(); }, 2500); // bis dahin ist der neue Stand per Live-Verbindung da
+  draw();
+}
+
+async function sendCar(patch) {
+  ui.ctlErr = null; draw();
+  try {
+    const r = await fetch(api('api/settings'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ car: patch }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Fehler ${r.status}`);
+  } catch (e) {
+    ui.ctlErr = { text: String(e.message || e), at: Date.now() };
+    ui.carDraft = {};
+  }
+  setTimeout(() => { ui.carDraft = {}; draw(); }, 1500);
+  draw();
+}
+
 // --- Bedienung der Diagramme ----------------------------------------------------
 let held = null, moved = false, startI = null, prevI = null, clearTimer = null;
 function pick(el, e) {
@@ -154,6 +183,8 @@ $view.addEventListener('click', (e) => {
     try { localStorage.setItem('bed.series', JSON.stringify(ui.series)); } catch { /* egal */ }
   }
   if (kind === 'ctl') { controlAction(ui, ui.S, id, a.dataset, sendCtl); draw(); return; }
+  if (kind === 'wb') { wbAction(ui, ui.S, id, a.dataset, sendWb); draw(); return; }
+  if (kind === 'car') { carAction(ui, ui.S, id, a.dataset, sendCar); draw(); return; }
   if (kind === 'ww') { autoAction(ui, ui.S, id, a.dataset, sendWw); draw(); return; }
   if (kind === 'hpser') {
     ui.hpSeries[id] = !ui.hpSeries[id];

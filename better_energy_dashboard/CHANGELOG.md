@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.6.0
+
+- Neue Seite **Auto**: Tavascan-Bild mit Akkustand, Reichweite und Zustand der Wallbox (kein Auto, angesteckt, bereit, lädt), alle Ladeeinstellungen der Lastmanagement-Automation zum Verstellen (Lastmanagement, Sofortladen, Preisgrenze, PV-Überschuss, maximaler Strom, Ein-/Ausschaltverzögerung) und eine **Ladevorschau** bis zur Abfahrt mit Preisbalken, Preisgrenze, geplanten Ladezeiträumen und Kosten.
+- Ladeziel, Abfahrtszeit (Standard 08:00) und Akkugröße stellst du auf der Seite ein (`car` in `settings.yaml`). Der Strom bleibt auf 6 bis 16 A (11 kW) begrenzt, die Freigabe der Wallbox setzt nur die Automation.
+- Ältere Installationen: Stehen in `settings.yaml` noch die früheren Standard-Entitäten der Wallbox (UDP, Tibber-Cloud), gelten automatisch die neuen Modbus-Entitäten. Eigene Werte bleiben.
+
 ## 0.5.2
 
 - Die App liest den Schalter „Lastmanagement“ der Wallbox jetzt von der neuen Modbus-Automation `automation.lastmanagement_wallbox_dynamischer_ladestrom_modbus`.
