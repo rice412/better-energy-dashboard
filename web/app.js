@@ -1,6 +1,7 @@
 import { esc, render } from './util.js';
 import { overviewHtml } from './overview.js';
 import { wpHtml } from './wp.js';
+import { controlAction } from './steuerung.js';
 
 const DESIGN_W = 1280;
 const DESIGN_H = 800;
@@ -27,6 +28,7 @@ const ui = {
   series: { pv: true, house: true, grid: false, battery: false, heatpump: false },
   priceDay: 'today',
   wpTab: 'live', hp24: null, hpd: null, hpPhoto: false,
+  drafts: {}, confirm: null, ctlBusy: null, lastCtl: null, ctlErr: null,
   hpSeries: { power: true, flow: true, ret: false, outdoor: true, ww: false },
 };
 try {
@@ -81,6 +83,21 @@ function draw() {
   });
 }
 
+// --- Wärmepumpe steuern ---------------------------------------------------------
+async function sendCtl(id, value, text) {
+  ui.ctlBusy = id; ui.ctlErr = null; draw();
+  try {
+    const r = await fetch(api('api/control'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entity_id: id, value }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Fehler ${r.status}`);
+    const d = new Date();
+    ui.lastCtl = { text: `${text} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, at: Date.now() };
+    delete ui.drafts[id];
+  } catch (e) {
+    ui.ctlErr = { text: String(e.message || e), at: Date.now() };
+  }
+  ui.ctlBusy = null; draw();
+}
+
 // --- Bedienung der Diagramme ----------------------------------------------------
 let held = null, moved = false, startI = null, prevI = null, clearTimer = null;
 function pick(el, e) {
@@ -120,6 +137,7 @@ $view.addEventListener('click', (e) => {
     ui.series[id] = !ui.series[id];
     try { localStorage.setItem('bed.series', JSON.stringify(ui.series)); } catch { /* egal */ }
   }
+  if (kind === 'ctl') { controlAction(ui, ui.S, id, a.dataset, sendCtl); draw(); return; }
   if (kind === 'hpser') {
     ui.hpSeries[id] = !ui.hpSeries[id];
     try { localStorage.setItem('bed.hpseries', JSON.stringify(ui.hpSeries)); } catch { /* egal */ }

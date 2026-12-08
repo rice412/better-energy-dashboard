@@ -88,9 +88,8 @@ def test_broken_settings_file_keeps_last_good(tmp_path):
     assert s.get()["display"]["theme"] == "nachtblau"
 
 
-def test_heatpump_block_computes_cop_and_circuit_labels():
+def test_heatpump_block_computes_cop_and_control_limits():
     cfg = copy.deepcopy(DEFAULTS)
-    cfg["entities"]["heatpump_circuit"] = ["sensor.boiler_hptc0"]
     states = {
         "sensor.boiler_hpcurrpower": _st("1250", "W"),
         "sensor.boiler_nrgconscomptotal": _st("1000", "kWh"),
@@ -98,13 +97,15 @@ def test_heatpump_block_computes_cop_and_circuit_labels():
         "sensor.boiler_nrgsupptotal": _st("3300", "kWh"),
         "sensor.boiler_curflowtemp": _st("30", "°C"),
         "sensor.boiler_rettemp": _st("25", "°C"),
-        "sensor.boiler_hptc0": _st("23.5", "°C", friendly_name="ems-esp Boiler Kältemittelrücklauf (TC0)"),
+        "number.boiler_wwseltemp": _st("51", "°C", min=0, max=254, step=1, friendly_name="ems-esp Boiler WWK Gewählte Temperatur"),
     }
     hp = compute.build(states, cfg, True)["hp"]
     assert hp["power"] == 1250
     assert hp["cop"] == 3.0  # 3300 / (1000 + 100)
     assert hp["delta_t"] == 5.0
-    assert hp["circuit"] == [{"label": "Kältemittelrücklauf (TC0)", "value": 23.5, "unit": "°C"}]
+    ctl = {c["id"]: c for c in hp["controls"]}
+    # Sicherheitsgrenze (35 bis 65 °C) schlägt den weiten Bereich von Home Assistant (0 bis 254)
+    assert (ctl["number.boiler_wwseltemp"]["min"], ctl["number.boiler_wwseltemp"]["max"]) == (35, 65)
 
 
 def test_old_settings_file_gets_new_entity_defaults(tmp_path):
@@ -113,3 +114,78 @@ def test_old_settings_file_gets_new_entity_defaults(tmp_path):
     assert cfg["display"]["theme"] == "oled"
     assert cfg["entities"]["pv_power"] == "sensor.x"
     assert cfg["entities"]["heatpump_return_temp"] == "sensor.boiler_rettemp"
+
+
+class _FakeHA:
+    def __init__(self, states):
+        self.states, self.calls = states, []
+
+    async def call_service(self, domain, service, data=None):
+        self.calls.append((domain, service, data))
+
+
+def _ctl_states():
+    return {
+        "number.boiler_wwseltemp": _st("51", "°C", min=0, max=254, step=1),
+        "switch.boiler_wwactivated": _st("on"),
+        "select.boiler_silentmode": _st("auto", options=["aus", "auto", "an"]),
+        "number.boiler_unfreigegeben": _st("1", min=0, max=10, step=1),
+    }
+
+
+def test_control_accepts_valid_values():
+    import asyncio
+    from app import control
+
+    ha = _FakeHA(_ctl_states())
+    cfg = copy.deepcopy(DEFAULTS)
+    cfg["system"]["control_enabled"] = True
+    asyncio.run(control.apply(ha, cfg, "number.boiler_wwseltemp", 55))
+    asyncio.run(control.apply(ha, cfg, "switch.boiler_wwactivated", False))
+    asyncio.run(control.apply(ha, cfg, "select.boiler_silentmode", "an"))
+    assert ha.calls == [
+        ("number", "set_value", {"entity_id": "number.boiler_wwseltemp", "value": 55}),
+        ("switch", "turn_off", {"entity_id": "switch.boiler_wwactivated"}),
+        ("select", "select_option", {"entity_id": "select.boiler_silentmode", "option": "an"}),
+    ]
+
+
+@pytest.mark.parametrize("entity,value,status", [
+    ("number.boiler_wwseltemp", 90, 422),          # über der Sicherheitsgrenze
+    ("number.boiler_wwseltemp", 5, 422),           # darunter
+    ("number.boiler_wwseltemp", True, 422),        # kein Wahrheitswert als Zahl
+    ("switch.boiler_wwactivated", "on", 422),      # Schalter braucht true/false
+    ("select.boiler_silentmode", "laut", 422),     # nicht in der Auswahl
+    ("number.boiler_unfreigegeben", 5, 403),       # nicht in der Freigabeliste
+])
+def test_control_rejects_bad_requests(entity, value, status):
+    import asyncio
+    from app import control
+
+    ha = _FakeHA(_ctl_states())
+    cfg = copy.deepcopy(DEFAULTS)
+    cfg["system"]["control_enabled"] = True
+    with pytest.raises(control.ControlError) as err:
+        asyncio.run(control.apply(ha, cfg, entity, value))
+    assert err.value.status == status
+    assert ha.calls == []
+
+
+def test_control_is_off_by_default():
+    assert DEFAULTS["system"]["control_enabled"] is False
+
+
+def test_control_can_be_switched_off():
+    import asyncio
+    from app import control
+
+    cfg = copy.deepcopy(DEFAULTS)
+    cfg["system"]["control_enabled"] = False
+    with pytest.raises(control.ControlError) as err:
+        asyncio.run(control.apply(_FakeHA(_ctl_states()), cfg, "number.boiler_wwseltemp", 52))
+    assert err.value.status == 403
+
+
+def test_obsolete_setting_is_ignored(tmp_path):
+    (tmp_path / "settings.yaml").write_text("entities:\n  heatpump_circuit: [sensor.a]\n  pv_power: sensor.x\n", encoding="utf-8")
+    assert Settings(tmp_path).get()["entities"]["pv_power"] == "sensor.x"
