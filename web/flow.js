@@ -25,9 +25,16 @@ function seg(x, y, len, vertical, forward, color, on, label) {
     : (forward ? `M0 4 L${len} 4` : `M${len} 4 L0 4`);
   const aria = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"';
   const top = `<path d="${d}" ${TRACK} stroke-width="4"/>`;
+  // Aktiv: durchgehende Linie in Flussfarbe plus ein Lichtstrahl, der in Flussrichtung läuft.
+  // pathLength=100 macht die Strahllänge unabhängig von der Segmentlänge (ca. 34 px).
+  const beam = Math.max(14, Math.min(70, Math.round((34 / len) * 100)));
   const flow = on
-    ? `<path class="fl" d="${d}" stroke="${color}" stroke-width="4"/>`
-    : `<path d="${d}" stroke="${color}" stroke-width="4" stroke-dasharray="1 11" opacity=".35"/>`;
+    ? `<path d="${d}" stroke="${color}" stroke-width="4" opacity=".38"/>`
+      + `<g class="beam" style="--p:${beam}">`
+      + `<path pathLength="100" d="${d}" stroke="${color}" stroke-width="11" opacity=".22"/>`
+      + `<path pathLength="100" d="${d}" stroke="${color}" stroke-width="5"/>`
+      + `<path pathLength="100" d="${d}" stroke="#fff" stroke-width="1.8" opacity=".85"/></g>`
+    : '';
   return `<svg ${aria} width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;overflow:visible;fill:none;stroke-linecap:round">${top}${flow}</svg>`;
 }
 
