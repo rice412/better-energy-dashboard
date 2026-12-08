@@ -2,6 +2,7 @@ import { esc, fmt } from './util.js';
 import { AX, axisOf, gridHtml, chip, tipHtml, tipRow } from './charts.js';
 import { priceCard } from './charts.js';
 import { controlHtml, controlNote } from './steuerung.js';
+import { autoCard } from './wwauto.js';
 
 const HEAT = '#FF7A59', WARM = '#5AA9FF', AUX = '#F5B73B', COP = '#3DD68C', FLOW = '#FFB300', OUT = '#64B5F6', RET = '#C084FC';
 const pad = (n) => String(n).padStart(2, '0');
@@ -251,11 +252,8 @@ function wwTab(S, U) {
 <div style="display:flex;align-items:center"><span class="lbl">Warmwasser · Zustand</span></div>
 <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px">${tiles}</div>
 </section>
-${priceCard(S, U, 250)}
-<section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:6px;justify-content:center">
-<b style="font-size:15px">Warmwasser nach Strompreis laden</b>
-<span style="font-size:13px;line-height:1.5;color:var(--soft);max-width:760px">Eine Automatik mit Preisgrenze in ct und Ladefenstern folgt in einer nächsten Version. Bis dahin kannst du Solltemperatur und Einmalladung von Hand unter „Steuerung“ einstellen. Der Preisverlauf oben zeigt, wann Laden günstig wäre.</span>
-</section>
+${priceCard(S, U, 196, S.ww_auto?.limit_ct)}
+${autoCard(S, U)}
 </div>`;
 }
 

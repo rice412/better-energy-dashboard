@@ -294,7 +294,7 @@ def build(states: dict, cfg: dict, connected: bool) -> dict:
             "outdoor_temp": rnd(number(states, e["outdoor_temp"]), 1),
         },
         "hp": _hp_block(states, e, hp),
-        "control": {"enabled": bool(cfg["system"].get("control_enabled", False))},
+        "control": {"enabled": bool(cfg["system"].get("control_enabled", True))},
         "system": {"pv_kwp": cfg["system"]["pv_kwp"], "version": os.environ.get("BED_VERSION", "dev")},
         "conns": [
             {"n": "Home Assistant", "s": "ok" if connected else "bad"},

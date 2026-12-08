@@ -71,6 +71,8 @@ Lege eine Datei `waermepumpe.jpg` (oder `.png`, `.webp`) in den Konfigurationsor
 
 ## Steuerung der Wärmepumpe
 
-Der Reiter „Steuerung“ unter „Wärmepumpe“ schaltet über Home Assistant. Freigegeben ist nur, was unter `entities.heatpump_controls` in `settings.yaml` steht; Temperaturen und Leistung bleiben in festen Grenzen, und riskante Änderungen fragen vorher nach. Standardmäßig ist die Steuerung **ausgeschaltet**, die App zeigt nur an. Zum Einschalten in `settings.yaml` `system.control_enabled: true` setzen.
+Der Reiter „Steuerung“ unter „Wärmepumpe“ schaltet über Home Assistant. Freigegeben ist nur, was unter `entities.heatpump_controls` in `settings.yaml` steht; Temperaturen und Leistung bleiben in festen Grenzen, und riskante Änderungen fragen vorher nach. Mit `system.control_enabled: false` zeigt die App nur an.
 
-Hinweis: Die App hat keine eigene Anmeldung. Als HA-App ist sie nur über die HA-Oberfläche (Ingress) erreichbar. Wer den Port 8099 freigibt oder die App als Container im Heimnetz betreibt, sollte `control_enabled` ausgeschaltet lassen oder den Zugriff auf den Port einschränken.
+Die Warmwasser-Automatik nach Strompreis (Reiter „Warmwasser“, Abschnitt `ww_auto` in `settings.yaml`) hebt die Solltemperatur bei günstigem Strom an. Sie ist standardmäßig aus und nutzt dieselbe Freigabeliste und Grenzen.
+
+Sicherheit: Die App hat keine eigene Anmeldung. Läuft sie als HA-App (Supervisor), nimmt sie nur Anfragen vom Ingress und von localhost an, alles andere bekommt 403. Das gilt auch, wenn ein Port freigegeben wird; `system.allow_direct_access: true` hebt die Sperre auf. Als eigener Container im Heimnetz gibt es diese Sperre nicht, dort `control_enabled` ausschalten oder den Zugriff auf den Port einschränken.

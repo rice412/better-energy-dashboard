@@ -171,8 +171,10 @@ def test_control_rejects_bad_requests(entity, value, status):
     assert ha.calls == []
 
 
-def test_control_is_off_by_default():
-    assert DEFAULTS["system"]["control_enabled"] is False
+def test_defaults_are_safe():
+    assert DEFAULTS["system"]["control_enabled"] is True
+    assert DEFAULTS["system"]["allow_direct_access"] is False
+    assert DEFAULTS["ww_auto"]["enabled"] is False  # die Automatik wird erst per Schalter aktiviert
 
 
 def test_control_can_be_switched_off():
@@ -189,3 +191,149 @@ def test_control_can_be_switched_off():
 def test_obsolete_setting_is_ignored(tmp_path):
     (tmp_path / "settings.yaml").write_text("entities:\n  heatpump_circuit: [sensor.a]\n  pv_power: sensor.x\n", encoding="utf-8")
     assert Settings(tmp_path).get()["entities"]["pv_power"] == "sensor.x"
+
+
+# --- Warmwasser-Automatik ---------------------------------------------------------------
+
+def _ww(**over):
+    w = dict(DEFAULTS["ww_auto"], enabled=True, limit_ct=25.0, base_temp=48, boost_temp=55, hold_min=20)
+    w.update(over)
+    return w
+
+
+def test_decide_price_with_hysteresis():
+    from app.ww_auto import decide
+    assert decide(_ww(), 20.0, 0, False)[0] is True
+    assert decide(_ww(), 25.3, 0, False)[0] is False          # knapp drüber: nicht starten
+    assert decide(_ww(), 25.3, 0, True)[0] is True            # läuft schon: bis 0,5 ct Spielraum
+    assert decide(_ww(), 26.0, 0, True)[0] is False
+    assert decide(_ww(), None, None, True)[0] is False        # ohne Preis: Normalbetrieb
+
+
+def test_decide_pv_surplus():
+    from app.ww_auto import decide
+    w = _ww(pv_surplus_w=2000)
+    assert decide(w, 40.0, 2500, False)[0] is True
+    assert decide(w, 40.0, 1500, False)[0] is False
+    assert decide(w, 40.0, 1300, True)[0] is True              # 60 % der Schwelle genügen zum Halten
+    assert decide(_ww(pv_surplus_w=0), 40.0, 9000, False)[0] is False
+
+
+def _engine(tmp_path, states, **over):
+    from app.ww_auto import WwAuto
+
+    class HA(_FakeHA):
+        connected = True
+
+        def __init__(self, st):
+            super().__init__(st)
+            import asyncio
+            self.changed = asyncio.Event()
+
+    st = Settings(tmp_path)
+    st.update({"ww_auto": {k: v for k, v in _ww(**over).items()}})
+    ha = HA(states)
+    return WwAuto(ha, st, tmp_path), ha
+
+
+def _ww_states(price, setpoint=48, export=0):
+    return {
+        "number.boiler_wwseltemp": _st(setpoint, "°C", min=0, max=254, step=1),
+        "sensor.tibber_price_aktueller_strompreis": _st(price, "ct/kWh"),
+        "sensor.power_production_kirchstrasse_35": _st(export, "W"),
+    }
+
+
+def test_ww_auto_boosts_and_returns(tmp_path):
+    import asyncio
+    eng, ha = _engine(tmp_path, _ww_states(18.0))
+    asyncio.run(eng.tick())
+    assert ha.calls == [("number", "set_value", {"entity_id": "number.boiler_wwseltemp", "value": 55})]
+    assert eng.status()["mode"] == "boost"
+    # Preis steigt, aber die Mindestdauer ist noch nicht um: nichts passiert
+    ha.states.update(_ww_states(40.0, setpoint=55))
+    ha.calls.clear()
+    asyncio.run(eng.tick())
+    assert ha.calls == [] and eng.status()["mode"] == "boost"
+    # nach Ablauf der Haltezeit zurück auf Normal
+    eng.changed_at -= 21 * 60
+    asyncio.run(eng.tick())
+    assert ha.calls == [("number", "set_value", {"entity_id": "number.boiler_wwseltemp", "value": 48})]
+    assert eng.status()["mode"] == "normal"
+
+
+def test_ww_auto_restores_base_when_switched_off(tmp_path):
+    import asyncio
+    eng, ha = _engine(tmp_path, _ww_states(18.0))
+    asyncio.run(eng.tick())
+    ha.states.update(_ww_states(18.0, setpoint=55))
+    ha.calls.clear()
+    eng.settings.update({"ww_auto": {"enabled": False}})
+    asyncio.run(eng.tick())
+    assert ha.calls == [("number", "set_value", {"entity_id": "number.boiler_wwseltemp", "value": 48})]
+    assert eng.status()["mode"] == "off"
+    ha.calls.clear()
+    asyncio.run(eng.tick())
+    assert ha.calls == []                                       # danach lässt sie die Finger davon
+
+
+def test_ww_auto_does_nothing_when_disabled_or_control_off(tmp_path):
+    import asyncio
+    eng, ha = _engine(tmp_path, _ww_states(5.0), enabled=False)
+    asyncio.run(eng.tick())
+    assert ha.calls == []
+    eng.settings.update({"ww_auto": {"enabled": True}, "system": {"control_enabled": False}})
+    asyncio.run(eng.tick())
+    assert ha.calls == []
+
+
+def test_ww_auto_settings_validation():
+    with pytest.raises(ValueError):
+        validate({"ww_auto": {"base_temp": 80}})
+    with pytest.raises(ValueError):
+        validate({"ww_auto": {"enabled": "ja"}})
+    with pytest.raises(ValueError):
+        validate({"ww_auto": {"unbekannt": 1}})
+
+
+def test_ww_auto_boost_not_below_base(tmp_path):
+    st = Settings(tmp_path)
+    with pytest.raises(ValueError):
+        st.update({"ww_auto": {"base_temp": 55, "boost_temp": 50}})
+
+
+# --- Zugriffssperre -----------------------------------------------------------------------
+
+def _call_guard(client, enabled=True, kind="http"):
+    import asyncio
+    from app.guard import IngressOnly
+
+    seen = []
+
+    async def inner(scope, receive, send):
+        seen.append("durchgelassen")
+
+    sent = []
+
+    async def send(msg):
+        sent.append(msg)
+
+    scope = {"type": kind, "client": (client, 5555)}
+    asyncio.run(IngressOnly(inner, lambda: enabled)(scope, None, send))
+    return seen, sent
+
+
+def test_guard_blocks_lan_clients_and_allows_ingress():
+    seen, sent = _call_guard("192.168.1.50")
+    assert seen == [] and sent[0]["status"] == 403
+    seen, sent = _call_guard("172.30.33.4")                     # anderes Add-on im HA-Netz
+    assert seen == [] and sent[0]["status"] == 403
+    assert _call_guard("172.30.32.2")[0] == ["durchgelassen"]    # Ingress-Proxy des Supervisors
+    assert _call_guard("127.0.0.1")[0] == ["durchgelassen"]
+    assert _call_guard("192.168.1.50", enabled=False)[0] == ["durchgelassen"]
+
+
+def test_guard_closes_websockets_from_outside():
+    seen, sent = _call_guard("192.168.1.50", kind="websocket")
+    assert seen == [] and sent == [{"type": "websocket.close", "code": 1008}]
+    assert _call_guard("172.30.32.2", kind="lifespan")[0] == ["durchgelassen"]

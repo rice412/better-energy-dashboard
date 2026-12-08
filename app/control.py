@@ -19,7 +19,7 @@ class ControlError(Exception):
 
 
 async def apply(ha: HAClient, cfg: dict, entity_id: str, value: Any) -> dict:
-    if not cfg["system"].get("control_enabled", False):
+    if not cfg["system"].get("control_enabled", True):
         raise ControlError(403, "Steuerung ist in den Einstellungen ausgeschaltet")
     if entity_id not in _ids(cfg["entities"].get("heatpump_controls")):
         raise ControlError(403, "Dieser Regler ist nicht freigegeben")
