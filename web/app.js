@@ -21,7 +21,13 @@ const SOON = {
   einstellungen: 'Themes, Displayprofile und die Zuordnung der Home-Assistant-Entities.',
 };
 
-const ui = { S: null, H: null, wsOpen: false };
+const ui = {
+  S: null, H: null, wsOpen: false,
+  sel: { pv: null, price: null },              // angetippter Zeitpunkt je Diagramm
+  series: { pv: true, house: true, grid: false, battery: false, heatpump: false },
+  priceDay: 'today',
+};
+try { Object.assign(ui.series, JSON.parse(localStorage.getItem('bed.series') || '{}')); } catch { /* ohne Speicher weiter */ }
 const $top = document.getElementById('top');
 const $view = document.getElementById('view');
 const $stage = document.getElementById('stage');
@@ -51,7 +57,7 @@ function viewHtml(cur) {
   if (!ui.S) {
     return `<main style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:15px">Verbinde mit Home Assistant …</main>`;
   }
-  if (cur === 'uebersicht') return overviewHtml(ui.S, ui.H);
+  if (cur === 'uebersicht') return overviewHtml(ui.S, ui.H, ui);
   const [, label] = NAV.find((n) => n[0] === cur);
   return `<main style="flex:1;display:flex;align-items:center;justify-content:center"><section class="card" style="width:520px;display:flex;flex-direction:column;gap:8px;text-align:center;padding:28px"><span class="lbl">${label}</span><b style="font-size:20px">Kommt als Nächstes</b><span style="font-size:14px;color:var(--soft);line-height:1.5">${SOON[cur]}</span></section></main>`;
 }
@@ -67,6 +73,49 @@ function draw() {
     render($view, viewHtml(cur));
   });
 }
+
+// --- Bedienung der Diagramme ----------------------------------------------------
+let held = null, moved = false, startI = null, prevI = null, clearTimer = null;
+function pick(el, e) {
+  const r = el.getBoundingClientRect();
+  const n = Number(el.dataset.n) || 96;
+  const i = Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - r.left) / r.width) * n)));
+  ui.sel[el.dataset.chart] = i;
+  clearTimeout(clearTimer);
+  clearTimer = setTimeout(() => { ui.sel = { pv: null, price: null }; draw(); }, 45 * 1000); // Kiosk: Auswahl verschwindet von selbst
+  draw();
+  return i;
+}
+$view.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('[data-chart]');
+  if (!el) return;
+  held = el; moved = false;
+  prevI = ui.sel[el.dataset.chart];
+  el.setPointerCapture?.(e.pointerId);
+  startI = pick(el, e);
+});
+$view.addEventListener('pointermove', (e) => {
+  if (!held) return;
+  const before = ui.sel[held.dataset.chart];
+  if (pick(held, e) !== before) moved = true;
+});
+const release = () => {
+  if (held && !moved && prevI === startI) { ui.sel[held.dataset.chart] = null; draw(); } // zweites Antippen schließt
+  held = null;
+};
+$view.addEventListener('pointerup', release);
+$view.addEventListener('pointercancel', () => { held = null; });
+$view.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-act]');
+  if (!a) return;
+  const [kind, id] = a.dataset.act.split(':');
+  if (kind === 'series') {
+    ui.series[id] = !ui.series[id];
+    try { localStorage.setItem('bed.series', JSON.stringify(ui.series)); } catch { /* egal */ }
+  }
+  if (kind === 'day') { ui.priceDay = id; ui.sel.price = null; }
+  draw();
+});
 
 // --- Einpassen auf das Display ----------------------------------------------
 function fit() {
