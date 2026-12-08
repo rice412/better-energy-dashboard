@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.4.0
+
+- Neu: **Warmwasser nach Strompreis** (Reiter Wärmepumpe → Warmwasser). Bei günstigem Strom hebt die App die Solltemperatur auf „Boost“ an und senkt sie danach wieder auf „Normal“. Einstellbar: Preisgrenze in ct, optional PV-Überschuss ab so viel kW Einspeisung, Normal- und Boost-Temperatur. Mit Schalter ein/aus (standardmäßig aus), Mindestdauer von 20 Minuten gegen Hin- und Herschalten, Grenzlinie im Preisdiagramm und Anzeige der günstigen Zeitfenster. Geschaltet wird nur `number.boiler_wwseltemp`; Freigabeliste und Grenzen der Steuerung gelten.
+- Beim Ausschalten der Automatik geht die Solltemperatur zurück auf „Normal“.
+- Sicherheit: Als HA-App nimmt die Anwendung nur noch Anfragen vom Ingress (Supervisor) und von localhost an. Direkte Zugriffe über das Netz werden mit 403 abgewiesen, auch wenn ein Port freigegeben ist. Wer das braucht, setzt `system.allow_direct_access: true`.
+- Die Steuerung ist wieder standardmäßig eingeschaltet (`system.control_enabled`), weil direkter Zugriff gesperrt ist.
+
 ## 0.3.0
 
 - Wärmepumpe: neuer Reiter **Steuerung** mit Reglern für Warmwasser (ein/aus, Solltemperatur, reduzierte Temperatur, Komfort-Modus, Einmalladung), Heizen (Heizbetrieb, Vorlauf-Solltemperatur, max. Kompressorleistung), Silentmodus (Modus, Zeiten) und Zusatzheizer (Sperre, Modus, Leistungslimits).

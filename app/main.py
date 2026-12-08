@@ -13,20 +13,26 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import compute, config, control, history, hp_history
+from .guard import IngressOnly
 from .ha import HAClient
 from .settings import Settings
+from .ww_auto import WwAuto
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("bed")
 
 settings = Settings(config.CONFIG_DIR)
 ha = HAClient(config.HA_WS_URL, config.HA_REST_URL, config.HA_TOKEN)
+ww = WwAuto(ha, settings, config.CONFIG_DIR)
 clients: set[WebSocket] = set()
 _last: dict = {"json": ""}
 
 
 def snapshot() -> dict:
-    return compute.build(ha.states, settings.get(), ha.connected)
+    cfg = settings.get()
+    data = compute.build(ha.states, cfg, ha.connected)
+    data["ww_auto"] = {**cfg["ww_auto"], **ww.status()}
+    return data
 
 
 async def _broadcast_loop() -> None:
@@ -54,7 +60,7 @@ async def _broadcast_loop() -> None:
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI):
-    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(_broadcast_loop())]
+    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(_broadcast_loop()), asyncio.create_task(ww.run())]
     log.info("Einstellungen: %s", settings.path)
     try:
         yield
@@ -163,6 +169,7 @@ async def put_settings(patch: dict = Body(...)) -> dict:
         new = settings.update(patch)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+    ww.poke()
     ha.changed.set()
     return new
 
@@ -183,3 +190,7 @@ async def ws_endpoint(ws: WebSocket) -> None:
 
 # Oberfläche zuletzt einbinden, damit /api und /ws Vorrang haben.
 app.mount("/", StaticFiles(directory=config.WEB_DIR, html=True), name="web")
+
+# Als HA-App nur Anfragen vom Ingress annehmen (außer allow_direct_access ist gesetzt).
+# Als Namen "app" behalten wir die gesicherte Fassung, damit uvicorn immer durch die Sperre läuft.
+app = IngressOnly(app, lambda: bool(config.SUPERVISOR_TOKEN) and not settings.get()["system"].get("allow_direct_access", False))

@@ -2,6 +2,7 @@ import { esc, render } from './util.js';
 import { overviewHtml } from './overview.js';
 import { wpHtml } from './wp.js';
 import { controlAction } from './steuerung.js';
+import { autoAction } from './wwauto.js';
 
 const DESIGN_W = 1280;
 const DESIGN_H = 800;
@@ -29,6 +30,7 @@ const ui = {
   priceDay: 'today',
   wpTab: 'live', hp24: null, hpd: null, hpPhoto: false,
   drafts: {}, confirm: null, ctlBusy: null, lastCtl: null, ctlErr: null,
+  wwDraft: {}, wwBusy: false, wwErr: null,
   hpSeries: { power: true, flow: true, ret: false, outdoor: true, ww: false },
 };
 try {
@@ -98,6 +100,20 @@ async function sendCtl(id, value, text) {
   ui.ctlBusy = null; draw();
 }
 
+// --- Warmwasser-Automatik (Einstellungen ww_auto) ---------------------------------
+async function sendWw(patch) {
+  ui.wwBusy = true; ui.wwErr = null; draw();
+  try {
+    const r = await fetch(api('api/settings'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ww_auto: patch }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Fehler ${r.status}`);
+  } catch (e) {
+    ui.wwErr = { text: String(e.message || e), at: Date.now() };
+  }
+  ui.wwBusy = false;
+  setTimeout(() => { ui.wwDraft = {}; draw(); }, 1500); // bis dahin ist der neue Stand per Live-Verbindung da
+  draw();
+}
+
 // --- Bedienung der Diagramme ----------------------------------------------------
 let held = null, moved = false, startI = null, prevI = null, clearTimer = null;
 function pick(el, e) {
@@ -138,6 +154,7 @@ $view.addEventListener('click', (e) => {
     try { localStorage.setItem('bed.series', JSON.stringify(ui.series)); } catch { /* egal */ }
   }
   if (kind === 'ctl') { controlAction(ui, ui.S, id, a.dataset, sendCtl); draw(); return; }
+  if (kind === 'ww') { autoAction(ui, ui.S, id, a.dataset, sendWw); draw(); return; }
   if (kind === 'hpser') {
     ui.hpSeries[id] = !ui.hpSeries[id];
     try { localStorage.setItem('bed.hpseries', JSON.stringify(ui.hpSeries)); } catch { /* egal */ }
