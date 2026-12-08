@@ -1,0 +1,115 @@
+import { esc, fmt, kw } from './util.js';
+
+const ON = 50; // ab so vielen Watt gilt ein Fluss als aktiv
+const TRACK = 'style="stroke:var(--track,rgba(255,255,255,.09))"';
+
+/** Einordnung des aktuellen Preises gegen den Tagesverlauf (unteres/oberes Drittel). */
+export function priceLevel(S) {
+  const now = S.price?.now;
+  const day = S.price?.today || [];
+  if (now == null) return { text: 'kein Preis', color: '#8FA0B3', bg: 'rgba(255,255,255,.06)' };
+  if (day.length < 8) return { text: '', color: '#5AA9FF', bg: 'rgba(90,169,255,.14)' };
+  const sorted = [...day].sort((a, b) => a - b);
+  const lo = sorted[Math.floor(sorted.length / 3)];
+  const hi = sorted[Math.floor((sorted.length * 2) / 3)];
+  if (now <= lo) return { text: 'günstig', color: '#3DD68C', bg: 'rgba(61,214,140,.14)' };
+  if (now >= hi) return { text: 'teuer', color: '#F5B73B', bg: 'rgba(245,183,59,.14)' };
+  return { text: 'normal', color: '#5AA9FF', bg: 'rgba(90,169,255,.14)' };
+}
+
+function seg(x, y, len, vertical, forward, color, on, label) {
+  const w = vertical ? 8 : len;
+  const h = vertical ? len : 8;
+  const d = vertical
+    ? (forward ? `M4 0 L4 ${len}` : `M4 ${len} L4 0`)
+    : (forward ? `M0 4 L${len} 4` : `M${len} 4 L0 4`);
+  const aria = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"';
+  const top = `<path d="${d}" ${TRACK} stroke-width="4"/>`;
+  const flow = on
+    ? `<path class="fl" d="${d}" stroke="${color}" stroke-width="4"/>`
+    : `<path d="${d}" stroke="${color}" stroke-width="4" stroke-dasharray="1 11" opacity=".35"/>`;
+  return `<svg ${aria} width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;overflow:visible;fill:none;stroke-linecap:round">${top}${flow}</svg>`;
+}
+
+function node(x, y, rgb, label, value, sub, icon) {
+  return `<div style="position:absolute;left:${x}px;top:${y}px;width:260px;height:104px;padding:0 16px;display:flex;align-items:center;gap:14px;border-radius:18px;background:linear-gradient(135deg,rgba(${rgb},.16),rgba(255,255,255,.03));border:1px solid rgba(${rgb},.42)">${icon}<span style="line-height:1.25"><span style="font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute2)">${label}</span><br><b class="num" style="font-size:26px">${value}</b> <span style="font-size:13px;color:var(--mute2)">kW</span><br><span style="font-size:12px;color:var(--mute2)">${sub}</span></span></div>`;
+}
+
+const ICON = {
+  pv: '<svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true" style="flex:none"><circle cx="17" cy="15" r="7" fill="#F5B73B"/><path d="M17 3v3M17 24v3M5 15h3M26 15h3M9 7l2 2M25 7l-2 2M9 23l2-2" stroke="#F5B73B" stroke-width="2" stroke-linecap="round"/><path d="M10 51L17 31H52L45 51Z" fill="#17324F" stroke="#5AA9FF" stroke-width="1.5" stroke-linejoin="round"/><path d="M14 41H49M28 31L24 51M40 31L36 51" stroke="#5AA9FF" stroke-width="1"/></svg>',
+  grid: '<svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true" style="flex:none" fill="none" stroke="#5AA9FF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M28 5L17 51M28 5L39 51M23 27H33M20 39H36M10 15H46M15 24H41M17 51H39"/><circle cx="10" cy="15" r="2" fill="#5AA9FF"/><circle cx="46" cy="15" r="2" fill="#5AA9FF"/></svg>',
+  wp: '<svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true" style="flex:none"><path d="M14 11c-3 2 3 4 0 6M28 8c-3 2 3 4 0 6M42 11c-3 2 3 4 0 6" fill="none" stroke="#FF7A59" stroke-width="2" stroke-linecap="round"/><rect x="6" y="20" width="44" height="32" rx="6" fill="#2B1A16" stroke="#FF7A59" stroke-width="2.2"/><circle cx="28" cy="36" r="11" fill="none" stroke="#FF7A59" stroke-width="1.8"/><path d="M28 36V27M28 36L35.8 40.5M28 36L20.2 40.5" stroke="#FF7A59" stroke-width="3" stroke-linecap="round"/><circle cx="28" cy="36" r="2.5" fill="#FF7A59"/></svg>',
+  bat: '<svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true" style="flex:none"><rect x="5" y="15" width="42" height="28" rx="6" fill="#0F2A22" stroke="#3DD68C" stroke-width="2.5"/><rect x="47" y="24" width="5" height="10" rx="2" fill="#3DD68C"/><rect x="10" y="20" width="6" height="18" rx="2.5" fill="#3DD68C"/><path d="M30 22l-6 8h5l-2 7 7-9h-5z" fill="#3DD68C" opacity=".55"/></svg>',
+  car: '<svg width="64" height="56" viewBox="0 0 64 50" aria-hidden="true" style="flex:none"><path d="M4 37V33Q4 29 9 28L16 26L24 17Q27 14 32 14H42Q46 14 49 18L55 26L58 28Q61 29 61 33V37Q61 39 59 39H6Q4 39 4 37Z" fill="#0F3532" stroke="#2DD4BF" stroke-width="2" stroke-linejoin="round"/><path d="M22 26L27 19Q29 17 32 17H41Q43 17 45 20L49 26Z" fill="#2DD4BF" fill-opacity=".28"/><path d="M58 31h3M4 31h3" stroke="#2DD4BF" stroke-width="2.5" stroke-linecap="round"/><circle cx="17" cy="39" r="6" fill="var(--bg)" stroke="#2DD4BF" stroke-width="2.5"/><circle cx="48" cy="39" r="6" fill="var(--bg)" stroke="#2DD4BF" stroke-width="2.5"/></svg>',
+  rest: '<svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true" style="flex:none" fill="none" stroke="#A78BFA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M28 7a13 13 0 0 0-7 24v6h14v-6A13 13 0 0 0 28 7z"/><path d="M22 43h12M24 49h8M24 20l4 6 4-6"/></svg>',
+  house: '<svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 23L24 7L43 23M10 20V41H38V20M20 41V30H28V41"/></svg>',
+};
+
+/** Innerer Teil des Energieflusses auf einer Fläche von 1060 x 500. */
+export function flowHtml(S) {
+  const P = S.power || {};
+  const n = (v) => v || 0;
+  const pv = n(P.pv), imp = n(P.grid_import), exp = n(P.grid_export);
+  const chg = n(P.battery_charge), dis = n(P.battery_discharge);
+  const house = n(P.house), hp = n(P.heatpump), wb = n(P.wallbox), rest = n(P.rest);
+
+  const gridIn = imp >= exp;
+  const gridW = gridIn ? imp : exp;
+  const pvOn = pv > ON;
+  const gridOn = gridW > ON;
+  const batOn = chg > ON || dis > ON;
+  const charging = chg >= dis;
+
+  const trunkUpOn = hp > ON || batOn;
+  const trunkUpOut = hp + chg >= dis; // Richtung: vom Haus weg
+  const trunkDownOn = wb > ON || rest > ON;
+
+  // Ring: Anteile an der Versorgung
+  const supply = pv + imp + dis;
+  let ring = 'conic-gradient(rgba(255,255,255,.12) 0 100%)';
+  if (supply > 0) {
+    const a = (pv / supply) * 100;
+    const b = a + (dis / supply) * 100;
+    ring = `conic-gradient(#F5B73B 0 ${a.toFixed(1)}%,#3DD68C ${a.toFixed(1)}% ${b.toFixed(1)}%,#5AA9FF ${b.toFixed(1)}% 100%)`;
+  }
+  const autarky = house > 0 ? Math.max(0, Math.min(100, Math.round((1 - imp / house) * 100))) : null;
+
+  const lvl = priceLevel(S);
+  const price = S.price?.now;
+  const carName = S.car?.soc > 0 ? `Tavascan · ${fmt(S.car.soc, 0)} %` : 'Tavascan';
+  const wbSub = wb > ON ? 'lädt' : S.wallbox?.plugged ? 'eingesteckt, wartet' : S.wallbox?.plugged === false ? 'nicht eingesteckt' : 'keine Daten';
+  const batSub = `${P.battery == null && S.battery?.soc == null ? '–' : fmt(S.battery?.soc, 0)} % · ${chg > ON ? 'lädt' : dis > ON ? 'entlädt' : 'bereit'}`;
+
+  const parts = [];
+  parts.push(seg(290, 156, 60, false, true, '#F5B73B', pvOn, `Photovoltaik liefert ${kw(pv)} kW ins Haus`));
+  parts.push(seg(346, 160, 90, true, true, '#F5B73B', pvOn));
+  parts.push(seg(290, 336, 60, false, gridIn, '#5AA9FF', gridOn, gridIn ? `Netz liefert ${kw(imp)} kW ins Haus` : `Haus speist ${kw(exp)} kW ins Netz ein`));
+  parts.push(seg(346, 250, 90, true, !gridIn, '#5AA9FF', gridOn));
+  parts.push(seg(350, 246, 83, false, true, '#8DB8F0', pv + imp > ON));
+  parts.push(seg(627, 246, 83, false, true, '#8DB8F0', house > ON));
+  parts.push(seg(706, 70, 180, true, !trunkUpOut, '#8DB8F0', trunkUpOn));
+  parts.push(seg(706, 250, 180, true, true, '#8DB8F0', trunkDownOn));
+  parts.push(seg(710, 66, 59, false, true, '#FF7A59', hp > ON, `Haus versorgt die Wärmepumpe mit ${kw(hp)} kW`));
+  parts.push(seg(710, 186, 59, false, charging, '#3DD68C', batOn, charging ? `Haus lädt die Batterie mit ${kw(chg)} kW` : `Batterie liefert ${kw(dis)} kW`));
+  parts.push(seg(710, 306, 59, false, true, '#2DD4BF', wb > ON, wb > ON ? `Wallbox lädt mit ${kw(wb)} kW` : 'Wallbox lädt gerade nicht'));
+  parts.push(seg(710, 426, 59, false, true, '#A78BFA', rest > ON, `Restliches Haus braucht ${kw(rest)} kW`));
+
+  parts.push(`<div style="position:absolute;left:410px;top:130px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(90,169,255,.20),rgba(90,169,255,0) 68%)"></div>`);
+  parts.push(`<div style="position:absolute;left:434px;top:154px;width:192px;height:192px;border-radius:50%;background:${ring};-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 10px),#000 calc(100% - 9px));mask:radial-gradient(farthest-side,transparent calc(100% - 10px),#000 calc(100% - 9px))"></div>`);
+  parts.push(`<div style="position:absolute;left:448px;top:168px;width:164px;height:164px;border-radius:50%;background:var(--inner);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center">${ICON.house}<span style="line-height:1.15"><b class="num" style="font-size:30px">${kw(house)}</b> <span style="font-size:13px;color:var(--mute2)">kW</span><br><span style="font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute2)">Haus</span></span></div>`);
+
+  parts.push(node(30, 108, '245,183,59', 'Photovoltaik', kw(pv), `${fmt(S.system?.pv_kwp, 1)} kWp`, ICON.pv));
+  parts.push(node(30, 288, '90,169,255', 'Netz', kw(gridW), `${gridIn ? 'Bezug' : 'Einspeisung'}${price != null ? ' · ' + fmt(price, 1) + ' ct/kWh' : ''}`, ICON.grid));
+  parts.push(node(770, 18, '255,122,89', 'Wärmepumpe', kw(hp), esc(S.heatpump?.activity || 'bereit'), ICON.wp));
+  parts.push(node(770, 138, '61,214,140', 'Batterie', kw(batOn ? (charging ? chg : dis) : 0), batSub, ICON.bat));
+  parts.push(node(770, 258, '45,212,191', esc(carName), kw(wb), wbSub, ICON.car));
+  parts.push(node(770, 378, '167,139,250', 'Restliches Haus', kw(rest), 'Grundlast', ICON.rest));
+
+  if (price != null) {
+    parts.push(`<div style="position:absolute;left:440px;top:90px;width:180px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:${lvl.bg};color:${lvl.color};font-size:13px;font-weight:600;white-space:nowrap">${fmt(price, 1)} ct/kWh${lvl.text ? ' · ' + lvl.text : ''}</div>`);
+  }
+  if (autarky != null) {
+    parts.push(`<div style="position:absolute;left:430px;top:362px;width:200px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:var(--tile);color:var(--soft);font-size:12px;white-space:nowrap">Autarkie ${autarky} % · Netz ${100 - autarky} %</div>`);
+  }
+  return parts.join('');
+}
