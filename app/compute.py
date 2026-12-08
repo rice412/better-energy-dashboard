@@ -4,6 +4,7 @@ Alle Leistungen in Watt, Energien in kWh, Preise in ct/kWh. Fehlende Werte sind 
 """
 from __future__ import annotations
 
+import os
 import time
 from typing import Any
 
@@ -216,7 +217,7 @@ def build(states: dict, cfg: dict, connected: bool) -> dict:
             "compressor": rnd(number(states, e["heatpump_compressor"]), 0),
             "outdoor_temp": rnd(number(states, e["outdoor_temp"]), 1),
         },
-        "system": {"pv_kwp": cfg["system"]["pv_kwp"]},
+        "system": {"pv_kwp": cfg["system"]["pv_kwp"], "version": os.environ.get("BED_VERSION", "dev")},
         "conns": [
             {"n": "Home Assistant", "s": "ok" if connected else "bad"},
             {"n": "FoxESS", "s": _conn(pv, soc)},
