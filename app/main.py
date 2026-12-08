@@ -63,6 +63,15 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Better Energy Dashboard", lifespan=lifespan)
 
 
+@app.middleware("http")
+async def no_cache(request, call_next):
+    """Oberfläche nie aus dem Zwischenspeicher zeigen: Browser fragen bei jedem Laden nach (ETag spart die Übertragung)."""
+    resp = await call_next(request)
+    if not request.url.path.startswith(("/api", "/ws")):
+        resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
 @app.get("/api/health")
 async def health() -> dict:
     return {"ok": True, "ha_connected": ha.connected, "entities": len(ha.states)}
