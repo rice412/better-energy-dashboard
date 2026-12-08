@@ -64,3 +64,7 @@ HA_URL=http://127.0.0.1:8123 HA_TOKEN=test BED_CONFIG_DIR=/tmp/bedcfg \
 
 Aufbau: `app/` (Server: HA-Verbindung, Berechnung, Einstellungen), `web/` (Oberfläche ohne Build-Schritt),
 `better_energy_dashboard/` (HA-App-Beschreibung), `tools/fake_ha.py` (Testdaten).
+
+## Eigenes Foto der Wärmepumpe
+
+Lege eine Datei `waermepumpe.jpg` (oder `.png`, `.webp`) in den Konfigurationsordner der App (dort, wo auch `settings.yaml` liegt). Sie ersetzt auf der Seite „Wärmepumpe“ die Zeichnung. Zum Entfernen die Datei löschen.
