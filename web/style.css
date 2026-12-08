@@ -33,3 +33,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .beam path { stroke-dasharray: var(--p) 100; stroke-dashoffset: var(--p); animation: beam 1.7s linear infinite; }
 @keyframes beam { from { stroke-dashoffset: var(--p); } to { stroke-dashoffset: -100; } }
 .no-anim .beam path { animation: none; stroke-dashoffset: -50; }
+
+/* Lüfter der Wärmepumpe: dreht sich, solange der Kompressor läuft. */
+.spin { animation: spin var(--spin, 2.4s) linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.no-anim .spin { animation: none; }

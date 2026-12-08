@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.2.0
+
+- Neue Seite **Wärmepumpe** mit drei Bereichen: Live, Statistik, Warmwasser (bisher nur Anzeige, keine Steuerung).
+- Live: technische Zeichnung des Außengeräts mit Lüfter, Vorlauf, Rücklauf, Außen- und Warmwassertemperatur, letzter Fehler, Kältekreis-Sensoren und 24-Stunden-Diagramm mit Details beim Antippen.
+- Statistik: Gesamtwerte, Arbeitszahl, Tagesverbrauch der letzten 15 Tage (Heizen, Warmwasser, Zusatzheizer) und Aufteilung des Stroms.
+- Warmwasser: Zustand des Speichers und der Strompreisverlauf.
+- Eigenes Foto: Eine Datei `waermepumpe.jpg` (oder .png/.webp) im Konfigurationsordner ersetzt die Zeichnung.
+- Neue Entity-Zuordnungen für die Buderus-Werte stehen in `settings.yaml`.
+
 ## 0.1.5
 
 - Beide Diagramme haben jetzt eine Y-Achse mit Gitterlinien und Einheit.

@@ -63,7 +63,61 @@ STATES = {s["entity_id"]: s for s in [
     _st("sensor.boiler_curflowtemp", 28.0, "°C"),
     _st("sensor.boiler_hpcompspd", 43, "%"),
     _st("sensor.boiler_outdoortemp", 6.7, "°C"),
+    _st("sensor.boiler_rettemp", 23.5, "°C", friendly_name="ems-esp Boiler Rücklauftemperatur"),
+    _st("sensor.boiler_hptw1", 43.8, "°C", friendly_name="ems-esp Boiler DHW Reservoir (TW1)"),
+    _st("sensor.boiler_wwcurtemp", 49.1, "°C"),
+    _st("number.boiler_wwseltemp", 51, "°C"),
+    _st("binary_sensor.boiler_wwcharging", "on"),
+    _st("binary_sensor.boiler_heatingactive", "off"),
+    _st("sensor.boiler_auxheaterstatus", "aus"),
+    _st("sensor.boiler_lastcode", "A01(5514) 06.12.2026 03:38 - 06.12.2026 03:39"),
+    _st("select.boiler_silentmode", "auto"),
+    _st("sensor.boiler_nrgconscomptotal", 10782, "kWh"),
+    _st("sensor.boiler_nrgconscompheating", 4179, "kWh"),
+    _st("sensor.boiler_nrgconscompww", 6599, "kWh"),
+    _st("sensor.boiler_auxelecheatnrgconstotal", 205, "kWh"),
+    _st("sensor.boiler_nrgsupptotal", 37684, "kWh"),
+    _st("sensor.boiler_nrgsuppheating", 17652, "kWh"),
+    _st("sensor.boiler_nrgsuppww", 20027, "kWh"),
+    _st("sensor.boiler_totalcompstarts", 4591),
+    _st("sensor.boiler_uptimetotal", 1749597, "min"),
+    _st("sensor.boiler_hptc0", 23.5, "°C", friendly_name="ems-esp Boiler Kältemittelrücklauf (TC0)"),
+    _st("sensor.boiler_hpph1", 0.6, "°C", friendly_name="ems-esp Boiler Hochdrucktemperatur (PH1)"),
+    _st("sensor.boiler_hppl1", 1.2, "°C", friendly_name="ems-esp Boiler Niederdrucktemperatur (PL1)"),
+    _st("sensor.boiler_hp4way", "Kühlen & Abtauen", friendly_name="ems-esp Boiler 4-Wege-Ventil"),
 ]}
+
+
+def _statistics(req: dict) -> dict:
+    """Erfundene Statistik: Stundenmittel bzw. Tageswerte."""
+    start = datetime.fromisoformat(req["start_time"])
+    end = datetime.fromisoformat(req["end_time"])
+    step = timedelta(hours=1) if req["period"] == "hour" else timedelta(days=1)
+    out = {}
+    for sid in req["statistic_ids"]:
+        rows, t, n = [], start, 0
+        while t < end:
+            h = t.astimezone().hour
+            if req["period"] == "hour":
+                if "hpcurrpower" in sid:
+                    v = 0 if h in (2, 3) else 900 + 700 * math.sin(n / 3)
+                elif "curflowtemp" in sid:
+                    v = 26 + 4 * math.sin(n / 4)
+                elif "outdoor" in sid:
+                    v = 3 + 4 * math.sin((h - 9) / 24 * 2 * math.pi)
+                elif "rettemp" in sid:
+                    v = 22 + 3 * math.sin(n / 4)
+                else:
+                    v = 44 + 3 * math.sin(n / 5)
+                rows.append({"start": int(t.timestamp() * 1000), "end": int((t + step).timestamp() * 1000), "mean": v})
+            else:
+                base = {"nrgsupptotal": 70, "nrgconscomptotal": 20, "nrgconscompheating": 9, "nrgconscompww": 11, "auxelec": 1.2}
+                v = next((b for k, b in base.items() if k in sid), 1) * (1 + 0.25 * math.sin(n))
+                rows.append({"start": int(t.timestamp() * 1000), "end": int((t + step).timestamp() * 1000), "change": v})
+            t += step
+            n += 1
+        out[sid] = rows
+    return out
 
 
 async def websocket(request: web.Request) -> web.WebSocketResponse:
@@ -79,6 +133,8 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
         mid, kind = data["id"], data["type"]
         if kind == "get_states":
             await ws.send_json({"id": mid, "type": "result", "success": True, "result": list(STATES.values())})
+        elif kind == "recorder/statistics_during_period":
+            await ws.send_json({"id": mid, "type": "result", "success": True, "result": _statistics(data)})
         else:
             await ws.send_json({"id": mid, "type": "result", "success": True, "result": None})
     return ws
