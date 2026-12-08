@@ -94,7 +94,7 @@ export function priceCard(S, U) {
 <span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--soft)"><span style="width:9px;height:9px;border-radius:3px;background:#F5B73B"></span>Spitze ${clock(peak, n)} Uhr · ${fmt(q[peak], 0)} ct</span>${tomorrowHint}<span class="k" style="margin-left:auto">Balken antippen für Details</span>`;
   }
   return `<section class="card" style="flex:0 0 auto;display:flex;flex-direction:column;gap:6px">${head}
-<div style="position:relative;margin:16px 0 0 ${AX}px;height:88px">${gridHtml(ax, 'ct')}
+<div style="position:relative;margin:14px 0 0 ${AX}px;height:82px">${gridHtml(ax, 'ct')}
 <div data-chart="price" data-n="${n}" style="position:absolute;inset:0;display:flex;gap:1px;touch-action:none;cursor:pointer">${bars}</div></div>
 <div style="position:relative;height:12px;margin-left:${AX}px">${ticks}</div>
 <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;min-height:18px">${info}</div></section>`;
