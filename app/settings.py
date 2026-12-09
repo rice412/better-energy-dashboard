@@ -38,6 +38,7 @@ DEFAULTS: dict[str, Any] = {
     "ww_auto": {
         "enabled": False,
         "limit_ct": 25.0,      # günstig = Strompreis höchstens so viele ct/kWh
+        "plan_hours": 0.0,     # 0 = aus; sonst zusätzlich in den günstigsten so vielen Stunden jedes Tages boosten
         "pv_surplus_w": 0,     # 0 = aus; sonst auch boosten, wenn so viel Watt ins Netz eingespeist werden
         "base_temp": 48,       # normale Solltemperatur in °C
         "boost_temp": 55,      # Solltemperatur bei günstigem Strom in °C
@@ -240,6 +241,8 @@ def validate(patch: Any) -> dict:
                     clean[key] = val
                 elif key == "limit_ct":
                     clean[key] = round(_num(val, -50, 200, "limit_ct"), 2)
+                elif key == "plan_hours":
+                    clean[key] = round(_num(val, 0, 12, "plan_hours") * 4) / 4
                 elif key == "pv_surplus_w":
                     clean[key] = int(_num(val, 0, 30000, "pv_surplus_w"))
                 elif key == "base_temp":
