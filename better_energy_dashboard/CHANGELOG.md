@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.1
+
+- Neuer Button **Zurück** oben links in der App. Er öffnet das Home-Assistant-Dashboard `/dashboard-strategy`. Das Ziel stellst du mit `system.back_url` in `settings.yaml` ein, leer blendet den Button aus. Erlaubt sind nur Pfade im selben Home Assistant (beginnen mit `/`).
+
 ## 0.6.0
 
 - Neue Seite **Auto**: Tavascan-Bild mit Akkustand, Reichweite und Zustand der Wallbox (kein Auto, angesteckt, bereit, lädt), alle Ladeeinstellungen der Lastmanagement-Automation zum Verstellen (Lastmanagement, Sofortladen, Preisgrenze, PV-Überschuss, maximaler Strom, Ein-/Ausschaltverzögerung) und eine **Ladevorschau** bis zur Abfahrt mit Preisbalken, Preisgrenze, geplanten Ladezeiträumen und Kosten.
