@@ -1,6 +1,5 @@
 import { esc, fmt } from './util.js';
 import { AX, axisOf, gridHtml, chip, tipHtml, tipRow } from './charts.js';
-import { priceCard } from './charts.js';
 import { controlHtml, controlNote } from './steuerung.js';
 import { autoCard } from './wwauto.js';
 import { modiHtml } from './wwmodi.js';
@@ -249,11 +248,7 @@ function wwTab(S, U) {
     tile('Strom Warmwasser', kwh(H.energy?.ww), 'Kompressor, gesamt'),
   ].join('');
   return `<div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:14px">
-<section class="card" style="flex:0 0 auto;display:flex;flex-direction:column;gap:10px">
-<div style="display:flex;align-items:center"><span class="lbl">Warmwasser · Zustand</span></div>
-<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px">${tiles}</div>
-</section>
-${priceCard(S, U, 196, S.ww_auto?.limit_ct)}
+<section class="card" style="flex:0 0 auto;padding:8px 10px"><div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px">${tiles}</div></section>
 ${autoCard(S, U)}
 </div>`;
 }
