@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.7.0
+
+- **Warmwasser:** Neuer Wert **Günstigste Stunden**. Die Automatik heizt zusätzlich in den günstigsten so vielen Stunden jedes Tages (`ww_auto.plan_hours`, Standard 0 = aus, deine bisherige Einstellung bleibt unverändert).
+- Der Reiter Warmwasser ist wie die Seite Auto aufgebaut: links der Speicher mit Temperatur, rechts Schalter und alle Einstellwerte (neu auch die Umschaltsperre), unten das große Vorschau-Diagramm mit Strompreisen von heute und morgen, geplanten Heizzeiten, Preisgrenze, Jetzt-Markierung und dem geplanten Verlauf der Solltemperatur.
+
 ## 0.6.1
 
 - Neuer Button **Zurück** oben links in der App. Er öffnet das Home-Assistant-Dashboard `/dashboard-strategy`. Das Ziel stellst du mit `system.back_url` in `settings.yaml` ein, leer blendet den Button aus. Erlaubt sind nur Pfade im selben Home Assistant (beginnen mit `/`).
