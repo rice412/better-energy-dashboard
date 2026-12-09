@@ -3,7 +3,7 @@
 ## 0.7.0
 
 - **Warmwasser:** Neuer Wert **Günstigste Stunden**. Die Automatik heizt zusätzlich in den günstigsten so vielen Stunden jedes Tages (`ww_auto.plan_hours`, Standard 0 = aus, deine bisherige Einstellung bleibt unverändert).
-- Der Reiter Warmwasser zeigt jetzt ein großes Vorschau-Diagramm: Strompreise von heute und morgen, geplante Heizzeiten, Preisgrenze, Jetzt-Markierung und den geplanten Verlauf der Solltemperatur. Schalter und alle Einstellwerte stehen direkt darunter.
+- Der Reiter Warmwasser ist wie die Seite Auto aufgebaut: links der Speicher mit Temperatur, rechts Schalter und alle Einstellwerte (neu auch die Umschaltsperre), unten das große Vorschau-Diagramm mit Strompreisen von heute und morgen, geplanten Heizzeiten, Preisgrenze, Jetzt-Markierung und dem geplanten Verlauf der Solltemperatur.
 
 ## 0.6.1
 
