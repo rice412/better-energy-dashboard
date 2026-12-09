@@ -47,3 +47,8 @@ Die Seite **Auto** zeigt das Fahrzeug, den Zustand der Wallbox (KEBA über Modbu
 - **Ladeeinstellungen** (Lastmanagement, Sofortladen, Preisgrenze, PV-Überschuss, maximaler Strom, Ein- und Ausschaltverzögerung) sind die Helfer der Lastmanagement-Automation in Home Assistant. Die App schaltet nur diese Helfer (`entities.wallbox_ctl_*`), nie die Wallbox selbst. Der Strom ist auf 6 bis 16 A (11 kW) begrenzt.
 - **Ladeziel, Abfahrtszeit und Akkugröße** gehören der App und stehen in `settings.yaml` unter `car`.
 - **Ladevorschau:** Sie rechnet nach den Regeln der Automation: Geladen wird in allen Zeiträumen mit einem Preis bis zur Preisgrenze (oder bei Sofortladen sofort) mit voller Leistung, bis das Ziel erreicht ist. PV-Überschuss und das Tibber-Bestpreisfenster kommen in der Praxis dazu und sind nicht eingerechnet. Ist der Akkustand des Fahrzeugs nicht bekannt, rechnet die Vorschau mit 30 % und sagt das.
+
+
+## Zurück zum Home-Assistant-Dashboard
+
+Oben links zeigt die App den Button **Zurück**. Er führt zu `system.back_url` (Standard `/dashboard-strategy`). Ein leerer Wert blendet den Button aus. Es sind nur Pfade im selben Home Assistant erlaubt, keine fremden Adressen.

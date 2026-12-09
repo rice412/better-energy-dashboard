@@ -30,6 +30,8 @@ DEFAULTS: dict[str, Any] = {
         "control_enabled": True,
         # false = als HA-App nur über die HA-Oberfläche (Ingress) erreichbar, direkte Zugriffe aufs Netz werden abgewiesen
         "allow_direct_access": False,
+        # Ziel des Zurück-Buttons oben links (Pfad im selben Home Assistant), leer = Button ausblenden
+        "back_url": "/dashboard-strategy",
     },
     # Warmwasser nach Strompreis: bei günstigem Strom wird die Solltemperatur auf "boost_temp" angehoben,
     # sonst gilt "base_temp". Geschaltet wird nur number.boiler_wwseltemp (Freigabeliste und Grenzen gelten).
@@ -223,6 +225,10 @@ def validate(patch: Any) -> dict:
             elif section == "system":
                 if key == "pv_kwp":
                     clean[key] = _num(val, 0, 1000, key)
+                elif key == "back_url":
+                    if not isinstance(val, str) or (val and (not val.startswith("/") or val.startswith("//") or len(val) > 200)):
+                        raise ValueError("back_url: Pfad wie /dashboard-strategy oder leer")
+                    clean[key] = val.strip()
                 elif key in ("control_enabled", "allow_direct_access"):
                     if not isinstance(val, bool):
                         raise ValueError(f"{key}: true oder false")

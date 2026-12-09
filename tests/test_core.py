@@ -399,3 +399,11 @@ def test_old_wallbox_defaults_in_file_are_replaced(tmp_path):
     assert e["wallbox_power"] == "sensor.keba_modbus_ladeleistung"
     assert e["wallbox_plugged"] == "binary_sensor.keba_modbus_stecker"
     assert e["wallbox_max_current"] == "sensor.mein_eigener"   # eigene Werte bleiben
+
+
+def test_back_url_validation():
+    assert validate({"system": {"back_url": "/dashboard-strategy"}})["system"]["back_url"] == "/dashboard-strategy"
+    assert validate({"system": {"back_url": ""}})["system"]["back_url"] == ""
+    for bad in ("https://example.org", "//example.org", "dashboard", 5):
+        with pytest.raises(ValueError):
+            validate({"system": {"back_url": bad}})
