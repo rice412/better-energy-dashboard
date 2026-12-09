@@ -34,9 +34,12 @@ system:
 Reiter Wärmepumpe → Warmwasser. Der Schalter aktiviert die Automatik (standardmäßig aus). Sie wirkt nur auf die Solltemperatur `number.boiler_wwseltemp`:
 
 - Strompreis höchstens **Preisgrenze** (oder Einspeisung ab **PV-Überschuss**): Solltemperatur = **Boost**.
+- **Günstigste Stunden** (`ww_auto.plan_hours`, 0 = aus): zusätzlich gilt Boost in den günstigsten so vielen Stunden jedes Kalendertags (heute und, sobald die Preise da sind, morgen). So wird auch an Tagen geheizt, an denen der Preis nie unter die Grenze fällt.
 - Sonst: Solltemperatur = **Normal**.
 - Zwischen zwei Umschaltungen liegen mindestens 20 Minuten (`ww_auto.hold_min`), die Grenze hat 0,5 ct Spielraum.
 - Fehlt der Strompreis, gilt Normal.
+
+Das große Diagramm zeigt die Viertelstundenpreise von heute und morgen, die geplanten Heizzeiten (hellgrün: günstigste Stunden, dunkelgrün: unter der Preisgrenze), die Preisgrenze und darunter den geplanten Verlauf der Solltemperatur. Die Vorschau rechnet nur mit Preisen und Einstellungen. PV-Überschuss und die 20-Minuten-Sperre sind nicht eingerechnet. Vergangene Zeiten sind abgedunkelt.
 
 Stelle **Normal** vor dem Einschalten auf deinen gewohnten Wert, denn die Automatik setzt sie sofort als Solltemperatur. Beim Ausschalten geht die Solltemperatur auf **Normal** zurück.
 

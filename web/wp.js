@@ -1,8 +1,7 @@
 import { esc, fmt } from './util.js';
 import { AX, axisOf, gridHtml, chip, tipHtml, tipRow } from './charts.js';
-import { priceCard } from './charts.js';
 import { controlHtml, controlNote } from './steuerung.js';
-import { autoCard } from './wwauto.js';
+import { wwHtml } from './wwauto.js';
 import { modiHtml } from './wwmodi.js';
 
 const HEAT = '#FF7A59', WARM = '#5AA9FF', AUX = '#F5B73B', COP = '#3DD68C', FLOW = '#FFB300', OUT = '#64B5F6', RET = '#C084FC';
@@ -239,23 +238,7 @@ ${daysChart(U.hpd, U)}
 // --- Warmwasser -----------------------------------------------------------------------
 
 function wwTab(S, U) {
-  const H = S.hp;
-  const tiles = [
-    tile('Speicher (TW1)', deg(H.ww_temp), 'Temperatur Warmwasserspeicher'),
-    tile('Intern', deg(H.ww_temp_internal), 'Temperatur im Gerät'),
-    tile('Solltemperatur', H.ww_setpoint == null ? '–' : `${fmt(H.ww_setpoint, 0)} °C`, 'gewählte Temperatur'),
-    tile('Ladevorgang', H.ww_charging == null ? '–' : H.ww_charging ? 'lädt gerade' : 'nicht aktiv', H.activity ? `Kompressor: ${esc(H.activity)}` : ''),
-    tile('Zusatzheizer', H.aux ? esc(H.aux) : '–', ''),
-    tile('Strom Warmwasser', kwh(H.energy?.ww), 'Kompressor, gesamt'),
-  ].join('');
-  return `<div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:14px">
-<section class="card" style="flex:0 0 auto;display:flex;flex-direction:column;gap:10px">
-<div style="display:flex;align-items:center"><span class="lbl">Warmwasser · Zustand</span></div>
-<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px">${tiles}</div>
-</section>
-${priceCard(S, U, 196, S.ww_auto?.limit_ct)}
-${autoCard(S, U)}
-</div>`;
+  return wwHtml(S, U);
 }
 
 // --- Seite ----------------------------------------------------------------------------

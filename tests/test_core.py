@@ -407,3 +407,30 @@ def test_back_url_validation():
     for bad in ("https://example.org", "//example.org", "dashboard", 5):
         with pytest.raises(ValueError):
             validate({"system": {"back_url": bad}})
+
+
+def test_plan_codes_cheapest_hours():
+    from app.ww_auto import plan_codes
+    day = [30.0] * 96
+    for i in range(8, 16):            # 2 Stunden mit 10 ct
+        day[i] = 10.0
+    for i in range(40, 44):           # 1 Stunde mit 24 ct, unter der Preisgrenze, aber nicht unter den günstigsten 2 h
+        day[i] = 24.0
+    codes = plan_codes({"today": day, "tomorrow": []}, _ww(plan_hours=2, limit_ct=25.0))
+    assert len(codes) == 96
+    assert codes[8:16] == "2" * 8 and codes[40:44] == "1111" and codes.count("2") == 8
+    assert plan_codes({"today": day, "tomorrow": day}, _ww(plan_hours=0.5))[96:].count("2") == 2
+    assert plan_codes({"today": [], "tomorrow": day}, _ww(plan_hours=2)) == ""   # ohne heutige Preise kein Plan
+
+
+def test_decide_planned_slot():
+    from app.ww_auto import decide
+    on, why = decide(_ww(plan_hours=3), 40.0, 0, False, True)
+    assert on is True and "3 Stunden" in why
+    assert decide(_ww(plan_hours=3), 40.0, 0, False, False)[0] is False
+
+
+def test_plan_hours_validation():
+    assert validate({"ww_auto": {"plan_hours": 2.6}})["ww_auto"]["plan_hours"] == 2.5
+    with pytest.raises(ValueError):
+        validate({"ww_auto": {"plan_hours": 13}})
