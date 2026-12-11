@@ -434,3 +434,14 @@ def test_plan_hours_validation():
     assert validate({"ww_auto": {"plan_hours": 2.6}})["ww_auto"]["plan_hours"] == 2.5
     with pytest.raises(ValueError):
         validate({"ww_auto": {"plan_hours": 13}})
+
+
+def test_pv_forecast_watts_sums_east_west():
+    from app.compute import pv_forecast_watts
+    st = {
+        "sensor.o": {"attributes": {"watts": {"2026-12-11 10:00:00": 1000, "2026-12-11 11:00:00": 1500}}},
+        "sensor.w": {"attributes": {"watts": {"2026-12-11 11:00:00": 500, "2026-12-11 12:00:00": 250}}},
+        "sensor.x": {"attributes": {}},
+    }
+    assert pv_forecast_watts(st, ["sensor.o", "sensor.w", "sensor.x", "sensor.fehlt"]) == [
+        ["2026-12-11 10:00:00", 1000], ["2026-12-11 11:00:00", 2000], ["2026-12-11 12:00:00", 250]]

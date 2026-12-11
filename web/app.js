@@ -28,6 +28,7 @@ const ui = {
   sel: { pv: null, price: null, hp24: null, hpd: null },              // angetippter Zeitpunkt je Diagramm
   series: { pv: true, house: true, grid: false, battery: false, heatpump: false },
   priceDay: 'today',
+  ovs: { price: true, pv: true, house: true },
   wpTab: 'live', hp24: null, hpd: null, hpPhoto: false,
   drafts: {}, confirm: null, ctlBusy: null, lastCtl: null, ctlErr: null,
   wwDraft: {}, wwBusy: false, wwErr: null,
@@ -37,6 +38,7 @@ const ui = {
 try {
   Object.assign(ui.series, JSON.parse(localStorage.getItem('bed.series') || '{}'));
   Object.assign(ui.hpSeries, JSON.parse(localStorage.getItem('bed.hpseries') || '{}'));
+  Object.assign(ui.ovs, JSON.parse(localStorage.getItem('bed.ovs') || '{}'));
   ui.wpTab = localStorage.getItem('bed.wptab') || 'live';
 } catch { /* ohne Speicher weiter */ }
 const $top = document.getElementById('top');
@@ -189,6 +191,10 @@ $view.addEventListener('click', (e) => {
   if (kind === 'wb') { wbAction(ui, ui.S, id, a.dataset, sendWb); draw(); return; }
   if (kind === 'car') { carAction(ui, ui.S, id, a.dataset, sendCar); draw(); return; }
   if (kind === 'ww') { autoAction(ui, ui.S, id, a.dataset, sendWw); draw(); return; }
+  if (kind === 'ovs') {
+    ui.ovs[id] = !ui.ovs[id];
+    try { localStorage.setItem('bed.ovs', JSON.stringify(ui.ovs)); } catch { /* egal */ }
+  }
   if (kind === 'hpser') {
     ui.hpSeries[id] = !ui.hpSeries[id];
     try { localStorage.setItem('bed.hpseries', JSON.stringify(ui.hpSeries)); } catch { /* egal */ }
