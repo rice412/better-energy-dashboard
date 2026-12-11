@@ -2,7 +2,7 @@
 
 ## 0.8.0
 
-- **Übersicht neu aufgebaut:** Energiefluss und Strompreis-Diagramm stehen gleich groß nebeneinander. Das Flussdiagramm hat ein hohes Format bekommen (Quellen oben, Haus in der Mitte, Verbraucher unten) und ist dadurch deutlich größer. Oben bleibt eine schmale Zeile mit den vier Tageswerten.
+- **Übersicht neu aufgebaut:** Energiefluss und Strompreis-Diagramm stehen gleich groß nebeneinander. Das Flussdiagramm hat ein hohes Format bekommen (Quellen oben, Haus in der Mitte, Verbraucher unten) und ist dadurch deutlich größer. Oben stehen die vier Tageswerte.
 - Das Preis-Diagramm zeigt jetzt auch die **PV-Prognose** (Fläche) und den **Verbrauch** (Linie, nur heute) auf einer kW-Achse rechts. Chips schalten Preis, PV-Prognose und Verbrauch einzeln ein und aus, Antippen zeigt Preis, Prognose und Verbrauch zur gewählten Viertelstunde.
 - Neue Einstellung `entities.pv_forecast_series`: Die Prognose-Kurve kommt aus dem Attribut `watts` von `sensor.solar_forecast_ost_raw` und `sensor.solar_forecast_west_raw` (beide werden addiert).
 - Entfernt von der Übersicht: Karten Wallbox, Batterie, Wärmepumpe und das Tagesverlauf-Diagramm. Ihre Werte stehen im Flussdiagramm, die Wallbox hat die Seite Auto.
