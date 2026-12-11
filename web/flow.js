@@ -38,8 +38,16 @@ function seg(x, y, len, vertical, forward, color, on, label) {
   return `<svg ${aria} width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;overflow:visible;fill:none;stroke-linecap:round">${top}${flow}</svg>`;
 }
 
-function node(x, y, rgb, label, value, sub, icon) {
-  return `<div style="position:absolute;left:${x}px;top:${y}px;width:260px;height:104px;padding:0 16px;display:flex;align-items:center;gap:14px;border-radius:18px;background:linear-gradient(135deg,rgba(${rgb},.16),rgba(255,255,255,.03));border:1px solid rgba(${rgb},.42)">${icon}<span style="line-height:1.25"><span style="font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute2)">${label}</span><br><b class="num" style="font-size:26px">${value}</b> <span style="font-size:13px;color:var(--mute2)">kW</span><br><span style="font-size:12px;color:var(--mute2)">${sub}</span></span></div>`;
+const icon = (name, size) => ICON[name].replace(/width="(\d+)" height="(\d+)"/, (_, w, h) => `width="${Math.round((w * size) / h)}" height="${size}"`);
+
+/** Quer: Symbol links, Text rechts (Quellen oben). */
+function nodeWide(x, y, w, h, rgb, label, value, sub, ic) {
+  return `<div style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;box-sizing:border-box;padding:0 14px;display:flex;align-items:center;gap:12px;border-radius:18px;background:linear-gradient(135deg,rgba(${rgb},.16),rgba(255,255,255,.03));border:1px solid rgba(${rgb},.42)">${ic}<span style="line-height:1.25;min-width:0"><span style="font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute2)">${label}</span><br><b class="num" style="font-size:28px">${value}</b> <span style="font-size:13px;color:var(--mute2)">kW</span><br><span style="font-size:12px;color:var(--mute2);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</span></span></div>`;
+}
+
+/** Hoch: Symbol oben, Text darunter (Verbraucher unten). */
+function nodeTall(x, y, w, h, rgb, label, value, sub, ic) {
+  return `<div style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;box-sizing:border-box;padding:8px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;border-radius:18px;background:linear-gradient(135deg,rgba(${rgb},.16),rgba(255,255,255,.03));border:1px solid rgba(${rgb},.42)">${ic}<span style="font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mute2);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${label}</span><span style="line-height:1.1"><b class="num" style="font-size:24px">${value}</b> <span style="font-size:12px;color:var(--mute2)">kW</span></span><span style="font-size:11px;color:var(--mute2);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</span></div>`;
 }
 
 const ICON = {
@@ -52,7 +60,7 @@ const ICON = {
   house: '<svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 23L24 7L43 23M10 20V41H38V20M20 41V30H28V41"/></svg>',
 };
 
-/** Innerer Teil des Energieflusses auf einer Fläche von 1060 x 500. */
+/** Innerer Teil des Energieflusses auf einer Fläche von 580 x 580 (Quellen oben, Haus in der Mitte, Verbraucher unten). */
 export function flowHtml(S) {
   const P = S.power || {};
   const n = (v) => v || 0;
@@ -88,35 +96,40 @@ export function flowHtml(S) {
   const batSub = `${P.battery == null && S.battery?.soc == null ? '–' : fmt(S.battery?.soc, 0)} % · ${chg > ON ? 'lädt' : dis > ON ? 'entlädt' : 'bereit'}`;
 
   const parts = [];
-  parts.push(seg(290, 156, 60, false, true, '#F5B73B', pvOn, `Photovoltaik liefert ${kw(pv)} kW ins Haus`));
-  parts.push(seg(346, 160, 90, true, true, '#F5B73B', pvOn));
-  parts.push(seg(290, 336, 60, false, gridIn, '#5AA9FF', gridOn, gridIn ? `Netz liefert ${kw(imp)} kW ins Haus` : `Haus speist ${kw(exp)} kW ins Netz ein`));
-  parts.push(seg(346, 250, 90, true, !gridIn, '#5AA9FF', gridOn));
-  parts.push(seg(350, 246, 83, false, true, '#8DB8F0', pv + imp > ON));
-  parts.push(seg(627, 246, 83, false, true, '#8DB8F0', house > ON));
-  parts.push(seg(706, 70, 180, true, !trunkUpOut, '#8DB8F0', trunkUpOn));
-  parts.push(seg(706, 250, 180, true, true, '#8DB8F0', trunkDownOn));
-  parts.push(seg(710, 66, 59, false, true, '#FF7A59', hp > ON, `Haus versorgt die Wärmepumpe mit ${kw(hp)} kW`));
-  parts.push(seg(710, 186, 59, false, charging, '#3DD68C', batOn, charging ? `Haus lädt die Batterie mit ${kw(chg)} kW` : `Batterie liefert ${kw(dis)} kW`));
-  parts.push(seg(710, 306, 59, false, true, '#2DD4BF', wb > ON, wb > ON ? `Wallbox lädt mit ${kw(wb)} kW` : 'Wallbox lädt gerade nicht'));
-  parts.push(seg(710, 426, 59, false, true, '#A78BFA', rest > ON, `Restliches Haus braucht ${kw(rest)} kW`));
+  const CX = 290, CY = 252; // Mitte des Hauses
+  const RING = 172;
+  const consumers = [
+    { cx: 68, rgb: '255,122,89', color: '#FF7A59', label: 'Wärmepumpe', w: hp, sub: esc(S.heatpump?.activity || 'bereit'), ic: 'wp', fwd: true, on: hp > ON, aria: `Haus versorgt die Wärmepumpe mit ${kw(hp)} kW` },
+    { cx: 216, rgb: '61,214,140', color: '#3DD68C', label: 'Batterie', w: batOn ? (charging ? chg : dis) : 0, sub: batSub, ic: 'bat', fwd: charging, on: batOn, aria: charging ? `Haus lädt die Batterie mit ${kw(chg)} kW` : `Batterie liefert ${kw(dis)} kW` },
+    { cx: 364, rgb: '45,212,191', color: '#2DD4BF', label: carName, w: wb, sub: wbSub, ic: 'car', fwd: true, on: wb > ON, aria: wb > ON ? `Wallbox lädt mit ${kw(wb)} kW` : 'Wallbox lädt gerade nicht' },
+    { cx: 512, rgb: '167,139,250', color: '#A78BFA', label: 'Restliches Haus', w: rest, sub: 'Grundlast', ic: 'rest', fwd: true, on: rest > ON, aria: `Restliches Haus braucht ${kw(rest)} kW` },
+  ];
 
-  parts.push(`<div style="position:absolute;left:410px;top:130px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(90,169,255,.20),rgba(90,169,255,0) 68%)"></div>`);
-  parts.push(`<div style="position:absolute;left:434px;top:154px;width:192px;height:192px;border-radius:50%;background:${ring};-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 10px),#000 calc(100% - 9px));mask:radial-gradient(farthest-side,transparent calc(100% - 10px),#000 calc(100% - 9px))"></div>`);
-  parts.push(`<div style="position:absolute;left:448px;top:168px;width:164px;height:164px;border-radius:50%;background:var(--inner);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center">${ICON.house}<span style="line-height:1.15"><b class="num" style="font-size:30px">${kw(house)}</b> <span style="font-size:13px;color:var(--mute2)">kW</span><br><span style="font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute2)">Haus</span></span></div>`);
+  // Quellen: Leitungen von oben zum Haus (PV links, Netz rechts)
+  parts.push(seg(136, 94, CY - 94, true, true, '#F5B73B', pvOn, `Photovoltaik liefert ${kw(pv)} kW ins Haus`));
+  parts.push(seg(140, CY - 4, CX - RING / 2 - 140, false, true, '#F5B73B', pvOn));
+  parts.push(seg(436, 94, CY - 94, true, gridIn, '#5AA9FF', gridOn, gridIn ? `Netz liefert ${kw(imp)} kW ins Haus` : `Haus speist ${kw(exp)} kW ins Netz ein`));
+  parts.push(seg(CX + RING / 2, CY - 4, 440 - (CX + RING / 2), false, !gridIn, '#5AA9FF', gridOn));
+  // Verbraucher: Stamm nach unten, Sammelschiene, Abzweige
+  const anyOut = consumers.some((c) => c.on);
+  const trunkOut = hp + chg + wb + rest >= dis;
+  parts.push(seg(CX - 4, CY + RING / 2, 424 - (CY + RING / 2), true, trunkOut, '#8DB8F0', anyOut));
+  parts.push(seg(consumers[0].cx, 420, consumers[3].cx - consumers[0].cx, false, true, '#8DB8F0', false));
+  consumers.forEach((c) => parts.push(seg(c.cx - 4, 424, 36, true, c.fwd, c.color, c.on, c.aria)));
 
-  parts.push(node(30, 108, '245,183,59', 'Photovoltaik', kw(pv), `${fmt(S.system?.pv_kwp, 1)} kWp`, ICON.pv));
-  parts.push(node(30, 288, '90,169,255', 'Netz', kw(gridW), `${gridIn ? 'Bezug' : 'Einspeisung'}${price != null ? ' · ' + fmt(price, 1) + ' ct/kWh' : ''}`, ICON.grid));
-  parts.push(node(770, 18, '255,122,89', 'Wärmepumpe', kw(hp), esc(S.heatpump?.activity || 'bereit'), ICON.wp));
-  parts.push(node(770, 138, '61,214,140', 'Batterie', kw(batOn ? (charging ? chg : dis) : 0), batSub, ICON.bat));
-  parts.push(node(770, 258, '45,212,191', esc(carName), kw(wb), wbSub, ICON.car));
-  parts.push(node(770, 378, '167,139,250', 'Restliches Haus', kw(rest), 'Grundlast', ICON.rest));
+  parts.push(`<div style="position:absolute;left:${CX - 118}px;top:${CY - 118}px;width:236px;height:236px;border-radius:50%;background:radial-gradient(circle,rgba(90,169,255,.20),rgba(90,169,255,0) 68%)"></div>`);
+  parts.push(`<div style="position:absolute;left:${CX - RING / 2}px;top:${CY - RING / 2}px;width:${RING}px;height:${RING}px;border-radius:50%;background:${ring};-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 10px),#000 calc(100% - 9px));mask:radial-gradient(farthest-side,transparent calc(100% - 10px),#000 calc(100% - 9px))"></div>`);
+  parts.push(`<div style="position:absolute;left:${CX - 72}px;top:${CY - 72}px;width:144px;height:144px;border-radius:50%;background:var(--inner);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center">${ICON.house}<span style="line-height:1.15"><b class="num" style="font-size:30px">${kw(house)}</b> <span style="font-size:13px;color:var(--mute2)">kW</span><br><span style="font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute2)">Haus</span></span></div>`);
+
+  parts.push(nodeWide(0, 0, 280, 92, '245,183,59', 'Photovoltaik', kw(pv), `${fmt(S.system?.pv_kwp, 1)} kWp`, icon('pv', 50)));
+  parts.push(nodeWide(300, 0, 280, 92, '90,169,255', 'Netz', kw(gridW), `${gridIn ? 'Bezug' : 'Einspeisung'}${price != null ? ' · ' + fmt(price, 1) + ' ct/kWh' : ''}`, icon('grid', 50)));
+  consumers.forEach((c) => parts.push(nodeTall(c.cx - 68, 460, 136, 120, c.rgb, c.label, kw(c.w), c.sub, icon(c.ic, 38))));
 
   if (price != null) {
-    parts.push(`<div style="position:absolute;left:440px;top:90px;width:180px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:${lvl.bg};color:${lvl.color};font-size:13px;font-weight:600;white-space:nowrap">${fmt(price, 1)} ct/kWh${lvl.text ? ' · ' + lvl.text : ''}</div>`);
+    parts.push(`<div style="position:absolute;left:${CX - 95}px;top:112px;width:190px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:${lvl.bg};color:${lvl.color};font-size:13px;font-weight:600;white-space:nowrap">${fmt(price, 1)} ct/kWh${lvl.text ? ' · ' + lvl.text : ''}</div>`);
   }
   if (autarky != null) {
-    parts.push(`<div style="position:absolute;left:430px;top:362px;width:200px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:var(--tile);color:var(--soft);font-size:12px;white-space:nowrap">Autarkie ${autarky} % · Netz ${100 - autarky} %</div>`);
+    parts.push(`<div style="position:absolute;left:${CX + 18}px;top:352px;width:206px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:var(--tile);color:var(--soft);font-size:12px;white-space:nowrap">Autarkie ${autarky} % · Netz ${100 - autarky} %</div>`);
   }
   return parts.join('');
 }

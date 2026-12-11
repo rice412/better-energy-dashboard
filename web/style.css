@@ -1,13 +1,14 @@
 :root {
   --bg: #0A0E13; --card: #111823; --bar: #0D131B; --inner: #0F1620;
   --text: #E8EDF3; --mute: #8FA0B3; --mute2: #9FB0C2; --soft: #C5D0DC;
+  --on-accent: #07111C;
   --tile: rgba(255,255,255,.04); --line: rgba(255,255,255,.07); --accent: #5AA9FF; --track: rgba(255,255,255,.09);
 }
 [data-theme="anthrazit"] { --bg:#121214; --card:#1C1C20; --bar:#16161A; --inner:#17171A; --text:#EDEDF0; --mute:#9A9AA5; --mute2:#A6A6B0; --soft:#CFCFD6; --accent:#FF9F43; }
 [data-theme="oled"] { --bg:#000; --card:#0C0C0E; --bar:#000; --inner:#050506; --text:#F2F2F4; --mute:#8A8A94; --mute2:#9A9AA4; --soft:#CACAD0; --tile:rgba(255,255,255,.06); --line:rgba(255,255,255,.1); }
 [data-theme="wald"] { --bg:#0A130E; --card:#112019; --bar:#0D1812; --inner:#0E1A14; --text:#E6F2EA; --mute:#86A092; --mute2:#97B1A3; --soft:#C2D6CB; --accent:#3DD68C; }
 [data-theme="glut"] { --bg:#150E0B; --card:#21160F; --bar:#1A110C; --inner:#1B120D; --text:#F4EAE4; --mute:#A8948A; --mute2:#B6A39A; --soft:#D6C7BE; --accent:#FF7A59; }
-[data-theme="hell"] { --bg:#EEF2F6; --card:#FFFFFF; --bar:#FFFFFF; --inner:#F4F7FA; --text:#101820; --mute:#5B6B7C; --mute2:#4A5968; --soft:#2E3C4A; --tile:rgba(16,24,32,.05); --line:rgba(16,24,32,.12); --track:rgba(16,24,32,.12); --accent:#1E6FE0; }
+[data-theme="hell"] { --bg:#EEF2F6; --card:#FFFFFF; --bar:#FFFFFF; --inner:#F4F7FA; --text:#101820; --mute:#5B6B7C; --mute2:#4A5968; --soft:#2E3C4A; --tile:rgba(16,24,32,.05); --line:rgba(16,24,32,.12); --track:rgba(16,24,32,.12); --accent:#1E6FE0; --on-accent:#FFFFFF; --btn-hi:rgba(255,255,255,.9); --btn-lo:rgba(16,24,32,.22); --btn-top:#FFFFFF; --btn-bot:#DDE4EC; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
@@ -23,7 +24,21 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; min-height: 0; min-width: 0; }
 .lbl { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); font-weight: 600; }
 .num { font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: -.02em; }
-.tab:hover { background: var(--tile); }
+
+/* Auswahlknöpfe (Hauptmenü und Untermenüs): erhaben wie ein Tastenkopf, der gewählte Knopf ist eingedrückt und leuchtet in der Akzentfarbe. */
+.nav3d { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); font-weight: 600; font-size: 14px; color: var(--soft);
+  background: linear-gradient(180deg, var(--btn-top, rgba(255,255,255,.13)), var(--btn-bot, rgba(255,255,255,.04)));
+  box-shadow: inset 0 1px 0 var(--btn-hi, rgba(255,255,255,.22)), 0 3px 0 var(--btn-lo, rgba(0,0,0,.55)), 0 6px 10px rgba(0,0,0,.22);
+  transition: transform .08s ease, box-shadow .08s ease, filter .12s ease; }
+.nav3d:hover { filter: brightness(1.18); }
+.nav3d:active { transform: translateY(2px); box-shadow: inset 0 1px 0 var(--btn-hi, rgba(255,255,255,.22)), 0 1px 0 var(--btn-lo, rgba(0,0,0,.55)); }
+.nav3d[aria-current="page"], .nav3d[aria-selected="true"], .nav3d[aria-pressed="true"] { color: var(--on-accent); transform: translateY(2px);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #fff), color-mix(in srgb, var(--accent) 70%, #000));
+  border-color: color-mix(in srgb, var(--accent) 55%, #fff);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -2px 4px rgba(0,0,0,.18), 0 1px 0 var(--btn-lo, rgba(0,0,0,.55)), 0 0 16px color-mix(in srgb, var(--accent) 45%, transparent); }
+.nav3d[aria-current="page"]:hover, .nav3d[aria-selected="true"]:hover, .nav3d[aria-pressed="true"]:hover { filter: none; }
+.nav3d:disabled { opacity: .45; cursor: default; filter: none; transform: none; box-shadow: inset 0 1px 0 var(--btn-hi, rgba(255,255,255,.22)), 0 1px 0 var(--btn-lo, rgba(0,0,0,.55)); }
+.nav3d:disabled:active { transform: none; }
 .tile { padding: 8px 12px; border-radius: 12px; background: var(--tile); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .k { font-size: 11px; color: var(--mute); }
 .pill { padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }

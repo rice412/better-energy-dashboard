@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.8.0
+
+- **Übersicht neu aufgebaut:** Energiefluss und Strompreis-Diagramm stehen gleich groß nebeneinander. Das Flussdiagramm hat ein hohes Format bekommen (Quellen oben, Haus in der Mitte, Verbraucher unten) und ist dadurch deutlich größer. Oben stehen die vier Tageswerte.
+- Das Preis-Diagramm zeigt jetzt auch die **PV-Prognose** (Fläche) und den **Verbrauch** (Linie, nur heute) auf einer kW-Achse rechts. Chips schalten Preis, PV-Prognose und Verbrauch einzeln ein und aus, Antippen zeigt Preis, Prognose und Verbrauch zur gewählten Viertelstunde.
+- Neue Einstellung `entities.pv_forecast_series`: Die Prognose-Kurve kommt aus dem Attribut `watts` von `sensor.solar_forecast_ost_raw` und `sensor.solar_forecast_west_raw` (beide werden addiert).
+- Alle Knöpfe (Hauptmenü, Untermenüs der Wärmepumpe, Plus und Minus, Auswahlknöpfe, Diagramm-Chips, Setzen und Abbrechen) sind jetzt plastisch: erhaben wie Tasten, der gewählte Knopf ist eingedrückt und leuchtet in der Akzentfarbe. Funktioniert in allen Farbschemata.
+- Entfernt von der Übersicht: Karten Wallbox, Batterie, Wärmepumpe und das Tagesverlauf-Diagramm. Ihre Werte stehen im Flussdiagramm, die Wallbox hat die Seite Auto.
+
 ## 0.7.0
 
 - **Warmwasser:** Neuer Wert **Günstigste Stunden**. Die Automatik heizt zusätzlich in den günstigsten so vielen Stunden jedes Tages (`ww_auto.plan_hours`, Standard 0 = aus, deine bisherige Einstellung bleibt unverändert).
