@@ -4,6 +4,7 @@
   --on-accent: #07111C;
   --tile: rgba(255,255,255,.04); --line: rgba(255,255,255,.07); --accent: #5AA9FF; --track: rgba(255,255,255,.09);
 }
+[data-theme="nachtblau"] { --bg:#0A0E13; --card:#111823; --bar:#0D131B; --inner:#0F1620; --text:#E8EDF3; --mute:#8FA0B3; --mute2:#9FB0C2; --soft:#C5D0DC; --accent:#5AA9FF; }
 [data-theme="anthrazit"] { --bg:#121214; --card:#1C1C20; --bar:#16161A; --inner:#17171A; --text:#EDEDF0; --mute:#9A9AA5; --mute2:#A6A6B0; --soft:#CFCFD6; --accent:#FF9F43; }
 [data-theme="oled"] { --bg:#000; --card:#0C0C0E; --bar:#000; --inner:#050506; --text:#F2F2F4; --mute:#8A8A94; --mute2:#9A9AA4; --soft:#CACAD0; --tile:rgba(255,255,255,.06); --line:rgba(255,255,255,.1); }
 [data-theme="wald"] { --bg:#0A130E; --card:#112019; --bar:#0D1812; --inner:#0E1A14; --text:#E6F2EA; --mute:#86A092; --mute2:#97B1A3; --soft:#C2D6CB; --accent:#3DD68C; }
@@ -18,7 +19,7 @@ button { font: inherit; cursor: pointer; color: inherit; }
 
 /* Feste Bühne 1280 x 800, wird per Skript auf das Display eingepasst. */
 #stage { position: absolute; left: 0; top: 0; width: 1280px; height: 800px; transform-origin: 0 0;
-  display: flex; flex-direction: column; background: var(--bg); overflow: hidden; }
+  display: flex; flex-direction: column; background: var(--bg-img, var(--bg)); overflow: hidden; }
 #view { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; min-height: 0; min-width: 0; }
@@ -53,3 +54,46 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .spin { animation: spin var(--spin, 2.4s) linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .no-anim .spin { animation: none; }
+
+/* ===== Theme "Liquid Glass": Milchglas auf farbigem Verlauf, wie iOS ===== */
+[data-theme="glas"] { --bg:#0B1020; --bg-img: radial-gradient(760px 520px at 12% 8%, rgba(10,132,255,.62), transparent 62%), radial-gradient(700px 520px at 92% 14%, rgba(191,90,242,.52), transparent 62%), radial-gradient(800px 600px at 78% 104%, rgba(48,209,88,.40), transparent 62%), radial-gradient(640px 480px at 0% 100%, rgba(255,159,10,.42), transparent 62%), #0B1020;
+  --card:rgba(255,255,255,.11); --bar:rgba(255,255,255,.09); --inner:rgba(255,255,255,.08); --text:#FFFFFF; --mute:rgba(235,235,245,.62); --mute2:rgba(235,235,245,.72); --soft:rgba(255,255,255,.88);
+  --tile:rgba(255,255,255,.10); --line:rgba(255,255,255,.24); --track:rgba(255,255,255,.18); --accent:#4DA3FF; --on-accent:#FFFFFF;
+  --btn-top:rgba(255,255,255,.30); --btn-bot:rgba(255,255,255,.10); --btn-hi:rgba(255,255,255,.65); --btn-lo:rgba(0,0,0,.14); }
+[data-theme="glas"] .card { border-radius: 24px; -webkit-backdrop-filter: blur(26px) saturate(180%); backdrop-filter: blur(26px) saturate(180%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(255,255,255,.08), 0 10px 30px rgba(0,0,0,.22); }
+[data-theme="glas"] #top > div { -webkit-backdrop-filter: blur(26px) saturate(180%); backdrop-filter: blur(26px) saturate(180%); border-bottom-color: rgba(255,255,255,.2); }
+[data-theme="glas"] .tile { border-radius: 16px; box-shadow: inset 0 1px 0 rgba(255,255,255,.28); }
+[data-theme="glas"] .nav3d { border-radius: 999px !important; border-color: rgba(255,255,255,.35); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+[data-theme="glas"] .nav3d[aria-current="page"], [data-theme="glas"] .nav3d[aria-selected="true"], [data-theme="glas"] .nav3d[aria-pressed="true"] { border-color: rgba(255,255,255,.7); }
+[data-theme="glas"] .pill { backdrop-filter: blur(8px); }
+
+/* ===== Theme "Jarvis": Hologramm-HUD, Cyan auf Nachtblau, Ecken-Klammern ===== */
+[data-theme="jarvis"] { --bg:#020A12; --bg-img: radial-gradient(620px 460px at 50% 46%, rgba(0,170,230,.20), transparent 70%), linear-gradient(rgba(0,200,255,.055) 1px, transparent 1px) 0 0/36px 36px, linear-gradient(90deg, rgba(0,200,255,.055) 1px, transparent 1px) 0 0/36px 36px, repeating-linear-gradient(0deg, rgba(0,220,255,.03) 0 1px, transparent 1px 3px), #020A12;
+  --card:rgba(3,22,36,.78); --bar:rgba(2,16,28,.9); --inner:rgba(3,22,36,.6); --text:#D6F6FF; --mute:#5FA9C4; --mute2:#7CBBD2; --soft:#A9E3F5;
+  --tile:rgba(0,200,255,.07); --line:rgba(0,210,255,.34); --track:rgba(0,210,255,.16); --accent:#00D4FF; --on-accent:#001822;
+  --btn-top:rgba(0,212,255,.16); --btn-bot:rgba(0,212,255,.05); --btn-hi:rgba(0,212,255,.35); --btn-lo:rgba(0,120,160,.55); }
+[data-theme="jarvis"] .card { border-radius: 4px; position: relative;
+  background:
+    linear-gradient(var(--accent),var(--accent)) 0 0/16px 2px no-repeat, linear-gradient(var(--accent),var(--accent)) 0 0/2px 16px no-repeat,
+    linear-gradient(var(--accent),var(--accent)) 100% 0/16px 2px no-repeat, linear-gradient(var(--accent),var(--accent)) 100% 0/2px 16px no-repeat,
+    linear-gradient(var(--accent),var(--accent)) 0 100%/16px 2px no-repeat, linear-gradient(var(--accent),var(--accent)) 0 100%/2px 16px no-repeat,
+    linear-gradient(var(--accent),var(--accent)) 100% 100%/16px 2px no-repeat, linear-gradient(var(--accent),var(--accent)) 100% 100%/2px 16px no-repeat,
+    var(--card);
+  box-shadow: inset 0 0 22px rgba(0,212,255,.09), 0 0 16px rgba(0,212,255,.14); }
+[data-theme="jarvis"] #top > div { border-bottom: 1px solid var(--accent); box-shadow: 0 2px 14px rgba(0,212,255,.25); }
+[data-theme="jarvis"] .tile { border-radius: 3px; border: 1px solid rgba(0,210,255,.18); }
+[data-theme="jarvis"] .lbl { letter-spacing: .16em; color: var(--accent); text-shadow: 0 0 8px rgba(0,212,255,.55); }
+[data-theme="jarvis"] .num { text-shadow: 0 0 12px rgba(0,212,255,.45); }
+[data-theme="jarvis"] .pill { border-radius: 2px; }
+[data-theme="jarvis"] .nav3d { border-radius: 3px !important; border-color: rgba(0,212,255,.55); color: var(--soft); text-transform: uppercase; letter-spacing: .06em;
+  background: rgba(0,212,255,.06); box-shadow: inset 0 0 12px rgba(0,212,255,.12), 0 0 0 rgba(0,0,0,0); }
+[data-theme="jarvis"] .nav3d:active { transform: none; background: rgba(0,212,255,.22); }
+[data-theme="jarvis"] .nav3d[aria-current="page"], [data-theme="jarvis"] .nav3d[aria-selected="true"], [data-theme="jarvis"] .nav3d[aria-pressed="true"] {
+  transform: none; color: #fff; background: rgba(0,212,255,.30); border-color: var(--accent); box-shadow: inset 0 0 14px rgba(0,212,255,.45), 0 0 16px rgba(0,212,255,.6); text-shadow: 0 0 8px var(--accent); }
+[data-theme="jarvis"] .nav3d:disabled { box-shadow: none; }
+
+/* Vorschau-Kacheln in den Einstellungen: eigene Karten, damit das aktive Theme der Seite sie nicht verändert. */
+.pcard { background: var(--card); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.pv[data-theme="glas"] .pcard { border-radius: 14px; box-shadow: inset 0 1px 0 rgba(255,255,255,.5); }
+.pv[data-theme="jarvis"] .pcard { border-radius: 3px; box-shadow: inset 0 0 10px rgba(0,212,255,.15), 0 0 8px rgba(0,212,255,.2); border-color: var(--accent); }

@@ -3,6 +3,7 @@ import { overviewHtml } from './overview.js';
 import { wpHtml } from './wp.js';
 import { controlAction } from './steuerung.js';
 import { autoAction } from './wwauto.js';
+import { settingsHtml } from './einstellungen.js';
 import { autoHtml, wbAction, carAction } from './auto.js';
 
 const DESIGN_W = 1280;
@@ -19,9 +20,7 @@ const NAV = [
   ['einstellungen', 'Einstellungen', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'],
 ];
 
-const SOON = {
-  einstellungen: 'Themes, Displayprofile und die Zuordnung der Home-Assistant-Entities.',
-};
+const SOON = {};
 
 const ui = {
   S: null, H: null, wsOpen: false,
@@ -40,6 +39,7 @@ try {
   Object.assign(ui.hpSeries, JSON.parse(localStorage.getItem('bed.hpseries') || '{}'));
   Object.assign(ui.ovs, JSON.parse(localStorage.getItem('bed.ovs') || '{}'));
   ui.wpTab = localStorage.getItem('bed.wptab') || 'live';
+  ui.setTab = localStorage.getItem('bed.settab') || 'themes';
 } catch { /* ohne Speicher weiter */ }
 const $top = document.getElementById('top');
 const $view = document.getElementById('view');
@@ -76,6 +76,7 @@ function viewHtml(cur) {
   if (cur === 'uebersicht') return overviewHtml(ui.S, ui.H, ui);
   if (cur === 'waermepumpe') return wpHtml(ui.S, ui);
   if (cur === 'auto') return autoHtml(ui.S, ui);
+  if (cur === 'einstellungen') return settingsHtml(ui.S, ui);
   const [, label] = NAV.find((n) => n[0] === cur);
   return `<main style="flex:1;display:flex;align-items:center;justify-content:center"><section class="card" style="width:520px;display:flex;flex-direction:column;gap:8px;text-align:center;padding:28px"><span class="lbl">${label}</span><b style="font-size:20px">Kommt als Nächstes</b><span style="font-size:14px;color:var(--soft);line-height:1.5">${SOON[cur]}</span></section></main>`;
 }
@@ -204,6 +205,8 @@ $view.addEventListener('click', (e) => {
     try { localStorage.setItem('bed.wptab', id); } catch { /* egal */ }
     loadHp();
   }
+  if (kind === 'settab') { ui.setTab = id; try { localStorage.setItem('bed.settab', id); } catch { /* egal */ } }
+  if (kind === 'theme') { setTheme(id); return; }
   if (kind === 'day') { ui.priceDay = id; ui.sel.price = null; }
   draw();
 });
@@ -224,11 +227,26 @@ async function loadSettings() {
   try {
     const cfg = await (await fetch(api('api/settings'))).json();
     const d = cfg.display || {};
-    document.documentElement.dataset.theme = d.theme || 'nachtblau';
+    ui.theme = d.theme || 'nachtblau';
+    document.documentElement.dataset.theme = ui.theme;
     document.documentElement.style.setProperty('--accent', d.accent || '');
     if (!d.accent) document.documentElement.style.removeProperty('--accent');
     document.body.classList.toggle('no-anim', d.animations === false);
   } catch { /* Standardwerte bleiben */ }
+}
+
+async function setTheme(id) {
+  ui.theme = id; ui.themeErr = null;
+  document.documentElement.dataset.theme = id;
+  draw();
+  try {
+    const r = await fetch(api('api/settings'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ display: { theme: id } }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Fehler ${r.status}`);
+  } catch (e) {
+    ui.themeErr = String(e.message || e);
+    setTimeout(() => { ui.themeErr = null; draw(); }, 5000);
+  }
+  draw();
 }
 
 // --- Live-Daten ----------------------------------------------------------------
