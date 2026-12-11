@@ -14,14 +14,14 @@ function kpis(S) {
 
 export function overviewHtml(S, H, U) {
   const lvl = priceLevel(S);
-  const kp = kpis(S).map((k) => `<div class="card" style="flex:1 1 0;min-width:0;padding:8px 14px;display:flex;align-items:center;gap:10px;border-top:3px solid ${k.color}"><div style="display:flex;flex-direction:column;min-width:0"><span class="lbl">${k.label}</span><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${k.sub}</span></div><div style="margin-left:auto;display:flex;align-items:baseline;gap:4px"><span class="num" style="font-size:24px">${k.value}</span><span style="font-size:12px;color:var(--mute)">${k.unit}</span></div></div>`).join('');
+  const kp = kpis(S).map((k) => `<div class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;border-top:3px solid ${k.color}"><span class="lbl">${k.label}</span><div style="display:flex;align-items:baseline;gap:5px"><span class="num" style="font-size:26px">${k.value}</span><span style="font-size:13px;color:var(--mute)">${k.unit}</span></div><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${k.sub}</span></div>`).join('');
   const pricePill = S.price?.now != null ? `<span class="pill" style="background:${lvl.bg};color:${lvl.color}">Preis ${lvl.text ? lvl.text + ' · ' : ''}${fmt(S.price.now, 1)} ct/kWh</span>` : '';
   return `<main style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:14px;padding:14px;box-sizing:border-box">
 <section aria-label="Heute" style="flex:0 0 auto;display:flex;gap:14px">${kp}</section>
 <div style="flex:1 1 0;min-height:0;display:flex;gap:14px">
 <section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px">
 <div style="display:flex;align-items:center;gap:8px"><span class="lbl">Energiefluss · jetzt</span>${pricePill}<span class="k" style="margin-left:auto">Lichtstrahl = Flussrichtung</span></div>
-<div style="flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center"><div style="width:580px;height:580px;position:relative">${flowHtml(S)}</div></div>
+<div style="flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center"><div style="width:534px;height:534px;position:relative"><div style="position:absolute;left:0;top:0;width:580px;height:580px;transform:scale(.92);transform-origin:0 0">${flowHtml(S)}</div></div></div>
 </section>
 ${priceChartCard(S, H, U)}
 </div></main>`;
