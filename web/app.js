@@ -53,7 +53,7 @@ const route = () => {
 function topHtml(cur) {
   const tabs = NAV.map(([id, label, d]) => {
     const on = id === cur;
-    return `<a class="tab" href="#/${id}" aria-current="${on ? 'page' : 'false'}" style="display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:12px;font-size:14px;font-weight:600;background:${on ? 'var(--tile)' : 'transparent'};color:${on ? 'var(--text)' : 'var(--soft)'}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>${label}</a>`;
+    return `<a class="tab nav3d" href="#/${id}" aria-current="${on ? 'page' : 'false'}" style="height:40px;padding:0 14px;border-radius:12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>${label}</a>`;
   }).join('');
   const colors = { ok: '#3DD68C', warn: '#F5B73B', bad: '#EF5350' };
   const conns = (ui.S?.conns || [{ n: 'Home Assistant', s: 'bad' }]).map((c) => {
@@ -62,7 +62,7 @@ function topHtml(cur) {
   }).join('');
   const back = ui.S?.system?.back_url;
   // Ziel liegt im selben Home Assistant: target=_top verlässt die eingebettete App und öffnet das Dashboard
-  const backBtn = back ? `<a href="${esc(back)}" target="_top" aria-label="Zurück zum Home-Assistant-Dashboard" style="display:flex;align-items:center;gap:6px;height:40px;padding:0 12px 0 8px;margin-right:10px;border-radius:12px;font-size:14px;font-weight:600;background:var(--tile);color:var(--text)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Zurück</a>` : '';
+  const backBtn = back ? `<a href="${esc(back)}" target="_top" aria-label="Zurück zum Home-Assistant-Dashboard" class="nav3d" style="gap:6px;height:40px;padding:0 12px 0 8px;margin-right:10px;border-radius:12px;color:var(--text)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Zurück</a>` : '';
   return `<div style="height:52px;display:flex;align-items:center;gap:6px;padding:0 14px;background:var(--bar);border-bottom:1px solid var(--line)">
 ${backBtn}<div style="display:flex;align-items:center;gap:10px;margin-right:14px"><span style="width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#5AA9FF,#3DD68C);display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="#0A0E13" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></span><span style="font-weight:700;font-size:15px;white-space:nowrap">Better Energy Dashboard</span></div>
 <nav aria-label="Hauptmenü" style="display:flex;gap:4px">${tabs}</nav>
