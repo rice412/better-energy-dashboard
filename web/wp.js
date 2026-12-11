@@ -247,10 +247,10 @@ export function wpHtml(S, U) {
   const H = S.hp || {};
   const tabs = WP_TABS.map(([id, label]) => {
     const on = U.wpTab === id;
-    return `<button type="button" role="tab" aria-selected="${on}" data-act="wptab:${id}" style="min-height:36px;padding:0 18px;border:0;border-radius:10px;font-size:14px;font-weight:600;background:${on ? 'var(--tile)' : 'transparent'};color:${on ? 'var(--text)' : 'var(--soft)'}">${label}</button>`;
+    return `<button type="button" role="tab" class="nav3d" aria-selected="${on}" data-act="wptab:${id}" style="justify-content:center;height:38px;padding:0 20px;border-radius:11px">${label}</button>`;
   }).join('');
   const body = U.wpTab === 'stat' ? statTab(S, U) : U.wpTab === 'ww' ? wwTab(S, U) : U.wpTab === 'modi' ? modiHtml(S, U) : U.wpTab === 'ctl' ? controlHtml(S, U) : liveTab(S, U);
   return `<main style="position:relative;flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:14px;padding:14px;box-sizing:border-box">
-<div style="flex:0 0 44px;display:flex;align-items:center;gap:12px"><div role="tablist" aria-label="Bereich" style="display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--tile)">${tabs}</div>${controlNote(U) || pill(H)}</div>
+<div style="flex:0 0 50px;display:flex;align-items:center;gap:12px"><div role="tablist" aria-label="Bereich" style="display:flex;gap:8px;padding:5px 7px 8px;border-radius:16px;background:var(--tile)">${tabs}</div>${controlNote(U) || pill(H)}</div>
 ${body}</main>`;
 }
