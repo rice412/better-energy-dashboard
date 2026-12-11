@@ -11,7 +11,7 @@ from typing import Any
 
 import yaml
 
-THEMES = ("nachtblau", "anthrazit", "oled", "wald", "glut", "hell")
+THEMES = ("nachtblau", "anthrazit", "oled", "wald", "glut", "hell", "glas", "jarvis")
 
 DEFAULTS: dict[str, Any] = {
     "display": {

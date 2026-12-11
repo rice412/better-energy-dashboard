@@ -1,0 +1,42 @@
+// Seite "Einstellungen": Design (Themes). Weitere Punkte folgen.
+import { esc } from './util.js';
+
+export const THEMES = [
+  ['nachtblau', 'Nachtblau', 'Das bisherige Standarddesign'],
+  ['anthrazit', 'Anthrazit', 'Neutral grau mit orangem Akzent'],
+  ['oled', 'OLED', 'Reines Schwarz, spart Strom'],
+  ['wald', 'Wald', 'Dunkles Grün'],
+  ['glut', 'Glut', 'Warmes Braun und Rot'],
+  ['hell', 'Hell', 'Heller Hintergrund für den Tag'],
+  ['glas', 'Liquid Glass', 'Milchglas im iPhone-Stil'],
+  ['jarvis', 'Jarvis', 'HUD wie im Iron-Man-Film'],
+];
+
+/** Kleine Vorschau: ein Element mit eigenem data-theme übernimmt die Farben des Themes. */
+function preview(id) {
+  return `<div class="pv" data-theme="${id}" style="height:150px;border-radius:12px;background:var(--bg-img, var(--bg));border:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:7px;overflow:hidden;color:var(--text)">
+<div style="display:flex;gap:5px;align-items:center"><span style="width:26px;height:8px;border-radius:4px;background:var(--accent)"></span><span style="width:26px;height:8px;border-radius:4px;background:var(--track)"></span><span style="width:26px;height:8px;border-radius:4px;background:var(--track)"></span></div>
+<div style="display:flex;gap:7px;flex:1;min-height:0">
+<div class="pcard" style="flex:1;padding:7px 9px;display:flex;flex-direction:column;justify-content:space-between"><span style="font-size:8px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)">Solar</span><b class="num" style="font-size:16px">4,2 kW</b></div>
+<div class="pcard" style="flex:1;padding:7px 9px;display:flex;flex-direction:column;justify-content:space-between"><span style="font-size:8px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)">Batterie</span><b class="num" style="font-size:16px;color:var(--accent)">78 %</b></div>
+</div></div>`;
+}
+
+export function settingsHtml(S, ui) {
+  const cur = ui.theme || 'nachtblau';
+  const tiles = THEMES.map(([id, name, hint]) => {
+    const on = id === cur;
+    return `<button data-act="theme:${id}" aria-pressed="${on}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:16px;border:2px solid ${on ? 'var(--accent)' : 'transparent'};background:var(--tile)">
+${preview(id)}
+<div style="display:flex;align-items:center;gap:8px"><b style="font-size:15px;color:var(--text)">${esc(name)}</b>${on ? '<span class="pill" style="background:var(--accent);color:var(--on-accent);margin-left:auto">Aktiv</span>' : ''}</div>
+<span class="k" style="margin-top:-4px">${esc(hint)}</span></button>`;
+  }).join('');
+  const err = ui.themeErr ? `<span class="pill" style="background:rgba(239,83,80,.18);color:#EF5350">${esc(ui.themeErr)}</span>` : '';
+  return `<main style="flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:14px">
+<section class="card" style="flex:1;min-height:0;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:center;gap:12px"><span class="lbl">Design</span>${err}<span class="k" style="margin-left:auto">Gilt sofort für alle Ansichten und auf allen Displays</span></div>
+<div style="flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:min-content;gap:14px;align-content:start">${tiles}</div>
+</section>
+<section class="card" style="flex:0 0 auto;display:flex;align-items:center;gap:12px"><span class="lbl">Weitere Einstellungen</span><span class="k">Displayprofile und die Zuordnung der Home-Assistant-Entities folgen.</span></section>
+</main>`;
+}

@@ -445,3 +445,8 @@ def test_pv_forecast_watts_sums_east_west():
     }
     assert pv_forecast_watts(st, ["sensor.o", "sensor.w", "sensor.x", "sensor.fehlt"]) == [
         ["2026-12-11 10:00:00", 1000], ["2026-12-11 11:00:00", 2000], ["2026-12-11 12:00:00", 250]]
+
+
+def test_theme_glas_jarvis_erlaubt():
+    for t in ("glas", "jarvis"):
+        assert validate({"display": {"theme": t}}) == {"display": {"theme": t}}

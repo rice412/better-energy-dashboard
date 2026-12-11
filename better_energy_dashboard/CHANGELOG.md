@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.9.0
+
+- **Einstellungen: Design.** Die Seite Einstellungen zeigt alle Themes als Vorschau-Kacheln. Antippen wechselt sofort für alle Ansichten und wird gespeichert (gilt damit auch auf anderen Displays).
+- Zwei neue Themes: **Liquid Glass** (Milchglas mit Unschärfe auf farbigem Verlauf, runde Knöpfe, iPhone-Stil) und **Jarvis** (Hologramm-HUD in Cyan mit Raster, Eckklammern, Leuchteffekten und Versalien).
+- Bisherige Themes bleiben: Nachtblau, Anthrazit, OLED, Wald, Glut, Hell.
+
 ## 0.8.0
 
 - **Übersicht neu aufgebaut:** Energiefluss und Strompreis-Diagramm stehen gleich groß nebeneinander. Das Flussdiagramm hat ein hohes Format bekommen (Quellen oben, Haus in der Mitte, Verbraucher unten) und ist dadurch deutlich größer. Oben stehen die vier Tageswerte.
