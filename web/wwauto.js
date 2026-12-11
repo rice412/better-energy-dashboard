@@ -17,8 +17,6 @@ const FIELDS = [
   ['hold_min', 'Umschaltsperre', 'frühestens nach Minuten wechseln', 5, 5, 180, (v) => `${fmt(v, 0)} min`],
 ];
 
-const btn = 'border:0;border-radius:10px;font-weight:600;white-space:nowrap';
-
 /** Preisfelder von heute und morgen mit Plan-Code: 2 = günstigste Stunden, 1 = unter der Preisgrenze, 0 = nichts. */
 export function wwRows(S, now = Date.now()) {
   const A = S.ww_auto || {};
@@ -154,10 +152,10 @@ function settingsCard(S, U) {
         ? `<span class="pill" style="background:rgba(61,214,140,.14);color:${GREEN}">Automatik läuft · Soll ${fmt(A.target, 0)} °C</span>`
         : '<span class="pill" style="background:var(--tile);color:var(--mute)">Automatik aus</span>';
   const sw = `<button type="button" data-act="ww:toggle" ${dis} role="switch" aria-checked="${on}" aria-label="Warmwasser-Automatik" style="flex:none;width:52px;height:30px;border-radius:15px;border:0;padding:3px;display:flex;align-items:center;justify-content:${on ? 'flex-end' : 'flex-start'};background:${on ? 'var(--accent)' : 'var(--track)'}"><i style="width:24px;height:24px;border-radius:50%;background:#fff;display:block"></i></button>`;
-  const sb = `${btn};width:34px;height:34px;font-size:19px;background:var(--inner);color:var(--text)`;
+  const sb = 'justify-content:center;padding:0;border-radius:10px;width:34px;height:34px;font-size:19px;color:var(--text)';
   const tiles = FIELDS.map(([key, title, hint, , , , show]) => `<div style="display:flex;flex-direction:column;gap:4px;min-width:0;padding:8px 10px;border-radius:12px;background:var(--tile)">
 <span style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${title}</span>
-<div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><button type="button" data-act="ww:step" data-key="${key}" data-dir="-1" ${dis} aria-label="${title} weniger" style="${sb}">−</button><span class="num" style="font-size:16px;text-align:center">${show(Number(val(key)))}</span><button type="button" data-act="ww:step" data-key="${key}" data-dir="1" ${dis} aria-label="${title} mehr" style="${sb}">+</button></div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><button type="button" class="nav3d" data-act="ww:step" data-key="${key}" data-dir="-1" ${dis} aria-label="${title} weniger" style="${sb}">−</button><span class="num" style="font-size:16px;text-align:center">${show(Number(val(key)))}</span><button type="button" class="nav3d" data-act="ww:step" data-key="${key}" data-dir="1" ${dis} aria-label="${title} mehr" style="${sb}">+</button></div>
 <span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${hint}</span></div>`).join('');
   const err = A.error ? `<span style="font-size:12px;color:#EF5350">Nicht gesetzt: ${esc(A.error)}</span>` : '';
   const ctlErr = U.wwErr && Date.now() - U.wwErr.at < 15000 ? `<span style="font-size:12px;color:#EF5350">Nicht gespeichert: ${esc(U.wwErr.text)}</span>` : '';

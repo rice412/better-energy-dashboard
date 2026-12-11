@@ -39,7 +39,7 @@ export function gridHtml(ax, unit) {
 }
 
 export const chip = (act, label, color, on) =>
-  `<button type="button" data-act="${act}" aria-pressed="${on}" style="display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 8px;border-radius:999px;border:1px solid ${on ? color : 'var(--line)'};background:${on ? 'var(--tile)' : 'transparent'};color:${on ? 'var(--text)' : 'var(--mute)'};font-size:11px;font-weight:600;white-space:nowrap"><span style="width:8px;height:8px;border-radius:50%;box-sizing:border-box;background:${on ? color : 'transparent'};border:2px solid ${color}"></span>${label}</button>`;
+  `<button type="button" class="nav3d" data-act="${act}" aria-pressed="${on}" style="${color.startsWith('var(') ? '' : `--accent:${color};`}display:inline-flex;gap:6px;height:30px;padding:0 12px;border-radius:999px;font-size:12px;white-space:nowrap"><span style="width:9px;height:9px;border-radius:50%;box-sizing:border-box;background:${on ? 'var(--on-accent)' : color};opacity:${on ? 0.85 : 1}"></span>${label}</button>`;
 
 // --- Strompreis -----------------------------------------------------------------
 

@@ -111,17 +111,17 @@ export function row(c, U, locked, over = {}) {
     const draft = U.drafts[c.id];
     const shown = draft != null ? draft : cur;
     const changed = draft != null && draft !== cur;
-    const sb = `${btn};width:36px;height:36px;font-size:20px;background:var(--tile);color:var(--text)`;
+    const sb = 'justify-content:center;padding:0;border-radius:10px;width:36px;height:36px;font-size:20px;color:var(--text)';
     ctl = `<div style="display:flex;align-items:center;gap:6px;flex:none">
-<button type="button" data-act="ctl:step" data-id="${c.id}" data-dir="-1" ${dis} aria-label="weniger" style="${sb}">−</button>
+<button type="button" class="nav3d" data-act="ctl:step" data-id="${c.id}" data-dir="-1" ${dis} aria-label="weniger" style="${sb}">−</button>
 <span class="num" style="min-width:64px;text-align:center;font-size:16px;color:${changed ? 'var(--accent)' : 'var(--text)'}">${valueText(c, shown)}</span>
-<button type="button" data-act="ctl:step" data-id="${c.id}" data-dir="1" ${dis} aria-label="mehr" style="${sb}">+</button>
-${changed ? `<button type="button" data-act="ctl:apply" data-id="${c.id}" ${dis} style="${btn};height:36px;padding:0 11px;font-size:12px;background:var(--accent);color:#08121c">Setzen</button><button type="button" data-act="ctl:reset" data-id="${c.id}" aria-label="Verwerfen" style="${btn};height:36px;width:26px;padding:0;background:transparent;color:var(--mute)">×</button>` : ''}
+<button type="button" class="nav3d" data-act="ctl:step" data-id="${c.id}" data-dir="1" ${dis} aria-label="mehr" style="${sb}">+</button>
+${changed ? `<button type="button" class="nav3d" aria-pressed="true" data-act="ctl:apply" data-id="${c.id}" ${dis} style="justify-content:center;border-radius:10px;height:36px;padding:0 12px;font-size:12px">Setzen</button><button type="button" data-act="ctl:reset" data-id="${c.id}" aria-label="Verwerfen" style="${btn};height:36px;width:26px;padding:0;background:transparent;color:var(--mute)">×</button>` : ''}
 </div>`;
   } else {
     const opts = (c.options || []).map((o) => {
       const on = o === c.state;
-      return `<button type="button" data-act="ctl:pick" data-id="${c.id}" data-val="${esc(o)}" ${dis} aria-pressed="${on}" style="${btn};height:32px;padding:0 11px;font-size:12px;background:${on ? 'var(--accent)' : 'var(--tile)'};color:${on ? '#08121c' : 'var(--soft)'}">${esc(o)}</button>`;
+      return `<button type="button" class="nav3d" data-act="ctl:pick" data-id="${c.id}" data-val="${esc(o)}" ${dis} aria-pressed="${on}" style="justify-content:center;border-radius:10px;height:34px;padding:0 12px;font-size:12px">${esc(o)}</button>`;
     }).join('');
     return `<div style="display:flex;flex-direction:column;gap:6px;padding:7px 0;border-top:1px solid var(--line);opacity:${busy ? 0.6 : 1}">
 <div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:13px;font-weight:600">${esc(nm)}</span><span class="k">${esc(hn)}</span></div>
@@ -151,7 +151,7 @@ export function controlHtml(S, U) {
   const empty = !list.length ? '<section class="card" style="grid-column:1/-1;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:14px">Keine Regler gefunden. Prüfe die Liste heatpump_controls in settings.yaml.</section>' : '';
   let modal = '';
   if (U.confirm) {
-    modal = `<div style="position:absolute;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center"><div role="alertdialog" aria-label="${esc(U.confirm.title)}" class="card" style="width:420px;display:flex;flex-direction:column;gap:12px;padding:20px"><b style="font-size:17px">${esc(U.confirm.title)}</b><span style="font-size:14px;line-height:1.5;color:var(--soft)">${esc(U.confirm.text)}</span><div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" data-act="ctl:cancel" style="${btn};height:40px;padding:0 18px;background:var(--tile);color:var(--text)">Abbrechen</button><button type="button" data-act="ctl:confirm" style="${btn};height:40px;padding:0 18px;background:var(--accent);color:#08121c">Ja, ändern</button></div></div></div>`;
+    modal = `<div style="position:absolute;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center"><div role="alertdialog" aria-label="${esc(U.confirm.title)}" class="card" style="width:420px;display:flex;flex-direction:column;gap:12px;padding:20px"><b style="font-size:17px">${esc(U.confirm.title)}</b><span style="font-size:14px;line-height:1.5;color:var(--soft)">${esc(U.confirm.text)}</span><div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="nav3d" data-act="ctl:cancel" style="justify-content:center;border-radius:10px;height:40px;padding:0 18px;color:var(--text)">Abbrechen</button><button type="button" class="nav3d" aria-pressed="true" data-act="ctl:confirm" style="justify-content:center;border-radius:10px;height:40px;padding:0 18px">Ja, ändern</button></div></div></div>`;
   }
   return `<div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:12px">${banner}
 <div style="flex:1 1 0;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:14px">${cards}${more}${empty}</div>${modal}</div>`;
