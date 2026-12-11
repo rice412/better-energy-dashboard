@@ -22,7 +22,18 @@ function preview(id) {
 </div></div>`;
 }
 
+const TABS = [['themes', 'Themes']];
+
 export function settingsHtml(S, ui) {
+  const tab = ui.setTab || 'themes';
+  const tabs = TABS.map(([id, label]) => `<button type="button" role="tab" class="nav3d" aria-selected="${id === tab}" data-act="settab:${id}" style="justify-content:center;height:38px;padding:0 20px;border-radius:11px">${label}</button>`).join('');
+  return `<main style="flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:14px">
+<div style="flex:0 0 50px;display:flex;align-items:center"><div role="tablist" aria-label="Einstellungen" style="display:flex;gap:8px;padding:5px 7px 8px;border-radius:16px;background:var(--tile)">${tabs}</div></div>
+${tab === 'themes' ? themesHtml(ui) : ''}
+</main>`;
+}
+
+function themesHtml(ui) {
   const cur = ui.theme || 'nachtblau';
   const tiles = THEMES.map(([id, name, hint]) => {
     const on = id === cur;
@@ -32,11 +43,8 @@ ${preview(id)}
 <span class="k" style="margin-top:-4px">${esc(hint)}</span></button>`;
   }).join('');
   const err = ui.themeErr ? `<span class="pill" style="background:rgba(239,83,80,.18);color:#EF5350">${esc(ui.themeErr)}</span>` : '';
-  return `<main style="flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:14px">
-<section class="card" style="flex:1;min-height:0;display:flex;flex-direction:column;gap:10px">
+  return `<section class="card" style="flex:1;min-height:0;display:flex;flex-direction:column;gap:10px">
 <div style="display:flex;align-items:center;gap:12px"><span class="lbl">Design</span>${err}<span class="k" style="margin-left:auto">Gilt sofort für alle Ansichten und auf allen Displays</span></div>
 <div style="flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:min-content;gap:14px;align-content:start">${tiles}</div>
-</section>
-<section class="card" style="flex:0 0 auto;display:flex;align-items:center;gap:12px"><span class="lbl">Weitere Einstellungen</span><span class="k">Displayprofile und die Zuordnung der Home-Assistant-Entities folgen.</span></section>
-</main>`;
+</section>`;
 }

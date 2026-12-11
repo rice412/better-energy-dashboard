@@ -39,6 +39,7 @@ try {
   Object.assign(ui.hpSeries, JSON.parse(localStorage.getItem('bed.hpseries') || '{}'));
   Object.assign(ui.ovs, JSON.parse(localStorage.getItem('bed.ovs') || '{}'));
   ui.wpTab = localStorage.getItem('bed.wptab') || 'live';
+  ui.setTab = localStorage.getItem('bed.settab') || 'themes';
 } catch { /* ohne Speicher weiter */ }
 const $top = document.getElementById('top');
 const $view = document.getElementById('view');
@@ -204,6 +205,7 @@ $view.addEventListener('click', (e) => {
     try { localStorage.setItem('bed.wptab', id); } catch { /* egal */ }
     loadHp();
   }
+  if (kind === 'settab') { ui.setTab = id; try { localStorage.setItem('bed.settab', id); } catch { /* egal */ } }
   if (kind === 'theme') { setTheme(id); return; }
   if (kind === 'day') { ui.priceDay = id; ui.sel.price = null; }
   draw();
