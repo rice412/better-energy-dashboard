@@ -94,6 +94,39 @@ def price_now_ct(states: dict, spec: Any) -> float | None:
     return None
 
 
+def day_start_ms(states: dict, spec) -> int:
+    """Beginn des ersten Preisfelds von heute (ms). Aus dem Zeitstempel des Preises, sonst lokale Mitternacht."""
+    for eid in _ids(spec):
+        raw = ((states.get(eid) or {}).get("attributes") or {}).get("today") or []
+        if raw and isinstance(raw[0], dict):
+            for key in ("startsAt", "start_time", "start", "from"):
+                val = raw[0].get(key)
+                if isinstance(val, str):
+                    try:
+                        return int(datetime.fromisoformat(val).timestamp() * 1000)
+                    except ValueError:
+                        pass
+        break
+    now = datetime.now().astimezone()
+    return int(now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000)
+
+
+def pv_forecast_watts(states: dict, spec: Any) -> list[list]:
+    """PV-Prognose als Liste [Zeitstempel, Watt], mehrere Sensoren (Ost/West) werden je Zeitstempel addiert.
+
+    Gelesen wird das Attribut ``watts`` (Zeitstempel -> Watt), wie es forecast.solar liefert.
+    """
+    total: dict[str, float] = {}
+    for eid in _ids(spec):
+        watts = ((states.get(eid) or {}).get("attributes") or {}).get("watts")
+        if not isinstance(watts, dict):
+            continue
+        for ts, w in watts.items():
+            if isinstance(ts, str) and isinstance(w, (int, float)):
+                total[ts] = total.get(ts, 0.0) + float(w)
+    return [[ts, round(total[ts])] for ts in sorted(total)]
+
+
 def price_series(states: dict, spec: Any) -> dict:
     """Liest die Attribute today / tomorrow (Liste aus Zahlen oder {'total': ..})."""
     out: dict[str, list[float]] = {"today": [], "tomorrow": []}
@@ -296,7 +329,9 @@ def build(states: dict, cfg: dict, connected: bool) -> dict:
             "now": price,
             "today": today,
             "tomorrow": series["tomorrow"],
+            "t0": day_start_ms(states, e["price_series"]),
         },
+        "forecast": {"watts": pv_forecast_watts(states, e["pv_forecast_series"])},
         "energy": {
             "grid_import_today": rnd(imp_today, 1),
             "grid_export_today": rnd(energy_kwh(states, e["grid_export_today"]), 1),

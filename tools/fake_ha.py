@@ -25,6 +25,17 @@ def _prices():
     return [{"total": round(0.34 + 0.12 * (1 + math.sin((i / 96 * 2 * math.pi) - 2.0)) / 2 + (0.06 if 68 <= i <= 80 else 0), 4)} for i in range(96)]
 
 
+def _watts(scale):
+    # PV-Prognose in Stundenwerten für heute und morgen (naive Ortszeit wie bei forecast.solar)
+    out = {}
+    base = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    for d in (0, 1):
+        for h in range(24):
+            w = max(0.0, math.sin((h - 7) / 10 * math.pi)) * 3200 * scale * (1 if d == 0 else 0.7) if 7 <= h <= 17 else 0
+            out[(base + timedelta(days=d, hours=h)).strftime("%Y-%m-%d %H:%M:%S")] = round(w)
+    return out
+
+
 STATES = {s["entity_id"]: s for s in [
     _st("sensor.pv_power_foxess_modbus_adapter", 2.763, "kW"),
     _st("sensor.power_kirchstrasse_35", 350, "W"),
@@ -50,6 +61,8 @@ STATES = {s["entity_id"]: s for s in [
     _st("sensor.energy_production_tomorrow_2", 1.58, "kWh"),
     _st("sensor.tibber_price_aktueller_strompreis", 52.71, "ct/kWh"),
     _st("sensor.tibber_prices", 0.5271, "EUR/kWh", today=_prices(), tomorrow=_prices()),
+    _st("sensor.solar_forecast_ost_raw", 1, "W", watts=_watts(0.55)),
+    _st("sensor.solar_forecast_west_raw", 1, "W", watts=_watts(0.45)),
     _st("binary_sensor.keba_modbus_stecker", "off"),
     _st("binary_sensor.keba_modbus_ladestatus", "off"),
     _st("sensor.keba_modbus_sitzungsenergie", "unknown", "kWh"),
