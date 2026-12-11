@@ -9,11 +9,10 @@ import asyncio
 import json
 import logging
 import time
-from datetime import datetime
 from pathlib import Path
 
 from . import control
-from .compute import _float, _ids, power_w, price_now_ct, price_series
+from .compute import _float, day_start_ms, power_w, price_now_ct, price_series
 from .ha import HAClient
 from .settings import Settings
 
@@ -45,23 +44,6 @@ def plan_codes(series: dict, w: dict) -> str:
         top = set(sorted(range(len(arr)), key=lambda i: (arr[i], i))[:k]) if k > 0 else set()
         out.append("".join("2" if i in top else "1" if p <= limit else "0" for i, p in enumerate(arr)))
     return "".join(out)
-
-
-def day_start_ms(states: dict, spec) -> int:
-    """Beginn des ersten Preisfelds von heute (ms). Aus dem Zeitstempel des Preises, sonst lokale Mitternacht."""
-    for eid in _ids(spec):
-        raw = ((states.get(eid) or {}).get("attributes") or {}).get("today") or []
-        if raw and isinstance(raw[0], dict):
-            for key in ("startsAt", "start_time", "start", "from"):
-                val = raw[0].get(key)
-                if isinstance(val, str):
-                    try:
-                        return int(datetime.fromisoformat(val).timestamp() * 1000)
-                    except ValueError:
-                        pass
-        break
-    now = datetime.now().astimezone()
-    return int(now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000)
 
 
 def decide(w: dict, price: float | None, export_w: float | None, boost_now: bool, planned: bool = False) -> tuple[bool, str]:

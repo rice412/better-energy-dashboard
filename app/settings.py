@@ -79,6 +79,8 @@ DEFAULTS: dict[str, Any] = {
         "cost_today": "sensor.accumulated_cost_kirchstrasse_35",
         "pv_forecast_today": ["sensor.energy_production_today", "sensor.energy_production_today_2"],
         "pv_forecast_tomorrow": ["sensor.energy_production_tomorrow", "sensor.energy_production_tomorrow_2"],
+        # Kurve der PV-Prognose: Attribut "watts" (Zeitstempel -> Watt), Ost und West werden addiert
+        "pv_forecast_series": ["sensor.solar_forecast_ost_raw", "sensor.solar_forecast_west_raw"],
         # Preis
         "price_now": "sensor.tibber_price_aktueller_strompreis",
         "price_series": "sensor.tibber_prices",  # Attribute today / tomorrow

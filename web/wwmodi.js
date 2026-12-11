@@ -1,5 +1,5 @@
 import { esc, fmt } from './util.js';
-import { MODI, row, btn } from './steuerung.js';
+import { MODI, row } from './steuerung.js';
 
 // Reiter "WW-Modi": Temperaturen für Komfort, ECO und ECO+, dazu Sonstiges und Hysterese.
 
@@ -37,7 +37,7 @@ export function modiHtml(S, U) {
   const mode = comfort
     ? (comfort.options || []).map((o) => {
       const on = o === comfort.state;
-      return `<button type="button" data-act="ctl:pick" data-id="${comfort.id}" data-val="${esc(o)}" ${locked || U.ctlBusy === comfort.id ? 'disabled' : ''} aria-pressed="${on}" style="${btn};height:32px;padding:0 12px;font-size:12px;background:${on ? 'var(--accent)' : 'var(--tile)'};color:${on ? '#08121c' : 'var(--soft)'}">${esc(o)}</button>`;
+      return `<button type="button" data-act="ctl:pick" data-id="${comfort.id}" data-val="${esc(o)}" ${locked || U.ctlBusy === comfort.id ? 'disabled' : ''} aria-pressed="${on}" class="nav3d" style="justify-content:center;border-radius:10px;height:34px;padding:0 14px;font-size:12px">${esc(o)}</button>`;
     }).join('')
     : '';
   const tile = (title, value, sub) => `<div style="display:flex;flex-direction:column;gap:3px;padding:9px 12px;border-radius:12px;background:var(--tile);min-width:0"><span class="k">${title}</span><b class="num" style="font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${value}</b><span class="k" style="line-height:1.3">${sub}</span></div>`;

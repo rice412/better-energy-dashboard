@@ -1,0 +1,132 @@
+import { fmt } from './util.js';
+import { AX, axisOf, gridHtml, chip, clock } from './charts.js';
+
+// Großes Diagramm der Übersicht: Strompreis (Balken, linke Achse) mit PV-Prognose (Fläche) und Hausverbrauch (Linie) auf der rechten kW-Achse.
+
+const pad = (n) => String(n).padStart(2, '0');
+const PV = '#F5B73B', HOUSE = '#5AA9FF', DAY = 86400000;
+const AXR = 40; // Platz rechts für die kW-Achse
+
+/** Prognosepunkte [{t, w}] aus S.forecast.watts. Zeitstempel ohne Zeitzone gelten als Ortszeit (wie bei forecast.solar). */
+function forecastPoints(S) {
+  return (S.forecast?.watts || [])
+    .map(([ts, w]) => ({ t: new Date(String(ts).replace(' ', 'T')).getTime(), w: Number(w) }))
+    .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.w))
+    .sort((a, b) => a.t - b.t);
+}
+
+/** Linear zwischen den Prognosepunkten. Außerhalb der Punkte (Nacht) 0. */
+function interp(points, t) {
+  if (!points.length || t < points[0].t || t > points[points.length - 1].t) return 0;
+  let lo = 0, hi = points.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (points[m].t <= t) lo = m; else hi = m; }
+  const a = points[lo], b = points[hi];
+  return b.t === a.t ? a.w : a.w + ((b.w - a.w) * (t - a.t)) / (b.t - a.t);
+}
+
+export function priceChartCard(S, H, U) {
+  const tomorrowOk = (S.price?.tomorrow?.length || 0) >= 24;
+  const day = U.priceDay === 'tomorrow' && tomorrowOk ? 'tomorrow' : 'today';
+  const q = (day === 'tomorrow' ? S.price?.tomorrow : S.price?.today) || [];
+  const n = q.length;
+  const show = U.ovs;
+  const chips = `<span style="display:flex;gap:6px">${chip('ovs:price', 'Strompreis', '#3A8FFF', show.price)}${chip('ovs:pv', 'PV-Prognose', PV, show.pv)}${chip('ovs:house', 'Verbrauch', HOUSE, show.house)}</span>`;
+  const dayChips = tomorrowOk ? `<span style="display:flex;gap:6px">${chip('day:today', 'Heute', 'var(--accent)', day === 'today')}${chip('day:tomorrow', 'Morgen', 'var(--accent)', day === 'tomorrow')}</span>` : '';
+  const avg = n ? q.reduce((a, b) => a + b, 0) / n : null;
+  const head = `<div style="display:flex;align-items:center;gap:10px"><span class="lbl">Strompreis · PV · Verbrauch</span>${dayChips}<span class="k" style="margin-left:auto">${avg != null ? `Ø Preis ${day === 'tomorrow' ? 'morgen' : 'heute'} ${fmt(avg, 0)} ct` : ''}</span></div>`;
+  if (n < 24) {
+    return `<section class="card" style="flex:1 1 0;display:flex;flex-direction:column;gap:8px">${head}<div style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:13px">Keine Preisdaten</div></section>`;
+  }
+  const t0 = (S.price?.t0 ?? new Date().setHours(0, 0, 0, 0)) + (day === 'tomorrow' ? DAY : 0);
+  const slotMs = DAY / n;
+  const slotT = (i) => t0 + (i + 0.5) * slotMs;
+
+  const fc = forecastPoints(S);
+  const fcDay = fc.filter((p) => p.t >= t0 && p.t <= t0 + DAY);
+  const houseArr = day === 'today' && H?.house ? H.house : [];
+  const houseKw = (i) => {
+    if (!houseArr.length) return null;
+    const j = Math.min(houseArr.length - 1, Math.floor(((i + 0.5) / n) * houseArr.length));
+    const w = houseArr[j];
+    return w == null ? null : w / 1000;
+  };
+  const maxKw = Math.max(0.5,
+    show.pv ? Math.max(0, ...fcDay.map((p) => p.w / 1000)) : 0,
+    show.house ? Math.max(0, ...houseArr.filter((w) => w != null).map((w) => w / 1000)) : 0);
+  const axk = axisOf(0, maxKw * 1.05);
+  const Yk = (v) => ((axk.max - v) / (axk.max - axk.min)) * 100;
+
+  const peak = q.indexOf(Math.max(...q));
+  const win = Math.round((n / 24) * 4);
+  let bestStart = 0, bestSum = Infinity;
+  for (let i = 0; i + win <= n; i++) {
+    let sum = 0;
+    for (let j = i; j < i + win; j++) sum += q[j];
+    if (sum < bestSum) { bestSum = sum; bestStart = i; }
+  }
+  const lo = Math.min(...q), hi = Math.max(...q);
+  const ax = axisOf(Math.min(0, lo), hi);
+  const range = ax.max - ax.min;
+  const zero = ((0 - ax.min) / range) * 100;
+  const d = new Date();
+  const nowI = day === 'today' ? Math.min(n - 1, Math.floor(((d.getHours() * 60 + d.getMinutes()) / 1440) * n)) : -1;
+  const sel = U.sel.price != null && U.sel.price < n ? U.sel.price : null;
+
+  const bars = show.price ? q.map((p, i) => {
+    let c = '#3A4757';
+    if (i >= bestStart && i < bestStart + win) c = '#3DD68C';
+    if (i === peak) c = '#F5B73B';
+    if (i === nowI) c = 'var(--accent)';
+    if (i === sel) c = 'var(--text)';
+    const bottom = p >= 0 ? zero : ((p - ax.min) / range) * 100;
+    const h = (Math.abs(p) / range) * 100;
+    return `<div style="flex:1 1 0;min-width:0;position:relative;height:100%"><div style="position:absolute;left:0;right:0;bottom:${bottom.toFixed(2)}%;height:${h.toFixed(2)}%;min-height:2px;border-radius:2px;background:${c};opacity:${i < nowI ? 0.55 : 1}"></div></div>`;
+  }).join('') : '';
+
+  // Linien und Flächen: x in 0..960 (Anteil des Tages), y in Prozent der kW-Achse
+  const X = (t) => (((t - t0) / DAY) * 960).toFixed(1);
+  const ns = 'vector-effect="non-scaling-stroke"';
+  let svg = '';
+  if (show.pv && fcDay.length > 1) {
+    const pts = fcDay.map((p) => `${X(p.t)},${Yk(p.w / 1000).toFixed(2)}`).join(' ');
+    svg += `<polygon points="${X(fcDay[0].t)},${Yk(0).toFixed(2)} ${pts} ${X(fcDay[fcDay.length - 1].t)},${Yk(0).toFixed(2)}" fill="rgba(245,183,59,.20)"/><polyline ${ns} points="${pts}" fill="none" stroke="${PV}" stroke-width="2.2" stroke-linejoin="round"/>`;
+  }
+  if (show.house && houseArr.length) {
+    let cur = [];
+    const flush = () => { if (cur.length > 1) svg += `<polyline ${ns} points="${cur.join(' ')}" fill="none" stroke="${HOUSE}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`; cur = []; };
+    houseArr.forEach((w, j) => {
+      if (w == null) { flush(); return; }
+      cur.push(`${(((j + 0.5) / houseArr.length) * 960).toFixed(1)},${Yk(w / 1000).toFixed(2)}`);
+    });
+    flush();
+  }
+  if (nowI >= 0) {
+    const x = (((d.getHours() * 60 + d.getMinutes()) / 1440) * 960).toFixed(1);
+    svg += `<line ${ns} x1="${x}" y1="0" x2="${x}" y2="100" style="stroke:var(--text)" stroke-width="1" stroke-dasharray="2 3" opacity=".5"/>`;
+  }
+  const rightAxis = (show.pv || show.house) ? axk.ticks.map((v) => `<span style="position:absolute;left:100%;margin-left:6px;top:${Yk(v).toFixed(2)}%;transform:translateY(-50%);font-size:10px;line-height:1;color:var(--mute);white-space:nowrap;pointer-events:none">${fmt(v, axk.step < 1 ? 1 : 0)}</span>`).join('') + '<span style="position:absolute;left:100%;margin-left:6px;top:-15px;font-size:10px;line-height:1;color:var(--mute);pointer-events:none">kW</span>' : '';
+
+  const ticks = [0, 3, 6, 9, 12, 15, 18, 21].map((h) => `<span style="position:absolute;left:${(h / 24) * 100}%;font-size:11px;color:var(--mute)">${pad(h)}</span>`).join('');
+  let info;
+  if (sel != null) {
+    const p = q[sel];
+    const rank = q.filter((x) => x < p).length + 1;
+    const pvKw = interp(fc, slotT(sel)) / 1000;
+    const hk = houseKw(sel);
+    info = `<span style="display:flex;align-items:center;gap:12px;font-size:12px;color:var(--soft);flex-wrap:wrap"><b style="color:var(--text)">${clock(sel, n)} – ${clock(sel + 1, n)} Uhr</b><b class="num" style="color:var(--text);font-size:14px">${fmt(p, 1)} ct/kWh</b><span>Rang ${rank} von ${n}</span><span style="color:${PV}">PV-Prognose ${fmt(pvKw, 2)} kW</span>${hk != null ? `<span style="color:${HOUSE}">Verbrauch ${fmt(hk, 2)} kW</span>` : ''}<span class="k">Antippen zum Schließen</span></span>`;
+  } else {
+    const hint = tomorrowOk || day === 'tomorrow' ? '' : '<span class="k">Preise für morgen kommen am Nachmittag</span>';
+    const dot = (c) => `<span style="width:9px;height:9px;border-radius:3px;background:${c}"></span>`;
+    const pvSum = fcDay.length > 1 ? fcDay.slice(1).reduce((a, p, i) => a + ((p.w + fcDay[i].w) / 2) * ((p.t - fcDay[i].t) / 3600000), 0) / 1000 : null;
+    info = `<span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--soft)">${dot('#3DD68C')}Bestpreis ${clock(bestStart, n)} – ${clock(bestStart + win, n)} Uhr</span><span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--soft)">${dot('#F5B73B')}Spitze ${clock(peak, n)} Uhr · ${fmt(q[peak], 0)} ct</span>${pvSum != null ? `<span style="font-size:11px;color:var(--soft)">PV-Prognose ${fmt(pvSum, 1)} kWh</span>` : ''}${hint}`;
+  }
+  const noFc = show.pv && fcDay.length < 2 ? '<div style="position:absolute;right:8px;top:6px;font-size:11px;color:var(--mute);pointer-events:none">Keine PV-Prognose-Kurve</div>' : '';
+  return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px">${head}
+<div style="display:flex;align-items:center;gap:8px">${chips}</div>
+<div style="position:relative;flex:1 1 0;min-height:0;margin:16px ${AXR}px 0 ${AX}px">${gridHtml(ax, 'ct')}${rightAxis}
+<div style="position:absolute;inset:0;display:flex;gap:1px;pointer-events:none">${bars}</div>
+<svg viewBox="0 0 960 100" preserveAspectRatio="none" width="100%" height="100%" style="display:block;position:absolute;inset:0;pointer-events:none" role="img" aria-label="Strompreis mit PV-Prognose und Verbrauch">${svg}</svg>${noFc}
+<div data-chart="price" data-n="${n}" style="position:absolute;inset:0;touch-action:none;cursor:pointer"></div></div>
+<div style="position:relative;height:14px;margin:0 ${AXR}px 0 ${AX}px">${ticks}</div>
+<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;min-height:18px">${info}</div></section>`;
+}
