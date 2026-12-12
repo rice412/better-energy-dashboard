@@ -149,21 +149,6 @@ async function sendCar(patch) {
   draw();
 }
 
-// --- Akkustand per Regler (Einstellungen car.soc_manual) ---------------------------
-$view.addEventListener('input', (e) => {
-  if (!e.target.matches('input.soc')) return;
-  ui.socDrag = Number(e.target.value);
-  e.target.style.setProperty('--v', `${ui.socDrag}%`);
-  draw();
-});
-$view.addEventListener('change', (e) => {
-  if (!e.target.matches('input.soc')) return;
-  const v = Number(e.target.value);
-  ui.carDraft = { ...ui.carDraft };
-  // Zählerstand der Wallbox mitgeben: ab hier wird die geladene Energie dazugerechnet
-  sendCar({ soc_manual: v, soc_ref_kwh: ui.S?.wallbox?.total_kwh ?? null }).finally(() => setTimeout(() => { ui.socDrag = null; draw(); }, 1500));
-});
-
 // --- Bedienung der Diagramme ----------------------------------------------------
 let held = null, moved = false, startI = null, prevI = null, clearTimer = null;
 function pick(el, e) {
