@@ -1,3 +1,4 @@
+import { DEFAULT_LAYOUT, gridHtml } from './layout.js';
 import { esc, fmt } from './util.js';
 
 // Anordnung und deutsche Beschriftung der Regler. Welche Regler es überhaupt gibt,
@@ -131,30 +132,33 @@ ${changed ? `<button type="button" class="nav3d" aria-pressed="true" data-act="c
 <div style="display:flex;flex-direction:column;min-width:0;flex:1"><span style="font-size:13px;font-weight:600">${esc(nm)}</span><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(hn)}</span></div>${ctl}</div>`;
 }
 
-export function controlHtml(S, U) {
+export function controlHtml(S, U, profile = 'tablet') {
   const list = S.hp?.controls || [];
   const byId = Object.fromEntries(list.map((c) => [c.id, c]));
   const enabled = S.control?.enabled !== false;
   const locked = !enabled || !U.wsOpen;
-  // Spalte 1 Warmwasser, Spalte 2 Heizen über Silentmodus, Spalte 3 Zusatzheizer
-  const place = ['grid-column:1;grid-row:1/3', 'grid-column:2;grid-row:1', 'grid-column:2;grid-row:2', 'grid-column:3;grid-row:1/3'];
-  const cards = GROUPS.map(([title, ids], gi) => {
-    const rows = ids.map((id) => byId[id]).filter(Boolean).map((c) => row(c, U, locked)).join('');
-    if (!rows) return '';
-    return `<section class="card" style="${place[gi]};display:flex;flex-direction:column;gap:2px;min-height:0;overflow:hidden"><span class="lbl" style="margin-bottom:4px">${title}</span>${rows}</section>`;
-  }).join('');
-  const extra = list.filter((c) => !GROUPS.some(([, ids]) => ids.includes(c.id)) && !MODI_IDS.includes(c.id));
-  const more = extra.length ? `<section class="card" style="grid-column:1/-1;display:flex;flex-direction:column;gap:2px"><span class="lbl" style="margin-bottom:4px">Weitere</span>${extra.map((c) => row(c, U, locked)).join('')}</section>` : '';
   const banner = !enabled
-    ? '<div style="padding:10px 14px;border-radius:12px;background:rgba(245,183,59,.12);color:#F5B73B;font-size:13px">Die Steuerung ist ausgeschaltet (<code>system.control_enabled</code> in settings.yaml). Die Werte werden nur angezeigt.</div>'
+    ? '<div style="padding:8px 12px;border-radius:12px;background:rgba(245,183,59,.12);color:#F5B73B;font-size:12px;line-height:1.4">Die Steuerung ist ausgeschaltet (<code>system.control_enabled</code> in settings.yaml). Die Werte werden nur angezeigt.</div>'
     : '';
-  const empty = !list.length ? '<section class="card" style="grid-column:1/-1;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:14px">Keine Regler gefunden. Prüfe die Liste heatpump_controls in settings.yaml.</section>' : '';
+  const extra = list.filter((c) => !GROUPS.some(([, ids]) => ids.includes(c.id)) && !MODI_IDS.includes(c.id));
+  const cards = {};
+  GROUPS.forEach(([title, ids], gi) => {
+    const rows = ids.map((id) => byId[id]).filter(Boolean).map((c) => row(c, U, locked)).join('');
+    const more = gi === GROUPS.length - 1 && extra.length ? `<span class="lbl" style="margin:8px 0 4px">Weitere</span>${extra.map((c) => row(c, U, locked)).join('')}` : '';
+    const empty = gi === 0 && !list.length ? '<span style="color:var(--mute);font-size:14px;padding:12px 0">Keine Regler gefunden. Prüfe die Liste heatpump_controls in settings.yaml.</span>' : '';
+    if (!rows && !more && !empty) return;
+    cards[`g${gi}`] = `<section class="card" style="flex:1 1 0;display:flex;flex-direction:column;gap:2px;min-height:0;overflow:${profile === 'phone' ? 'visible' : 'hidden'}"><span class="lbl" style="margin-bottom:4px">${title}</span>${gi === 0 ? banner : ''}${empty}${rows}${more}</section>`;
+  });
+  return gridHtml(profile, DEFAULT_LAYOUT[profile]['wp-ctl'], (id) => cards[id] || '', { inner: true, rows: 12 });
+}
+
+/** Rückfrage vor kritischen Änderungen. Liegt über der ganzen Seite. */
+export function controlModal(U) {
   let modal = '';
   if (U.confirm) {
-    modal = `<div style="position:absolute;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center"><div role="alertdialog" aria-label="${esc(U.confirm.title)}" class="card" style="width:420px;display:flex;flex-direction:column;gap:12px;padding:20px"><b style="font-size:17px">${esc(U.confirm.title)}</b><span style="font-size:14px;line-height:1.5;color:var(--soft)">${esc(U.confirm.text)}</span><div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="nav3d" data-act="ctl:cancel" style="justify-content:center;border-radius:10px;height:40px;padding:0 18px;color:var(--text)">Abbrechen</button><button type="button" class="nav3d" aria-pressed="true" data-act="ctl:confirm" style="justify-content:center;border-radius:10px;height:40px;padding:0 18px">Ja, ändern</button></div></div></div>`;
+    modal = `<div style="position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center"><div role="alertdialog" aria-label="${esc(U.confirm.title)}" class="card" style="width:420px;max-width:90%;display:flex;flex-direction:column;gap:12px;padding:20px"><b style="font-size:17px">${esc(U.confirm.title)}</b><span style="font-size:14px;line-height:1.5;color:var(--soft)">${esc(U.confirm.text)}</span><div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="nav3d" data-act="ctl:cancel" style="justify-content:center;border-radius:10px;height:40px;padding:0 18px;color:var(--text)">Abbrechen</button><button type="button" class="nav3d" aria-pressed="true" data-act="ctl:confirm" style="justify-content:center;border-radius:10px;height:40px;padding:0 18px">Ja, ändern</button></div></div></div>`;
   }
-  return `<div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:12px">${banner}
-<div style="flex:1 1 0;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:14px">${cards}${more}${empty}</div>${modal}</div>`;
+  return modal;
 }
 
 /** Meldung über die letzte Änderung, rechts neben den Reitern. */

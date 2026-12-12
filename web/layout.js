@@ -14,36 +14,46 @@ export function isPhone() {
   return window.matchMedia('(max-width: 600px) and (pointer: coarse)').matches;
 }
 
-/** Größe einer Rasterzelle in px (Breite) und Höhe der Zeilen. */
-function metrics(profile) {
+const TABBAR = 64; // Reiterleiste (50 px) plus Abstand auf den Seiten mit Unterreitern
+
+/** Zeilenzahl je Seite (Tablet). Seiten mit Unterreitern nutzen ein feineres Raster. */
+export const pageRows = (page) => (String(page).startsWith('wp-') ? 12 : TABLET.rows);
+
+/** Größe einer Rasterzelle in px. inner = Raster innerhalb einer Seite mit Reiterleiste (ohne eigenen Rand). */
+function metrics(profile, rows, inner) {
   if (profile === 'phone') {
     const col = (window.innerWidth - 2 * PHONE.pad - (PHONE.cols - 1) * PHONE.gap) / PHONE.cols;
-    return { col, row: col, gap: PHONE.gap, pad: PHONE.pad, cols: PHONE.cols };
+    return { col, row: col, gap: PHONE.gap, pad: inner ? 0 : PHONE.pad, cols: PHONE.cols };
   }
   const g = TABLET;
+  const availH = g.h - 2 * g.pad - (inner ? TABBAR : 0);
   return {
     col: (g.w - 2 * g.pad - (g.cols - 1) * g.gap) / g.cols,
-    row: (g.h - 2 * g.pad - (g.rows - 1) * g.gap) / g.rows,
-    gap: g.gap, pad: g.pad, cols: g.cols,
+    row: (availH - (rows - 1) * g.gap) / rows,
+    gap: g.gap, pad: inner ? 0 : g.pad, cols: g.cols,
   };
 }
 
-/** Karten in ein Raster setzen. render(id, ctx) liefert den Inhalt, ctx = {w, h, phone} in px. */
-export function gridHtml(profile, cards, render) {
-  const m = metrics(profile);
+/** Karten in ein Raster setzen. render(id, ctx) liefert den Inhalt, ctx = {w, h, phone} in px.
+ *  opts.rows: Zeilen auf dem Tablet, opts.inner: Raster unter einer Reiterleiste, ohne eigenen Rand. */
+export function gridHtml(profile, cards, render, opts = {}) {
+  const rowsN = opts.rows || TABLET.rows;
+  const m = metrics(profile, rowsN, !!opts.inner);
   const phone = profile === 'phone';
   const cells = cards.map((c) => {
     const w = c.w * m.col + (c.w - 1) * m.gap;
     const h = c.h * m.row + (c.h - 1) * m.gap;
     const inner = render(c.id, { w: Math.round(w), h: Math.round(h), phone });
     if (!inner) return '';
-    return `<div data-card="${c.id}" style="grid-column:${c.x} / span ${c.w};grid-row:${c.y} / span ${c.h};min-width:0;min-height:0;display:flex;flex-direction:column">${inner}</div>`;
+    return `<div data-card="${c.id}" style="grid-column:${c.x} / span ${c.w};grid-row:${c.y} / span ${c.h};min-width:0;${phone ? '' : 'min-height:0;'}display:flex;flex-direction:column">${inner}</div>`;
   }).join('');
   const cols = `grid-template-columns:repeat(${m.cols},minmax(0,1fr))`;
   const rows = phone
     ? `grid-auto-rows:minmax(${m.row.toFixed(1)}px,auto)`
-    : `grid-template-rows:repeat(${TABLET.rows},minmax(0,1fr))`;
-  return `<main style="flex:${phone ? '0 0 auto' : '1 1 0'};min-height:0;display:grid;${cols};${rows};gap:${m.gap}px;padding:${m.pad}px;box-sizing:border-box">${cells}</main>`;
+    : `grid-template-rows:repeat(${rowsN},minmax(0,1fr))`;
+  const tag = opts.inner ? 'div' : 'main';
+  const pad = opts.inner ? '' : `padding:${m.pad}px;box-sizing:border-box;`;
+  return `<${tag} style="flex:${phone ? '0 0 auto' : '1 1 0'};min-height:0;display:grid;${cols};${rows};gap:${m.gap}px;${pad}">${cells}</${tag}>`;
 }
 
 /** Standardlayouts je Seite und Profil. */
@@ -56,6 +66,35 @@ export const DEFAULT_LAYOUT = {
       { id: 'kpi-kosten', x: 10, y: 1, w: 3, h: 1 },
       { id: 'fluss', x: 1, y: 2, w: 6, h: 7 },
       { id: 'preis', x: 7, y: 2, w: 6, h: 7 },
+    ],
+    'wp-live': [
+      { id: 'status', x: 1, y: 1, w: 4, h: 12 },
+      { id: 'verlauf', x: 5, y: 1, w: 8, h: 12 },
+    ],
+    'wp-stat': [
+      { id: 'k0', x: 1, y: 1, w: 2, h: 2 }, { id: 'k1', x: 3, y: 1, w: 2, h: 2 }, { id: 'k2', x: 5, y: 1, w: 2, h: 2 },
+      { id: 'k3', x: 7, y: 1, w: 2, h: 2 }, { id: 'k4', x: 9, y: 1, w: 2, h: 2 }, { id: 'k5', x: 11, y: 1, w: 2, h: 2 },
+      { id: 'tage', x: 1, y: 3, w: 8, h: 10 },
+      { id: 'strom', x: 9, y: 3, w: 4, h: 10 },
+    ],
+    'wp-ww': [
+      { id: 'tank', x: 1, y: 1, w: 5, h: 5 },
+      { id: 'einst', x: 6, y: 1, w: 7, h: 5 },
+      { id: 'vorschau', x: 1, y: 6, w: 12, h: 7 },
+    ],
+    'wp-modi': [
+      { id: 'modus', x: 1, y: 1, w: 12, h: 3 },
+      { id: 'm0', x: 1, y: 4, w: 4, h: 5 },
+      { id: 'm1', x: 1, y: 9, w: 4, h: 4 },
+      { id: 'm2', x: 5, y: 4, w: 4, h: 5 },
+      { id: 'm4', x: 5, y: 9, w: 4, h: 4 },
+      { id: 'm3', x: 9, y: 4, w: 4, h: 9 },
+    ],
+    'wp-ctl': [
+      { id: 'g0', x: 1, y: 1, w: 4, h: 12 },
+      { id: 'g1', x: 5, y: 1, w: 4, h: 6 },
+      { id: 'g2', x: 5, y: 7, w: 4, h: 6 },
+      { id: 'g3', x: 9, y: 1, w: 4, h: 12 },
     ],
     auto: [
       { id: 'fahrzeug', x: 1, y: 1, w: 5, h: 4 },
@@ -71,6 +110,35 @@ export const DEFAULT_LAYOUT = {
       { id: 'kpi-haus', x: 3, y: 2, w: 2, h: 1 },
       { id: 'fluss', x: 1, y: 3, w: 4, h: 5 },
       { id: 'preis', x: 1, y: 8, w: 4, h: 4 },
+    ],
+    'wp-live': [
+      { id: 'status', x: 1, y: 1, w: 4, h: 6 },
+      { id: 'verlauf', x: 1, y: 7, w: 4, h: 7 },
+    ],
+    'wp-stat': [
+      { id: 'k0', x: 1, y: 1, w: 2, h: 1 }, { id: 'k1', x: 3, y: 1, w: 2, h: 1 }, { id: 'k2', x: 1, y: 2, w: 2, h: 1 },
+      { id: 'k3', x: 3, y: 2, w: 2, h: 1 }, { id: 'k4', x: 1, y: 3, w: 2, h: 1 }, { id: 'k5', x: 3, y: 3, w: 2, h: 1 },
+      { id: 'tage', x: 1, y: 4, w: 4, h: 5 },
+      { id: 'strom', x: 1, y: 9, w: 4, h: 4 },
+    ],
+    'wp-ww': [
+      { id: 'tank', x: 1, y: 1, w: 4, h: 4 },
+      { id: 'einst', x: 1, y: 5, w: 4, h: 1 },
+      { id: 'vorschau', x: 1, y: 6, w: 4, h: 4 },
+    ],
+    'wp-modi': [
+      { id: 'modus', x: 1, y: 1, w: 4, h: 1 },
+      { id: 'm0', x: 1, y: 2, w: 4, h: 1 },
+      { id: 'm1', x: 1, y: 3, w: 4, h: 1 },
+      { id: 'm2', x: 1, y: 4, w: 4, h: 1 },
+      { id: 'm4', x: 1, y: 5, w: 4, h: 1 },
+      { id: 'm3', x: 1, y: 6, w: 4, h: 1 },
+    ],
+    'wp-ctl': [
+      { id: 'g0', x: 1, y: 1, w: 4, h: 1 },
+      { id: 'g1', x: 1, y: 2, w: 4, h: 1 },
+      { id: 'g2', x: 1, y: 3, w: 4, h: 1 },
+      { id: 'g3', x: 1, y: 4, w: 4, h: 1 },
     ],
     auto: [
       { id: 'fahrzeug', x: 1, y: 1, w: 4, h: 4 },

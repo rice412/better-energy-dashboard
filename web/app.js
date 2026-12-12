@@ -86,7 +86,7 @@ function bottomHtml(cur) {
 }
 
 // Seiten, die schon ein Smartphone-Layout haben. Für die anderen erscheint ein Hinweis.
-const PHONE_PAGES = new Set(['uebersicht', 'auto']);
+const PHONE_PAGES = new Set(['uebersicht', 'auto', 'waermepumpe']);
 
 function viewHtml(cur) {
   if (!ui.S) {
@@ -97,7 +97,7 @@ function viewHtml(cur) {
     return `<main style="padding:14px"><section class="card" style="display:flex;flex-direction:column;gap:8px;text-align:center;padding:26px 16px"><span class="lbl">${label}</span><b style="font-size:17px">Noch nicht fürs Smartphone angepasst</b><span class="k">Diese Ansicht folgt in einem der nächsten Schritte. Auf dem Tablet funktioniert sie wie gewohnt.</span></section></main>`;
   }
   if (cur === 'uebersicht') return overviewHtml(ui.S, ui.H, ui, phone ? 'phone' : 'tablet');
-  if (cur === 'waermepumpe') return wpHtml(ui.S, ui);
+  if (cur === 'waermepumpe') return wpHtml(ui.S, ui, phone ? 'phone' : 'tablet');
   if (cur === 'auto') return autoHtml(ui.S, ui, phone ? 'phone' : 'tablet');
   if (cur === 'einstellungen') return settingsHtml(ui.S, ui);
   const [, label] = NAV.find((n) => n[0] === cur);
