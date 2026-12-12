@@ -146,11 +146,19 @@ function previewCard(S, ctx = {}) {
   const assume = P.known ? '' : `<span class="pill" style="background:rgba(245,183,59,.14);color:#F5B73B">Annahme: Akku bei 30 %</span>`;
   const cost = P.got > 0 ? `<span>Kosten ca. <b class="num" style="color:var(--text)">${fmt(P.cost, 2)} €</b></span>` : '';
   const when = wins.length ? `<span>Laden: ${wins.slice(0, 5).join(', ')}${wins.length > 5 ? ' …' : ''} Uhr</span>` : '';
+  const chartHtml = chart(P);
+  const parts = {
+    kopf: `<div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Ladevorschau bis zur Abfahrt</span>${assume}<span class="k" style="margin-left:auto">${P.sofort ? 'Sofortladen: lädt sofort' : `lädt mit ${fmt(P.power, 1)} kW in allen Zeiten bis ${Number.isFinite(P.limit) ? fmt(P.limit, 1) : '–'} ct`}${pvTom != null ? ` · PV-Prognose morgen ${fmt(pvTom, 1)} kWh` : ''}</span></div>`,
+    ergebnis: `<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--soft)"><b style="color:${ok ? GREEN : '#F5B73B'}">${esc(result)}</b>${cost}${when}</div>`,
+    diagramm: `<div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column">${chartHtml}</div>`,
+    legende: `<div style="display:flex;gap:4px 16px;flex-wrap:wrap;font-size:11px;color:var(--soft);align-items:center"><span style="display:flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:3px;background:${GREEN}"></i>Laden geplant</span><span style="display:flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:3px;background:rgba(61,214,140,.28)"></i>günstig, nicht nötig</span><span style="display:flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:3px;background:#3A4757"></i>zu teuer</span>${ctx.phone ? '' : '<span class="k" style="margin-left:auto">PV-Überschuss und das Tibber-Bestpreisfenster kommen zusätzlich dazu und sind hier nicht eingerechnet.</span>'}</div>`,
+  };
+  const own = innerGrid('auto.vorschau', parts, ctx);
   return `<section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:6px">
-<div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Ladevorschau bis zur Abfahrt</span>${assume}<span class="k" style="margin-left:auto">${P.sofort ? 'Sofortladen: lädt sofort' : `lädt mit ${fmt(P.power, 1)} kW in allen Zeiten bis ${Number.isFinite(P.limit) ? fmt(P.limit, 1) : '–'} ct`}${pvTom != null ? ` · PV-Prognose morgen ${fmt(pvTom, 1)} kWh` : ''}</span></div>
-<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--soft)"><b style="color:${ok ? GREEN : '#F5B73B'}">${esc(result)}</b>${cost}${when}</div>
-${chart(P)}
-<div style="display:flex;gap:4px 16px;flex-wrap:wrap;font-size:11px;color:var(--soft);align-items:center"><span style="display:flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:3px;background:${GREEN}"></i>Laden geplant</span><span style="display:flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:3px;background:rgba(61,214,140,.28)"></i>günstig, nicht nötig</span><span style="display:flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:3px;background:#3A4757"></i>zu teuer</span>${ctx.phone ? '' : '<span class="k" style="margin-left:auto">PV-Überschuss und das Tibber-Bestpreisfenster kommen zusätzlich dazu und sind hier nicht eingerechnet.</span>'}</div>
+${own || `${parts.kopf}
+${parts.ergebnis}
+${chartHtml}
+${parts.legende}`}
 </section>`;
 }
 

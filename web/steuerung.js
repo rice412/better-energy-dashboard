@@ -1,5 +1,6 @@
 import { layoutFor, gridHtml } from './layout.js';
 import { esc, fmt } from './util.js';
+import { innerGrid } from './inner.js';
 
 // Anordnung und deutsche Beschriftung der Regler. Welche Regler es überhaupt gibt,
 // bestimmt die Freigabeliste heatpump_controls in settings.yaml.
@@ -143,13 +144,19 @@ export function controlHtml(S, U, profile = 'tablet') {
   const extra = list.filter((c) => !GROUPS.some(([, ids]) => ids.includes(c.id)) && !MODI_IDS.includes(c.id));
   const cards = {};
   GROUPS.forEach(([title, ids], gi) => {
-    const rows = ids.map((id) => byId[id]).filter(Boolean).map((c) => row(c, U, locked)).join('');
-    const more = gi === GROUPS.length - 1 && extra.length ? `<span class="lbl" style="margin:8px 0 4px">Weitere</span>${extra.map((c) => row(c, U, locked)).join('')}` : '';
+    const parts = { kopf: `<span class="lbl" style="margin-bottom:4px">${title}</span>${gi === 0 ? banner : ''}` };
+    let any = false;
+    ids.forEach((id, i) => { if (byId[id]) { parts[`z${i}`] = row(byId[id], U, locked); any = true; } });
+    let more = '';
+    if (gi === GROUPS.length - 1 && extra.length) { more = `<span class="lbl" style="margin:8px 0 4px">Weitere</span>${extra.map((c) => row(c, U, locked)).join('')}`; parts.weitere = more; }
     const empty = gi === 0 && !list.length ? '<span style="color:var(--mute);font-size:14px;padding:12px 0">Keine Regler gefunden. Prüfe die Liste heatpump_controls in settings.yaml.</span>' : '';
-    if (!rows && !more && !empty) return;
-    cards[`g${gi}`] = `<section class="card" style="flex:1 1 0;display:flex;flex-direction:column;gap:2px;min-height:0;overflow:${profile === 'phone' ? 'visible' : 'hidden'}"><span class="lbl" style="margin-bottom:4px">${title}</span>${gi === 0 ? banner : ''}${empty}${rows}${more}</section>`;
+    if (!any && !more && !empty) return;
+    cards[`g${gi}`] = (ctx) => {
+      const own = innerGrid(`wp-ctl.g${gi}`, parts, ctx);
+      return `<section class="card" style="flex:1 1 0;display:flex;flex-direction:column;gap:2px;min-height:0;overflow:${profile === 'phone' ? 'visible' : 'hidden'}">${own || `${parts.kopf}${empty}${Object.entries(parts).filter(([k]) => k !== 'kopf').map(([, v]) => v).join('')}`}</section>`;
+    };
   });
-  return gridHtml(profile, layoutFor(profile, 'wp-ctl'), (id) => cards[id] || '', { inner: true, rows: 12 });
+  return gridHtml(profile, layoutFor(profile, 'wp-ctl'), (id, ctx) => (typeof cards[id] === 'function' ? cards[id](ctx) : cards[id]) || '', { inner: true, rows: 12 });
 }
 
 /** Rückfrage vor kritischen Änderungen. Liegt über der ganzen Seite. */

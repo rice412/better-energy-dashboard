@@ -1,4 +1,5 @@
 import { fmt } from './util.js';
+import { innerGrid } from './inner.js';
 import { AX, axisOf, gridHtml, chip, clock } from './charts.js';
 
 // Großes Diagramm der Übersicht: Strompreis (Balken, linke Achse) mit PV-Prognose (Fläche) und Hausverbrauch (Linie) auf der rechten kW-Achse.
@@ -140,12 +141,20 @@ export function priceChartCard(S, H, U, ctx = {}) {
     info = `<span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--soft)">${dot('#3DD68C')}Bestpreis ${bests.map((b, k) => `${twoDays ? (k ? 'morgen ' : 'heute ') : ''}${clock(b % per, per)} – ${clock((b % per) + win, per)}`).join(' · ')} Uhr</span><span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--soft)">${dot('#F5B73B')}Spitze ${dayName(peak)}${clock(peak % per, per)} Uhr · ${fmt(q[peak], 0)} ct</span>${pvSum != null ? `<span style="font-size:11px;color:var(--soft)">PV-Prognose ${fmt(pvSum, 1)} kWh</span>` : ''}${hint}`;
   }
   const noFc = show.pv && fcDay.length < 2 ? '<div style="position:absolute;right:8px;top:6px;font-size:11px;color:var(--mute);pointer-events:none">Keine PV-Prognose-Kurve</div>' : '';
-  return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px">${head}
-<div style="display:flex;align-items:center;gap:8px">${chips}</div>
-<div style="position:relative;flex:1 1 0;min-height:0;margin:16px ${AXR}px 0 ${AX}px">${gridHtml(ax, 'ct')}${rightAxis}
+  const chartHtml = `<div style="position:relative;flex:1 1 0;min-height:0;margin:16px ${AXR}px 0 ${AX}px">${gridHtml(ax, 'ct')}${rightAxis}
 <div style="position:absolute;inset:0;display:flex;gap:1px;pointer-events:none">${bars}</div>${twoDays ? dayMark : ''}
 <svg viewBox="0 0 960 100" preserveAspectRatio="none" width="100%" height="100%" style="display:block;position:absolute;inset:0;pointer-events:none" role="img" aria-label="Strompreis mit PV-Prognose und Verbrauch">${svg}</svg>${noFc}
 <div data-chart="price" data-n="${n}" style="position:absolute;inset:0;touch-action:none;cursor:pointer"></div></div>
-<div style="position:relative;height:14px;margin:0 ${AXR}px 0 ${AX}px">${ticks}</div>
-<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;min-height:18px">${info}</div></section>`;
+<div style="position:relative;height:14px;margin:0 ${AXR}px 0 ${AX}px">${ticks}</div>`;
+  const parts = {
+    kopf: head,
+    chips: `<div style="display:flex;align-items:center;gap:8px">${chips}</div>`,
+    diagramm: `<div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column">${chartHtml}</div>`,
+    info: `<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;min-height:18px">${info}</div>`,
+  };
+  const own = innerGrid('uebersicht.preis', parts, ctx);
+  return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px">${own || `${parts.kopf}
+${parts.chips}
+${chartHtml}
+${parts.info}`}</section>`;
 }

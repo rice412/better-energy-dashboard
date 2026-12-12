@@ -548,3 +548,18 @@ def test_inner_validation():
             _inner(b)
     assert validate({"display": {"inner": ok}})["display"]["inner"]["auto.fahrzeug"] == []
     assert "einst-themes" in __import__("app.settings", fromlist=["LAYOUT_PAGES"]).LAYOUT_PAGES
+
+
+def test_inner_parts_match_frontend():
+    """Die Elemente je Karte in web/inner.js und app/settings.py müssen übereinstimmen."""
+    import json, shutil, subprocess
+    from pathlib import Path
+    from app.settings import INNER_PARTS
+    node = shutil.which("node")
+    if not node:
+        import pytest
+        pytest.skip("node fehlt")
+    root = Path(__file__).resolve().parent.parent
+    out = subprocess.run([node, "-e", "import('./web/inner.js').then(m=>{const o={};for(const [k,v] of Object.entries(m.INNER))o[k]=Object.keys(v.parts);console.log(JSON.stringify(o))})"], cwd=root, capture_output=True, text=True, check=True).stdout
+    js = json.loads(out)
+    assert {k: tuple(v) for k, v in js.items()} == INNER_PARTS

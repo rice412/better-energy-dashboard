@@ -209,7 +209,7 @@ ${bars}<svg viewBox="0 0 960 100" preserveAspectRatio="none" width="100%" height
 <div style="position:relative;height:12px;margin:0 34px 0 ${AX}px">${ticks}</div>`;
 }
 
-function statParts(S, U) {
+function statParts(S, U, ctx = {}) {
   const H = S.hp, E = H.energy || {};
   const stat = [
     ['Strom gesamt', fmt((E.total || 0) + (E.aux || 0), 0), 'kWh', HEAT, 'Kompressor und Zusatzheizer'],
@@ -218,7 +218,15 @@ function statParts(S, U) {
     ['Kompressorstarts', H.starts == null ? '–' : fmt(H.starts, 0), '', AUX, 'seit Inbetriebnahme'],
     ['Betriebsstunden', H.runtime_h == null ? '–' : fmt(H.runtime_h, 0), 'h', OUT, 'Wärmepumpe gesamt'],
     ['Zusatzheizer', fmt(E.aux, 0), 'kWh', RET, 'Strom gesamt'],
-  ].map(([k, v, u, c, s]) => `<section class="card" style="display:flex;flex-direction:column;gap:3px;border-top:3px solid ${c}"><span class="lbl" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${k}</span><div style="display:flex;align-items:baseline;gap:5px"><span class="num" style="font-size:26px">${v}</span><span style="font-size:12px;color:var(--mute)">${u}</span></div><span class="k">${s}</span></section>`);
+  ].map(([k, v, u, c, sb], i) => {
+    const kp = {
+      label: `<span class="lbl" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${k}</span>`,
+      wert: `<div style="display:flex;align-items:baseline;gap:5px"><span class="num" style="font-size:26px">${v}</span><span style="font-size:12px;color:var(--mute)">${u}</span></div>`,
+      sub: `<span class="k">${sb}</span>`,
+    };
+    const own = innerGrid(`wp-stat.k${i}`, kp, ctx, 4);
+    return `<section class="card" style="display:flex;flex-direction:column;gap:3px;border-top:3px solid ${c}">${own || `${kp.label}${kp.wert}${kp.sub}`}</section>`;
+  });
   const comp = (E.heating || 0) + (E.ww || 0);
   const heatPct = comp ? Math.round(((E.heating || 0) / comp) * 100) : 0;
   const heatC = E.heat_heating != null && E.heating ? E.heat_heating / E.heating : null;
@@ -231,32 +239,43 @@ function statParts(S, U) {
   const sumC = days.reduce((a, d) => a + (d.cons == null ? 0 : d.cons + (d.aux || 0)), 0);
   const sumS = days.reduce((a, d) => a + (d.supply || 0), 0);
   const avg15 = days.length && sumC > 0 ? `Ø ${fmt(sumC / days.length, 1)} kWh/Tag · Arbeitszahl ${fmt(sumS / sumC, 2)}` : '';
-  const tage = `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px;min-height:0">
-<div style="display:flex;align-items:center"><span class="lbl">Tagesverbrauch und Arbeitszahl · 15 Tage</span><span class="k" style="margin-left:auto">${avg15}</span></div>
-${daysChart(U.hpd, U)}
-<div style="display:flex;flex-wrap:wrap;gap:4px 18px;font-size:11px;color:var(--soft)">
+  const tp = {
+    kopf: `<div style="display:flex;align-items:center"><span class="lbl">Tagesverbrauch und Arbeitszahl · 15 Tage</span><span class="k" style="margin-left:auto">${avg15}</span></div>`,
+    diagramm: `<div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column">${daysChart(U.hpd, U)}</div>`,
+    legende: `<div style="display:flex;flex-wrap:wrap;gap:4px 18px;font-size:11px;color:var(--soft)">
 <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:3px;background:${HEAT}"></span>Heizen</span>
 <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:3px;background:${WARM}"></span>Warmwasser</span>
 <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:3px;background:${AUX}"></span>Zusatzheizer / Rest</span>
 <span style="display:flex;align-items:center;gap:5px"><span style="width:12px;height:3px;background:${COP}"></span>Arbeitszahl (rechte Achse)</span>
-<span class="k">Letzter Tag ist heute, noch nicht vollständig.</span></div>
+<span class="k">Letzter Tag ist heute, noch nicht vollständig.</span></div>`,
+  };
+  const ownT = innerGrid('wp-stat.tage', tp, ctx);
+  const tage = `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px;min-height:0">
+${ownT || `${tp.kopf}
+${daysChart(U.hpd, U)}
+${tp.legende}`}
 </section>`;
-  const strom = `<section class="card" style="flex:1 1 0;display:flex;flex-direction:column;gap:12px">
-<span class="lbl">Wofür der Strom geht</span>
-<div style="display:flex;align-items:center;gap:16px">
+  const sp2 = {
+    kopf: `<span class="lbl">Wofür der Strom geht</span>`,
+    ring: `<div style="display:flex;align-items:center;gap:16px">
 <div style="flex:0 0 112px;height:112px;border-radius:50%;background:conic-gradient(${HEAT} 0 ${heatPct}%,${WARM} ${heatPct}% 100%);display:flex;align-items:center;justify-content:center"><div style="width:80px;height:80px;border-radius:50%;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center"><span class="num" style="font-size:20px">${comp ? 100 - heatPct : '–'} %</span><span style="font-size:10px;color:var(--mute)">Warmwasser</span></div></div>
 <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--soft)">
 <span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:3px;background:${HEAT}"></span>Heizen ${kwh(E.heating)}</span>
 <span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:3px;background:${WARM}"></span>Warmwasser ${kwh(E.ww)}</span>
-<span class="k">nur Kompressor, gesamt</span></div></div>
-<div style="display:flex;flex-direction:column">${counters}</div>
+<span class="k">nur Kompressor, gesamt</span></div></div>`,
+    zaehler: `<div style="display:flex;flex-direction:column">${counters}</div>`,
+  };
+  const ownR = innerGrid('wp-stat.strom', sp2, ctx);
+  const strom = `<section class="card" style="flex:1 1 0;display:flex;flex-direction:column;gap:12px">
+${ownR || `${sp2.kopf}
+${sp2.ring}
+${sp2.zaehler}`}
 </section>`;
   return { ...Object.fromEntries(stat.map((h, i) => [`k${i}`, h])), tage, strom };
 }
 
 function statTab(S, U, profile) {
-  const parts = statParts(S, U);
-  return cardGrid(profile, layoutFor(profile, 'wp-stat'), (id) => parts[id] || '', { inner: true, rows: 12 });
+  return cardGrid(profile, layoutFor(profile, 'wp-stat'), (id, ctx) => statParts(S, U, ctx)[id] || '', { inner: true, rows: 12 });
 }
 
 // --- Warmwasser -----------------------------------------------------------------------
