@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.15.1
+
+- **Elemente anordnen jetzt auch für die übrigen Karten (Tablet).** Zusätzlich verfügbar: Übersicht (Kennzahlen, Energiefluss, Strompreis), Auto > Ladevorschau, Wärmepumpe > Statistik (Kacheln, Tagesverbrauch, Stromverteilung), Warmwasser (Speicher, Einstellungen, Vorschau), WW-Modi (Status und alle Modus-Karten) und Steuerung (alle Gruppen). Ohne eigene Anordnung bleibt alles wie bisher, Smartphone unverändert. Der Layout-Editor selbst ist nicht anordnbar.
+
 ## 0.15.0
 
 - **Elemente innerhalb von Karten frei anordnen (Tablet).** Im Layout-Editor hat eine Karte mit „Elemente anordnen ▸" ein eigenes 24 × 24 Raster, in dem sich ihre Bestandteile ziehen, in der Größe ändern, ausblenden und wieder einblenden lassen. Ohne eigene Anordnung bleibt alles wie bisher, „Auf Standard zurücksetzen" geht je Karte. Auf dem Smartphone ändert sich nichts. Verfügbar für: Auto > Fahrzeug, Auto > Ladeeinstellungen, WP Live > Status, WP Live > Letzte 24 Stunden und Einstellungen > Design.
