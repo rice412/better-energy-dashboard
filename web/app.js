@@ -7,6 +7,7 @@ import { autoAction } from './wwauto.js';
 import { settingsHtml } from './einstellungen.js';
 import { layoutAction, layoutPointer } from './layouteditor.js';
 import { setCustomLayout } from './layout.js';
+import { setCustomInner } from './inner.js';
 import { setCustomFlow } from './flow.js';
 import { autoHtml, wbAction, carAction } from './auto.js';
 
@@ -264,6 +265,7 @@ async function loadSettings() {
     ui.theme = d.theme || 'nachtblau';
     setCustomLayout(d.layout);
     setCustomFlow(d.flow, d.flow_grid);
+    setCustomInner(d.inner);
     document.documentElement.dataset.theme = ui.theme;
     document.documentElement.style.setProperty('--accent', d.accent || '');
     if (!d.accent) document.documentElement.style.removeProperty('--accent');

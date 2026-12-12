@@ -1,6 +1,8 @@
 // Seite "Einstellungen": Design (Themes). Weitere Punkte folgen.
 import { esc } from './util.js';
 import { layoutEditorHtml } from './layouteditor.js';
+import { gridHtml, layoutFor } from './layout.js';
+import { innerGrid } from './inner.js';
 
 export const THEMES = [
   ['nachtblau', 'Nachtblau', 'Das bisherige Standarddesign'],
@@ -31,22 +33,26 @@ export function settingsHtml(S, ui, profile = 'tablet') {
   const tabs = TABS.map(([id, label]) => `<button type="button" role="tab" class="nav3d" aria-selected="${id === tab}" data-act="settab:${id}" style="justify-content:center;height:38px;padding:0 ${phone ? 14 : 20}px;border-radius:11px">${label}</button>`).join('');
   return `<main style="flex:${phone ? '0 0 auto' : '1'};min-height:0;display:flex;flex-direction:column;gap:12px;padding:${phone ? 12 : 14}px">
 <div style="flex:0 0 50px;display:flex;align-items:center"><div role="tablist" aria-label="Einstellungen" style="display:flex;gap:8px;padding:5px 7px 8px;border-radius:16px;background:var(--tile)">${tabs}</div></div>
-${tab === 'themes' ? themesHtml(ui, phone) : tab === 'layout' ? layoutEditorHtml(ui, phone) : ''}
+${tab === 'themes' ? gridHtml(profile, layoutFor(profile, 'einst-themes'), (id, ctx) => (id === 'design' ? themesHtml(ui, phone, ctx) : ''), { inner: true }) : tab === 'layout' ? layoutEditorHtml(ui, phone) : ''}
 </main>`;
 }
 
-function themesHtml(ui, phone) {
+function themesHtml(ui, phone, ctx = {}) {
   const cur = ui.theme || 'nachtblau';
-  const tiles = THEMES.map(([id, name, hint]) => {
+  const parts = {};
+  THEMES.forEach(([id, name, hint], i) => {
     const on = id === cur;
-    return `<button data-act="theme:${id}" aria-pressed="${on}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:16px;border:2px solid ${on ? 'var(--accent)' : 'transparent'};background:var(--tile)">
+    parts[`th${i}`] = `<button data-act="theme:${id}" aria-pressed="${on}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:16px;border:2px solid ${on ? 'var(--accent)' : 'transparent'};background:var(--tile)">
 ${preview(id)}
 <div style="display:flex;align-items:center;gap:8px"><b style="font-size:15px;color:var(--text)">${esc(name)}</b>${on ? '<span class="pill" style="background:var(--accent);color:var(--on-accent);margin-left:auto">Aktiv</span>' : ''}</div>
 <span class="k" style="margin-top:-4px">${esc(hint)}</span></button>`;
-  }).join('');
+  });
   const err = ui.themeErr ? `<span class="pill" style="background:rgba(239,83,80,.18);color:#EF5350">${esc(ui.themeErr)}</span>` : '';
+  parts.kopf = `<div style="display:flex;align-items:center;gap:12px"><span class="lbl">Design</span>${err}<span class="k" style="margin-left:auto;${phone ? 'display:none' : ''}">Gilt sofort für alle Ansichten und auf allen Displays</span></div>`;
+  const own = innerGrid('einst-themes.design', parts, ctx);
+  const tiles = THEMES.map((_, i) => parts[`th${i}`]).join('');
   return `<section class="card" style="flex:1;min-height:0;display:flex;flex-direction:column;gap:10px">
-<div style="display:flex;align-items:center;gap:12px"><span class="lbl">Design</span>${err}<span class="k" style="margin-left:auto;${phone ? 'display:none' : ''}">Gilt sofort für alle Ansichten und auf allen Displays</span></div>
-<div style="flex:1;min-height:0;display:grid;grid-template-columns:repeat(${phone ? 2 : 4},1fr);grid-auto-rows:min-content;gap:${phone ? 10 : 14}px;align-content:start">${tiles}</div>
+${own || `${parts.kopf}
+<div style="flex:1;min-height:0;display:grid;grid-template-columns:repeat(${phone ? 2 : 4},1fr);grid-auto-rows:min-content;gap:${phone ? 10 : 14}px;align-content:start">${tiles}</div>`}
 </section>`;
 }
