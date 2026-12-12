@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.12.0
+
+- **Autoseite: Ladevorschau für heute und morgen** als zwei Diagramme nebeneinander (auf dem Handy untereinander), jedes mit eigener Preisgrenze und Leistung.
+- **Eigene Ladewerte für morgen.** In den Ladeeinstellungen oben zwischen Heute und Morgen umschalten. Für morgen einstellbar: Preisgrenze, Maximalstrom, Sofortladen, Ladeziel und Fertig bis. Nicht geänderte Felder übernehmen den Stand von heute, „Wie heute“ verwirft die Eingaben.
+- Um Mitternacht übernimmt die App die Werte für den neuen Tag: Preisgrenze, Maximalstrom und Sofortladen werden in den Home-Assistant-Helfern gesetzt (nur freigegebene Helfer, mit den üblichen Grenzen), Ladeziel und Fertig bis in den App-Einstellungen. Danach ist der Eintrag gelöscht. Die Vorschau rechnet nach Mitternacht mit den Werten von morgen und der Abfahrt am nächsten Morgen.
+
 ## 0.11.1
 
 - **Strompreisdiagramm der Übersicht zeigt heute und morgen zusammen** (sobald die Preise für morgen da sind), die Knöpfe Heute/Morgen entfallen. Bestpreis-Fenster je Tag, Verbrauch nur für heute, Antippen funktioniert über beide Tage.

@@ -488,3 +488,44 @@ def test_layout_validierung():
     bad([c("fahrzeug", 1, 1, 5, 2)], profile="phone")                   # Handy hat 4 Spalten
     bad([], page="seite-x")
     bad([c("fahrzeug", 1, 1, 2, 2)], profile="desktop")
+
+
+def test_car_tomorrow_validierung_und_datum(tmp_path):
+    from datetime import datetime, timedelta
+    s = Settings(tmp_path)
+    out = s.update({"car": {"tomorrow": {"max_preis": 28.5, "max_strom": 10}}})
+    tom = out["car"]["tomorrow"]
+    assert tom["max_preis"] == 28.5 and tom["max_strom"] == 10
+    assert tom["date"] == (datetime.now().date() + timedelta(days=1)).isoformat()
+    # Einzelwert ändern, Rest bleibt
+    assert s.update({"car": {"tomorrow": {"max_preis": 31}}})["car"]["tomorrow"]["max_strom"] == 10
+    for bad in ({"max_strom": 20}, {"max_preis": 999}, {"sofort": "ja"}, {"ready_by": "25:00"}, {"x": 1}):
+        with pytest.raises(ValueError):
+            validate({"car": {"tomorrow": bad}})
+    assert s.update({"car": {"tomorrow": None}})["car"]["tomorrow"] is None
+
+
+def test_car_tomorrow_wird_um_mitternacht_uebernommen(tmp_path):
+    import asyncio
+    from datetime import datetime, timedelta
+    from app import car_plan
+    s = Settings(tmp_path)
+    cfg = s.get()
+    e = cfg["entities"]
+    ha = _FakeHA({
+        e["wallbox_ctl_max_preis"]: _st("35", "ct", min=0, max=100, step=0.5),
+        e["wallbox_ctl_max_strom"]: _st("16", "A", min=6, max=16, step=1),
+        e["wallbox_ctl_sofort"]: _st("off"),
+    })
+    ha.connected = True
+    s.update({"car": {"tomorrow": {"max_preis": 28, "max_strom": 10, "sofort": True, "target_soc": 90, "ready_by": "07:30"}}})
+    today = datetime.now().date().isoformat()
+    assert asyncio.run(car_plan.apply_due(ha, s, today)) == "wait" and not ha.calls
+    tomorrow = (datetime.now().date() + timedelta(days=1)).isoformat()
+    assert asyncio.run(car_plan.apply_due(ha, s, tomorrow)) == "applied"
+    assert {c[2]["entity_id"] for c in ha.calls} == {e["wallbox_ctl_max_preis"], e["wallbox_ctl_max_strom"], e["wallbox_ctl_sofort"]}
+    car = s.get()["car"]
+    assert car["tomorrow"] is None and car["target_soc"] == 90 and car["ready_by"] == "07:30"
+    # veralteter Eintrag wird verworfen
+    s.update({"car": {"tomorrow": {"max_strom": 8}}})
+    assert asyncio.run(car_plan.apply_due(ha, s, "2099-01-01")) == "stale" and s.get()["car"]["tomorrow"] is None
