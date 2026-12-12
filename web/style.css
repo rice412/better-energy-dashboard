@@ -97,3 +97,12 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .pcard { background: var(--card); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
 .pv[data-theme="glas"] .pcard { border-radius: 14px; box-shadow: inset 0 1px 0 rgba(255,255,255,.5); }
 .pv[data-theme="jarvis"] .pcard { border-radius: 3px; box-shadow: inset 0 0 10px rgba(0,212,255,.15), 0 0 8px rgba(0,212,255,.2); border-color: var(--accent); }
+
+/* ===== Smartphone-Profil: keine feste Bühne, die Seite füllt den Bildschirm und scrollt senkrecht ===== */
+#bottom { display: none; }
+html.phone, html.phone body { overflow: hidden; }
+html.phone #stage { position: fixed; inset: 0; left: 0; top: 0; width: auto; height: auto; transform: none !important; }
+html.phone #view { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+html.phone #bottom { display: flex; gap: 6px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--bar); border-top: 1px solid var(--line); }
+html.phone #bottom .nav3d { flex: 1 1 0; flex-direction: column; gap: 2px; height: 54px; padding: 0 2px; font-size: 11px; justify-content: center; }
+html.phone #top { padding-top: env(safe-area-inset-top); }

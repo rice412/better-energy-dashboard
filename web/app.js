@@ -1,5 +1,6 @@
 import { esc, render } from './util.js';
 import { overviewHtml } from './overview.js';
+import { isPhone } from './layout.js';
 import { wpHtml } from './wp.js';
 import { controlAction } from './steuerung.js';
 import { autoAction } from './wwauto.js';
@@ -44,6 +45,8 @@ try {
 const $top = document.getElementById('top');
 const $view = document.getElementById('view');
 const $stage = document.getElementById('stage');
+const $bottom = document.getElementById('bottom');
+let phone = false;
 
 const route = () => {
   const r = (location.hash || '').replace(/^#\/?/, '');
@@ -69,11 +72,31 @@ ${backBtn}<div style="display:flex;align-items:center;gap:10px;margin-right:14px
 <div style="margin-left:auto;display:flex;align-items:center;gap:14px">${conns}<span class="k" title="Installierte Version">v${esc(ui.S?.system?.version || '?')}</span></div></div>`;
 }
 
+function topPhoneHtml() {
+  const bad = !ui.wsOpen || (ui.S?.conns || []).some((c) => c.s === 'bad');
+  const warn = (ui.S?.conns || []).some((c) => c.s === 'warn');
+  const dot = bad ? '#EF5350' : warn ? '#F5B73B' : '#3DD68C';
+  const back = ui.S?.system?.back_url;
+  const backBtn = back ? `<a href="${esc(back)}" target="_top" aria-label="Zurück zum Home-Assistant-Dashboard" class="nav3d" style="height:38px;width:38px;border-radius:12px;color:var(--text);justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>` : '';
+  return `<div style="height:52px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--bar);border-bottom:1px solid var(--line)">${backBtn}<b style="font-size:16px">Better Energy</b><span style="margin-left:auto;display:flex;align-items:center;gap:8px"><span class="k">v${esc(ui.S?.system?.version || '?')}</span><span style="width:10px;height:10px;border-radius:50%;background:${dot}" role="img" aria-label="Verbindungsstatus"></span></span></div>`;
+}
+
+function bottomHtml(cur) {
+  return NAV.map(([id, label, d]) => `<a class="tab nav3d" href="#/${id}" aria-current="${id === cur ? 'page' : 'false'}" style="border-radius:12px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>${label}</a>`).join('');
+}
+
+// Seiten, die schon ein Smartphone-Layout haben. Für die anderen erscheint ein Hinweis.
+const PHONE_PAGES = new Set(['uebersicht']);
+
 function viewHtml(cur) {
   if (!ui.S) {
     return `<main style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:15px">Verbinde mit Home Assistant …</main>`;
   }
-  if (cur === 'uebersicht') return overviewHtml(ui.S, ui.H, ui);
+  if (phone && !PHONE_PAGES.has(cur)) {
+    const [, label] = NAV.find((n) => n[0] === cur);
+    return `<main style="padding:14px"><section class="card" style="display:flex;flex-direction:column;gap:8px;text-align:center;padding:26px 16px"><span class="lbl">${label}</span><b style="font-size:17px">Noch nicht fürs Smartphone angepasst</b><span class="k">Diese Ansicht folgt in einem der nächsten Schritte. Auf dem Tablet funktioniert sie wie gewohnt.</span></section></main>`;
+  }
+  if (cur === 'uebersicht') return overviewHtml(ui.S, ui.H, ui, phone ? 'phone' : 'tablet');
   if (cur === 'waermepumpe') return wpHtml(ui.S, ui);
   if (cur === 'auto') return autoHtml(ui.S, ui);
   if (cur === 'einstellungen') return settingsHtml(ui.S, ui);
@@ -88,7 +111,8 @@ function draw() {
   requestAnimationFrame(() => {
     queued = false;
     const cur = route();
-    render($top, topHtml(cur));
+    render($top, phone ? topPhoneHtml() : topHtml(cur));
+    render($bottom, phone ? bottomHtml(cur) : '');
     render($view, viewHtml(cur));
   });
 }
@@ -213,12 +237,15 @@ $view.addEventListener('click', (e) => {
 
 // --- Einpassen auf das Display ----------------------------------------------
 function fit() {
+  const now = isPhone();
+  if (now !== phone) { phone = now; document.documentElement.classList.toggle('phone', phone); }
+  if (phone) { $stage.style.left = ''; $stage.style.top = ''; $stage.style.transform = ''; draw(); return; }
   const s = Math.min(window.innerWidth / DESIGN_W, window.innerHeight / DESIGN_H);
   $stage.style.transform = `scale(${s})`;
   $stage.style.left = `${(window.innerWidth - DESIGN_W * s) / 2}px`;
   $stage.style.top = `${(window.innerHeight - DESIGN_H * s) / 2}px`;
 }
-window.addEventListener('resize', fit);
+window.addEventListener('resize', () => { fit(); draw(); });
 window.addEventListener('hashchange', draw);
 fit();
 

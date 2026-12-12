@@ -133,3 +133,31 @@ export function flowHtml(S) {
   }
   return parts.join('');
 }
+
+/** Energiefluss als Liste (für schmale Karten, z. B. Smartphone): Zeile je Quelle und Verbraucher mit Pfeil und Leistung. */
+export function flowListHtml(S) {
+  const P = S.power || {};
+  const n = (v) => v || 0;
+  const pv = n(P.pv), imp = n(P.grid_import), exp = n(P.grid_export);
+  const chg = n(P.battery_charge), dis = n(P.battery_discharge);
+  const gridIn = imp >= exp, gridW = gridIn ? imp : exp;
+  const wb = n(P.wallbox);
+  const row = (rgb, color, label, w, sub, arrow, on) => `<div style="display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 10px;border-radius:12px;background:linear-gradient(90deg,rgba(${rgb},${on ? '.16' : '.06'}),transparent 80%)">
+<span style="width:6px;align-self:stretch;border-radius:3px;background:${on ? color : 'var(--track)'}"></span>
+<div style="display:flex;flex-direction:column;min-width:0;flex:1"><b style="font-size:14px">${esc(label)}</b><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(sub)}</span></div>
+<span style="font-size:15px;color:${on ? color : 'var(--mute)'}">${on ? arrow : '·'}</span><b class="num" style="font-size:17px;min-width:72px;text-align:right">${kw(w)} <small style="font-size:11px;color:var(--mute);font-weight:500">kW</small></b></div>`;
+  const price = S.price?.now;
+  const house = n(P.house), supply = pv + imp + dis;
+  const autarky = house > 0 ? Math.max(0, Math.min(100, Math.round((1 - imp / house) * 100))) : null;
+  const rows = [
+    row('245,183,59', '#F5B73B', 'Photovoltaik', pv, `${fmt(S.system?.pv_kwp, 1)} kWp`, '→ Haus', pv > ON),
+    row('90,169,255', '#5AA9FF', 'Netz', gridW, `${gridIn ? 'Bezug' : 'Einspeisung'}${price != null ? ' · ' + fmt(price, 1) + ' ct/kWh' : ''}`, gridIn ? '→ Haus' : 'Haus →', gridW > ON),
+    row('167,139,250', '#A78BFA', 'Haus gesamt', house, autarky != null ? `Autarkie ${autarky} %` : 'Verbrauch', '', house > ON),
+    row('255,122,89', '#FF7A59', 'Wärmepumpe', n(P.heatpump), S.heatpump?.activity || 'bereit', 'Haus →', n(P.heatpump) > ON),
+    row('61,214,140', '#3DD68C', 'Batterie', chg >= dis ? chg : dis, `${fmt(S.battery?.soc, 0)} % · ${chg > ON ? 'lädt' : dis > ON ? 'entlädt' : 'bereit'}`, chg >= dis ? 'Haus →' : '→ Haus', chg > ON || dis > ON),
+    row('45,212,191', '#2DD4BF', 'Wallbox', wb, wb > ON ? 'lädt' : S.wallbox?.plugged ? 'eingesteckt, wartet' : 'nicht eingesteckt', 'Haus →', wb > ON),
+    row('167,139,250', '#A78BFA', 'Restliches Haus', n(P.rest), 'Grundlast', 'Haus →', n(P.rest) > ON),
+  ];
+  void supply;
+  return `<div style="display:flex;flex-direction:column;gap:4px;flex:1 1 0;min-height:0;justify-content:space-between">${rows.join('')}</div>`;
+}
