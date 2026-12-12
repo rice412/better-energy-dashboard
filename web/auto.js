@@ -13,7 +13,7 @@ const MAX_KW = 11;
 
 // Einstellungen der Lastmanagement-Automation (Helfer in Home Assistant): Schlüssel, Titel, Hinweis, Schrittweite, Anzeige.
 const WB_FIELDS = [
-  ['max_preis', 'Preisgrenze', 'lädt mit voller Leistung bis', 0.5, (v) => `${fmt(v, 1)} ct`],
+  ['max_preis', 'Preisgrenze', 'lädt mit voller Leistung bis', 1, (v) => `${fmt(v, 1)} ct`],
   ['min_pv', 'PV-Überschuss ab', 'lädt dann mit mindestens 6 A', 250, (v) => (v > 0 ? `${fmt(v / 1000, 2)} kW` : 'aus')],
   ['max_strom', 'Maximaler Strom', 'höchstens 16 A = 11 kW', 1, (v) => `${fmt(v, 0)} A`],
   ['ein', 'Einschalten nach', 'Minuten mit PV-Überschuss', 1, (v) => `${fmt(v, 0)} min`],
