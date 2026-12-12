@@ -26,8 +26,9 @@ DEFAULTS: dict[str, Any] = {
         "animations": True,
         # Eigene Kartenanordnung: {tablet|phone: {seite: [{id, x, y, w, h}]}}. Leere Liste oder fehlend = Standard.
         "layout": {},
-        # Eigene Anordnung der Elemente im Energiefluss: [{id, x, y, w, h}] im Raster 12 x 12. Leer = Standard.
+        # Eigene Anordnung der Elemente im Energiefluss: [{id, x, y, w, h, side?, via?}] im Raster flow_grid (12 alt, 24 neu).
         "flow": [],
+        "flow_grid": 12,
     },
     "system": {
         "pv_kwp": 11.1,
@@ -273,7 +274,7 @@ def _tomorrow(val: Any) -> dict | None:
 
 
 FLOW_IDS = ("pv", "netz", "haus", "wp", "bat", "auto", "rest")
-FLOW_GRID = 12
+FLOW_GRID = 24
 
 
 def _flow(val: Any) -> list:
@@ -288,7 +289,7 @@ def _flow(val: Any) -> list:
     taken: set[tuple[int, int]] = set()
     out = []
     for c in val:
-        if not isinstance(c, dict) or not {"id", "x", "y", "w", "h"} <= set(c) or set(c) - {"id", "x", "y", "w", "h", "side"}:
+        if not isinstance(c, dict) or not {"id", "x", "y", "w", "h"} <= set(c) or set(c) - {"id", "x", "y", "w", "h", "side", "via"}:
             raise ValueError("flow: Element braucht id, x, y, w, h (und optional side)")
         side = c.get("side") or ""
         if side not in ("", "t", "r", "b", "l"):
@@ -309,6 +310,17 @@ def _flow(val: Any) -> list:
         item = {"id": c["id"], "x": x, "y": y, "w": w, "h": h}
         if side:
             item["side"] = side
+        via = c.get("via")
+        if via:
+            if not isinstance(via, list) or len(via) > 8:
+                raise ValueError("flow: via ist eine Liste mit höchstens 8 Punkten")
+            pts = []
+            for p in via:
+                if (not isinstance(p, (list, tuple)) or len(p) != 2
+                        or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= FLOW_GRID for v in p)):
+                    raise ValueError("flow: via-Punkte sind [x, y] im Raster")
+                pts.append([round(p[0] * 2) / 2, round(p[1] * 2) / 2])
+            item["via"] = pts
         out.append(item)
     if "haus" not in seen:
         raise ValueError("flow: das Haus muss dabei sein")
@@ -363,6 +375,10 @@ def validate(patch: Any) -> dict:
                     clean[key] = _layout(val)
                 elif key == "flow":
                     clean[key] = _flow(val)
+                elif key == "flow_grid":
+                    if val not in (12, 24) or isinstance(val, bool):
+                        raise ValueError("flow_grid: 12 oder 24")
+                    clean[key] = val
                 elif key == "animations":
                     if not isinstance(val, bool):
                         raise ValueError("animations: true oder false")
