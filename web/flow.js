@@ -356,8 +356,9 @@ const simplify = (pts) => pts.filter((p, i) => {
 });
 
 /** Wege vom Haus zu allen Elementen. rects: {id: {x, y, w, h}} in px, 'haus' ist das Haus. */
-function routeAll(rects) {
-  const ck = JSON.stringify(rects, (k, v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : v));
+const SIDE_DIR = { r: 0, l: 1, b: 2, t: 3 };
+function routeAll(rects, sides = {}) {
+  const ck = JSON.stringify([rects, sides], (k, v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : v));
   if (rcache.has(ck)) return rcache.get(ck);
   const hr = rects.haus;
   const ring = Math.min(hr.w, hr.h);
@@ -375,12 +376,20 @@ function routeAll(rects) {
     const toRight = nr.x + nr.w / 2 > hSq.x + hSq.w / 2;
     const prefH = above ? 3 : below ? 2 : toRight ? 0 : 1;
     const prefN = opp(prefH);
-    anchorsOf(hSq, true).forEach((a) => anchorsOf(nr, false).forEach((b) => {
-      const res = findPath(grid, obstacles, a, b, used);
-      if (!res) return;
-      res.cost += (a.d === prefH ? 0 : SIDE) + (b.d === prefN ? 0 : SIDE);
-      if (!best || res.cost < best.cost) best = res;
-    }));
+    // Feste Seite pro Element (side = t/r/b/l); ohne Angabe oder wenn dort kein Weg frei ist, wählt die Automatik
+    const tryAll = (forceH, forceN) => {
+      anchorsOf(hSq, true).forEach((a) => anchorsOf(nr, false).forEach((b) => {
+        if (forceH != null && a.d !== forceH) return;
+        if (forceN != null && b.d !== forceN) return;
+        const res = findPath(grid, obstacles, a, b, used);
+        if (!res) return;
+        res.cost += (forceH != null || a.d === prefH ? 0 : SIDE) + (forceN != null || b.d === prefN ? 0 : SIDE);
+        if (!best || res.cost < best.cost) best = res;
+      }));
+    };
+    const fh = SIDE_DIR[sides.haus], fn = SIDE_DIR[sides[id]];
+    if (fh != null || fn != null) tryAll(fh, fn);
+    if (!best) tryAll(null, null);
     const pts = best ? simplify(best.pts) : route(hr, rects[id]);
     if (best) markUsed(grid, best.pts, used);
     out[id] = pts;
@@ -443,7 +452,9 @@ export function flowGridHtml(S, W, H, nodes) {
   const boxes = [];
   const rects = {};
   nodes.forEach((n) => { if (n.id === 'haus' || f.nodes[n.id]) rects[n.id] = rectOf(n, cw, ch); });
-  const paths = house ? routeAll(rects) : {};
+  const sides = {};
+  nodes.forEach((n) => { if (n.side && rects[n.id]) sides[n.id] = n.side; });
+  const paths = house ? routeAll(rects, sides) : {};
   nodes.forEach((n) => {
     const r = rects[n.id];
     if (!r) return;
