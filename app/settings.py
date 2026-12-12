@@ -288,8 +288,11 @@ def _flow(val: Any) -> list:
     taken: set[tuple[int, int]] = set()
     out = []
     for c in val:
-        if not isinstance(c, dict) or set(c) != {"id", "x", "y", "w", "h"}:
-            raise ValueError("flow: Element braucht id, x, y, w, h")
+        if not isinstance(c, dict) or not {"id", "x", "y", "w", "h"} <= set(c) or set(c) - {"id", "x", "y", "w", "h", "side"}:
+            raise ValueError("flow: Element braucht id, x, y, w, h (und optional side)")
+        side = c.get("side") or ""
+        if side not in ("", "t", "r", "b", "l"):
+            raise ValueError("flow: side muss t, r, b oder l sein")
         if c["id"] not in FLOW_IDS or c["id"] in seen:
             raise ValueError("flow: unbekanntes oder doppeltes Element")
         vals = [c[k] for k in ("x", "y", "w", "h")]
@@ -303,7 +306,10 @@ def _flow(val: Any) -> list:
             raise ValueError("flow: Elemente überlappen sich")
         taken |= cells
         seen.add(c["id"])
-        out.append({"id": c["id"], "x": x, "y": y, "w": w, "h": h})
+        item = {"id": c["id"], "x": x, "y": y, "w": w, "h": h}
+        if side:
+            item["side"] = side
+        out.append(item)
     if "haus" not in seen:
         raise ValueError("flow: das Haus muss dabei sein")
     return out
