@@ -538,8 +538,8 @@ def test_flow_validierung():
     assert validate({"display": {"flow": []}}) == {"display": {"flow": []}}
     for bad in ([c("pv", 1, 1, 3, 3)],                                   # Haus fehlt
                 [c("haus", 1, 1, 4, 4), c("pv", 4, 4, 3, 3)],             # überlappt
-                [c("haus", 10, 1, 4, 4)],                                 # zu breit
-                [c("haus", 1, 1, 4, 13)],                                 # zu hoch
+                [c("haus", 22, 1, 4, 4)],                                 # zu breit
+                [c("haus", 1, 1, 4, 25)],                                 # zu hoch
                 [c("haus", 1, 1, 4, 4), c("haus", 5, 1, 4, 4)],           # doppelt
                 [c("haus", 1, 1, 4, 4), c("kuehlschrank", 5, 1, 2, 2)],
                 [c("haus", 1, 1, 1.5, 2)], "pv"):
@@ -556,3 +556,17 @@ def test_flow_side_validation():
     bad = [dict(base[0]), dict(base[1], side="x")]
     with pytest.raises(ValueError):
         _flow(bad)
+
+
+def test_flow_via_validation():
+    import pytest
+    from app.settings import _flow
+    h = {"id": "haus", "x": 1, "y": 1, "w": 4, "h": 4}
+    out = _flow([h, {"id": "pv", "x": 6, "y": 1, "w": 3, "h": 3, "via": [[5.2, 10], [12, 10.5]]}])
+    assert out[1]["via"] == [[5, 10], [12, 10.5]]
+    for bad in ([[1]], [[1, 30]], [["a", 1]], [[0, 0]] * 9, "x"):
+        with pytest.raises(ValueError):
+            _flow([h, {"id": "pv", "x": 6, "y": 1, "w": 3, "h": 3, "via": bad}])
+    assert validate({"display": {"flow_grid": 24}}) == {"display": {"flow_grid": 24}}
+    with pytest.raises(ValueError):
+        validate({"display": {"flow_grid": 7}})

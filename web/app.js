@@ -263,7 +263,7 @@ async function loadSettings() {
     const d = cfg.display || {};
     ui.theme = d.theme || 'nachtblau';
     setCustomLayout(d.layout);
-    setCustomFlow(d.flow);
+    setCustomFlow(d.flow, d.flow_grid);
     document.documentElement.dataset.theme = ui.theme;
     document.documentElement.style.setProperty('--accent', d.accent || '');
     if (!d.accent) document.documentElement.style.removeProperty('--accent');
