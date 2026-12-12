@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.10.0
+
+- **Raster-Layout als Grundlage für ein frei einstellbares Layout.** Die Übersicht besteht jetzt aus Karten (4 Kennzahlen, Energiefluss, Preisdiagramm), die auf einem Raster sitzen. Auf dem Tablet sieht sie aus wie bisher. Später kommen weitere Seiten und ein Editor zum Verschieben und Vergrößern der Karten dazu.
+- **Smartphone-Ansicht (erster Schritt: Übersicht).** Nur auf einem schmalen Touch-Bildschirm (bis 600 px Breite) schaltet die App um: kompakte Kopfzeile, untere Navigation, Karten untereinander, senkrechtes Scrollen. Der Energiefluss erscheint dort als gut lesbare Liste statt als Diagramm. Tablets und Desktop-Fenster bleiben unverändert. Zum Testen am Computer: im Browser `localStorage.setItem('bed.layout','phone')` und neu laden (`'tablet'` oder Eintrag löschen schaltet zurück).
+- Auto, Wärmepumpe und Einstellungen zeigen auf dem Smartphone vorerst einen Hinweis und folgen in den nächsten Schritten.
+
 ## 0.9.3
 
 - **Akkustand-Regler wieder entfernt.** Der Schieberegler auf der Seite Auto, die Schätzung mit geladener Energie und die zugehörigen Einstellungen sind raus, die Kachel Reichweite ist zurück. Der Akkustand kommt wieder nur aus dem Home-Assistant-Helfer, die Ladevorschau rechnet ohne Wert mit 30 %. Der Wallbox-Zählerstand behält eine Nachkommastelle.
