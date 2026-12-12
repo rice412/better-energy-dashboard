@@ -14,7 +14,7 @@ export const THEMES = [
 
 /** Kleine Vorschau: ein Element mit eigenem data-theme übernimmt die Farben des Themes. */
 function preview(id) {
-  return `<div class="pv" data-theme="${id}" style="height:150px;border-radius:12px;background:var(--bg-img, var(--bg));border:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:7px;overflow:hidden;color:var(--text)">
+  return `<div class="pv" data-theme="${id}" style="height:${150}px;border-radius:12px;background:var(--bg-img, var(--bg));border:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:7px;overflow:hidden;color:var(--text)">
 <div style="display:flex;gap:5px;align-items:center"><span style="width:26px;height:8px;border-radius:4px;background:var(--accent)"></span><span style="width:26px;height:8px;border-radius:4px;background:var(--track)"></span><span style="width:26px;height:8px;border-radius:4px;background:var(--track)"></span></div>
 <div style="display:flex;gap:7px;flex:1;min-height:0">
 <div class="pcard" style="flex:1;padding:7px 9px;display:flex;flex-direction:column;justify-content:space-between"><span style="font-size:8px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)">Solar</span><b class="num" style="font-size:16px">4,2 kW</b></div>
@@ -24,16 +24,17 @@ function preview(id) {
 
 const TABS = [['themes', 'Themes']];
 
-export function settingsHtml(S, ui) {
+export function settingsHtml(S, ui, profile = 'tablet') {
+  const phone = profile === 'phone';
   const tab = ui.setTab || 'themes';
-  const tabs = TABS.map(([id, label]) => `<button type="button" role="tab" class="nav3d" aria-selected="${id === tab}" data-act="settab:${id}" style="justify-content:center;height:38px;padding:0 20px;border-radius:11px">${label}</button>`).join('');
-  return `<main style="flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:14px">
+  const tabs = TABS.map(([id, label]) => `<button type="button" role="tab" class="nav3d" aria-selected="${id === tab}" data-act="settab:${id}" style="justify-content:center;height:38px;padding:0 ${phone ? 14 : 20}px;border-radius:11px">${label}</button>`).join('');
+  return `<main style="flex:${phone ? '0 0 auto' : '1'};min-height:0;display:flex;flex-direction:column;gap:12px;padding:${phone ? 12 : 14}px">
 <div style="flex:0 0 50px;display:flex;align-items:center"><div role="tablist" aria-label="Einstellungen" style="display:flex;gap:8px;padding:5px 7px 8px;border-radius:16px;background:var(--tile)">${tabs}</div></div>
-${tab === 'themes' ? themesHtml(ui) : ''}
+${tab === 'themes' ? themesHtml(ui, phone) : ''}
 </main>`;
 }
 
-function themesHtml(ui) {
+function themesHtml(ui, phone) {
   const cur = ui.theme || 'nachtblau';
   const tiles = THEMES.map(([id, name, hint]) => {
     const on = id === cur;
@@ -44,7 +45,7 @@ ${preview(id)}
   }).join('');
   const err = ui.themeErr ? `<span class="pill" style="background:rgba(239,83,80,.18);color:#EF5350">${esc(ui.themeErr)}</span>` : '';
   return `<section class="card" style="flex:1;min-height:0;display:flex;flex-direction:column;gap:10px">
-<div style="display:flex;align-items:center;gap:12px"><span class="lbl">Design</span>${err}<span class="k" style="margin-left:auto">Gilt sofort für alle Ansichten und auf allen Displays</span></div>
-<div style="flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:min-content;gap:14px;align-content:start">${tiles}</div>
+<div style="display:flex;align-items:center;gap:12px"><span class="lbl">Design</span>${err}<span class="k" style="margin-left:auto;${phone ? 'display:none' : ''}">Gilt sofort für alle Ansichten und auf allen Displays</span></div>
+<div style="flex:1;min-height:0;display:grid;grid-template-columns:repeat(${phone ? 2 : 4},1fr);grid-auto-rows:min-content;gap:${phone ? 10 : 14}px;align-content:start">${tiles}</div>
 </section>`;
 }
