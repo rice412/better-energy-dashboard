@@ -227,8 +227,8 @@ function rectOf(n, cw, ch) {
   return { x: (n.x - 1) * cw + GAPPX / 2, y: (n.y - 1) * ch + GAPPX / 2, w: n.w * cw - GAPPX, h: n.h * ch - GAPPX };
 }
 
-/** Leitung vom Haus zu einem Element als Punktliste (rechtwinklig, bei gleicher Seite gemeinsame Sammelschiene). */
-function route(H, R, r) {
+/** Einfache Leitung als Rückfall, falls kein Weg gefunden wird. */
+function route(H, r) {
   const hx = H.x + H.w / 2, hy = H.y + H.h / 2, rad = Math.min(H.w, H.h) / 2;
   const above = r.y + r.h <= H.y + 2, below = r.y >= H.y + H.h - 2;
   if (above || below) {
@@ -242,6 +242,152 @@ function route(H, R, r) {
   const e = [right ? r.x : r.x + r.w, r.y + r.h / 2];
   const mx = (s[0] + e[0]) / 2;
   return [s, [mx, hy], [mx, e[1]], e];
+}
+
+// --- Leitungen um die Elemente herum -------------------------------------------------------------
+// Rechtwinklige Wege auf einem Gitter aus den Kanten aller Elemente. Fremde Elemente sind gesperrt (mit
+// Abstand), ein Weg beginnt und endet senkrecht an der Kante. Wenige Knicke, gemeinsame Strecken sind günstiger.
+
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const MARGIN = 8;
+const TURN = 28;
+const SHARE = 0.55;
+const SIDE = 45;
+const rcache = new Map();
+
+function anchorsOf(r, ring) {
+  if (ring) {
+    const cx = r.x + r.w / 2, cy = r.y + r.h / 2, R = Math.min(r.w, r.h) / 2;
+    return [{ p: [cx, cy - R], d: 3 }, { p: [cx, cy + R], d: 2 }, { p: [cx - R, cy], d: 1 }, { p: [cx + R, cy], d: 0 }];
+  }
+  return [{ p: [r.x + r.w / 2, r.y], d: 3 }, { p: [r.x + r.w / 2, r.y + r.h], d: 2 }, { p: [r.x, r.y + r.h / 2], d: 1 }, { p: [r.x + r.w, r.y + r.h / 2], d: 0 }];
+}
+const opp = (d) => d ^ 1;
+
+class Heap {
+  constructor() { this.a = []; }
+  push(k, v) { const a = this.a; a.push([k, v]); let i = a.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } }
+  pop() { const a = this.a; const top = a[0]; const last = a.pop(); if (a.length) { a[0] = last; let i = 0; for (;;) { let m = i; const l = 2 * i + 1, r = l + 1; if (l < a.length && a[l][0] < a[m][0]) m = l; if (r < a.length && a[r][0] < a[m][0]) m = r; if (m === i) break; [a[m], a[i]] = [a[i], a[m]]; i = m; } } return top; }
+  get size() { return this.a.length; }
+}
+
+function buildGrid(rects) {
+  const xs = new Set(), ys = new Set();
+  const addAll = (set, vals) => vals.forEach((v) => set.add(Math.round(v * 10) / 10));
+  Object.values(rects).forEach((r) => {
+    addAll(xs, [r.x - MARGIN, r.x, r.x + r.w / 2, r.x + r.w, r.x + r.w + MARGIN]);
+    addAll(ys, [r.y - MARGIN, r.y, r.y + r.h / 2, r.y + r.h, r.y + r.h + MARGIN]);
+  });
+  const fin = (set) => {
+    let arr = [...set].sort((a, b) => a - b);
+    const mids = [];
+    for (let i = 1; i < arr.length; i += 1) if (arr[i] - arr[i - 1] > 26) mids.push((arr[i] + arr[i - 1]) / 2);
+    arr = [...arr, ...mids].sort((a, b) => a - b);
+    return arr;
+  };
+  return { xs: fin(xs), ys: fin(ys) };
+}
+
+const inside = (x, y, o) => x > o.x + 0.01 && x < o.x + o.w - 0.01 && y > o.y + 0.01 && y < o.y + o.h - 0.01;
+const grow = (r, m) => ({ x: r.x - m, y: r.y - m, w: r.w + 2 * m, h: r.h + 2 * m });
+const idx = (arr, v) => { let lo = 0, hi = arr.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < v - 0.05) lo = m + 1; else hi = m; } return lo; };
+
+function findPath(grid, obstacles, a, b, used) {
+  const { xs, ys } = grid;
+  const nx = xs.length, ny = ys.length;
+  const ia = idx(xs, a.p[0]), ja = idx(ys, a.p[1]), ib = idx(xs, b.p[0]), jb = idx(ys, b.p[1]);
+  const goalDir = opp(b.d);
+  const blockedEdge = (i, j, d) => {
+    const i2 = i + DIRS[d][0], j2 = j + DIRS[d][1];
+    if (i2 < 0 || j2 < 0 || i2 >= nx || j2 >= ny) return true;
+    const mx = (xs[i] + xs[i2]) / 2, my = (ys[j] + ys[j2]) / 2;
+    return obstacles.some((o) => inside(mx, my, o) || inside(xs[i2], ys[j2], o));
+  };
+  const key = (i, j, d) => (j * nx + i) * 4 + d;
+  const dist = new Map(), prev = new Map();
+  const heap = new Heap();
+  const edgeCost = (i, j, d) => {
+    const i2 = i + DIRS[d][0], j2 = j + DIRS[d][1];
+    const len = Math.abs(xs[i2] - xs[i]) + Math.abs(ys[j2] - ys[j]);
+    const k = d < 2 ? `h${Math.min(i, i2)},${j}` : `v${i},${Math.min(j, j2)}`;
+    return len * (used.has(k) ? SHARE : 1);
+  };
+  if (blockedEdge(ia, ja, a.d)) return null;
+  const k0 = key(ia + DIRS[a.d][0], ja + DIRS[a.d][1], a.d);
+  dist.set(k0, edgeCost(ia, ja, a.d)); prev.set(k0, -1);
+  heap.push(dist.get(k0), [ia + DIRS[a.d][0], ja + DIRS[a.d][1], a.d]);
+  while (heap.size) {
+    const [c, [i, j, d]] = heap.pop();
+    const k = key(i, j, d);
+    if (c > dist.get(k) + 1e-9) continue;
+    if (i === ib && j === jb && d === goalDir) {
+      const pts = [];
+      let cur = k;
+      while (cur !== -1) { const dd = cur % 4; const cell = (cur - dd) / 4; pts.push([xs[cell % nx], ys[Math.floor(cell / nx)]]); cur = prev.get(cur); }
+      pts.push([xs[ia], ys[ja]]);
+      return { pts: pts.reverse(), cost: c };
+    }
+    for (let nd = 0; nd < 4; nd += 1) {
+      if (nd === opp(d)) continue;
+      if (blockedEdge(i, j, nd)) continue;
+      const i2 = i + DIRS[nd][0], j2 = j + DIRS[nd][1];
+      const nc = c + edgeCost(i, j, nd) + (nd !== d ? TURN : 0);
+      const k2 = key(i2, j2, nd);
+      if (nc < (dist.get(k2) ?? Infinity) - 1e-9) { dist.set(k2, nc); prev.set(k2, k); heap.push(nc, [i2, j2, nd]); }
+    }
+  }
+  return null;
+}
+
+function markUsed(grid, pts, used) {
+  const { xs, ys } = grid;
+  for (let n = 1; n < pts.length; n += 1) {
+    const [x1, y1] = pts[n - 1], [x2, y2] = pts[n];
+    const i1 = idx(xs, x1), j1 = idx(ys, y1), i2 = idx(xs, x2), j2 = idx(ys, y2);
+    if (j1 === j2) for (let i = Math.min(i1, i2); i < Math.max(i1, i2); i += 1) used.add(`h${i},${j1}`);
+    else for (let j = Math.min(j1, j2); j < Math.max(j1, j2); j += 1) used.add(`v${i1},${j}`);
+  }
+}
+
+const simplify = (pts) => pts.filter((p, i) => {
+  if (i === 0 || i === pts.length - 1) return true;
+  const a = pts[i - 1], b = pts[i + 1];
+  return !((a[0] === p[0] && p[0] === b[0]) || (a[1] === p[1] && p[1] === b[1]));
+});
+
+/** Wege vom Haus zu allen Elementen. rects: {id: {x, y, w, h}} in px, 'haus' ist das Haus. */
+function routeAll(rects) {
+  const ck = JSON.stringify(rects, (k, v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : v));
+  if (rcache.has(ck)) return rcache.get(ck);
+  const hr = rects.haus;
+  const ring = Math.min(hr.w, hr.h);
+  const hSq = { x: hr.x + (hr.w - ring) / 2, y: hr.y + (hr.h - ring) / 2, w: ring, h: ring };
+  const all = { ...rects, haus: hSq };
+  const grid = buildGrid(all);
+  const used = new Set();
+  const out = {};
+  Object.keys(rects).filter((id) => id !== 'haus').forEach((id) => {
+    const obstacles = Object.entries(all).filter(([k]) => k !== id).map(([k, r]) => (k === 'haus' ? r : grow(r, MARGIN)));
+    let best = null;
+    // Bevorzugte Seiten: liegt das Element ganz über oder unter dem Haus, oben/unten, sonst links/rechts
+    const nr = rects[id];
+    const above = nr.y + nr.h <= hSq.y + 2, below = nr.y >= hSq.y + hSq.h - 2;
+    const toRight = nr.x + nr.w / 2 > hSq.x + hSq.w / 2;
+    const prefH = above ? 3 : below ? 2 : toRight ? 0 : 1;
+    const prefN = opp(prefH);
+    anchorsOf(hSq, true).forEach((a) => anchorsOf(nr, false).forEach((b) => {
+      const res = findPath(grid, obstacles, a, b, used);
+      if (!res) return;
+      res.cost += (a.d === prefH ? 0 : SIDE) + (b.d === prefN ? 0 : SIDE);
+      if (!best || res.cost < best.cost) best = res;
+    }));
+    const pts = best ? simplify(best.pts) : route(hr, rects[id]);
+    if (best) markUsed(grid, best.pts, used);
+    out[id] = pts;
+  });
+  if (rcache.size > 60) rcache.clear();
+  rcache.set(ck, out);
+  return out;
 }
 
 function lineSvg(pts, info) {
@@ -295,12 +441,15 @@ export function flowGridHtml(S, W, H, nodes) {
   const house = nodes.find((n) => n.id === 'haus');
   const lines = [];
   const boxes = [];
-  const HR = house ? rectOf(house, cw, ch) : null;
+  const rects = {};
+  nodes.forEach((n) => { if (n.id === 'haus' || f.nodes[n.id]) rects[n.id] = rectOf(n, cw, ch); });
+  const paths = house ? routeAll(rects) : {};
   nodes.forEach((n) => {
-    const r = rectOf(n, cw, ch);
+    const r = rects[n.id];
+    if (!r) return;
     if (n.id === 'haus') boxes.push(houseBox(r, f, n.id));
-    else if (f.nodes[n.id]) {
-      if (HR) lines.push(lineSvg(route(HR, null, r), f.nodes[n.id]));
+    else {
+      if (paths[n.id]) lines.push(lineSvg(paths[n.id], f.nodes[n.id]));
       boxes.push(nodeBox(r, f.nodes[n.id], n.id));
     }
   });

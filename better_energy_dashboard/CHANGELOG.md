@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.13.1
+
+- **Energiefluss: Leitungen laufen um die Elemente herum.** Sie schneiden kein Element mehr und gehen nicht durch eines hindurch. Die Wege sind rechtwinklig, beginnen und enden senkrecht an einer Kante (bei Bedarf von unten oder oben), haben möglichst wenige Knicke und teilen sich gemeinsame Strecken. Ohne Hindernis sieht es aus wie bisher.
+
 ## 0.13.0
 
 - **Energiefluss passt sich der Karte an.** Statt eines festen Quadrats, das in breiten Karten winzig wurde, sitzen PV, Netz, Haus, Wärmepumpe, Batterie, Auto und Restliches Haus jetzt auf einem Raster und füllen die ganze Karte. Breite, flache Karten bekommen automatisch Quellen links, Haus in der Mitte und Verbraucher rechts, hohe Karten wie bisher Quellen oben und Verbraucher unten.
