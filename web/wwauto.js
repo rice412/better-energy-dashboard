@@ -1,3 +1,4 @@
+import { DEFAULT_LAYOUT, gridHtml } from './layout.js';
 import { esc, fmt } from './util.js';
 
 // Reiter "Warmwasser": großes Vorschau-Diagramm (Strompreis und geplante Boost-Zeiten) mit Schalter und Einstellwerten.
@@ -102,7 +103,7 @@ function tankSvg(temp, base, boost, charging) {
   const top = 24 + (1 - frac) * 92;
   const hot = temp != null && temp >= (base || 48);
   const col = hot ? '#FF7A59' : '#5AA9FF';
-  return `<svg viewBox="0 0 120 150" width="auto" height="100%" role="img" aria-label="Warmwasserspeicher" style="display:block;height:100%">
+  return `<svg viewBox="0 0 120 150" height="100%" role="img" aria-label="Warmwasserspeicher" style="display:block;height:100%">
 <defs><linearGradient id="wt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".95"/><stop offset="1" stop-color="#5AA9FF" stop-opacity=".55"/></linearGradient><clipPath id="wc"><rect x="22" y="20" width="76" height="104" rx="14"/></clipPath></defs>
 <ellipse cx="60" cy="141" rx="44" ry="5" fill="#000" opacity=".3"/>
 <rect x="22" y="20" width="76" height="104" rx="14" fill="var(--inner)" stroke="var(--mute)" stroke-opacity=".6" stroke-width="1.6"/>
@@ -114,7 +115,7 @@ ${charging ? '<path d="M60 52c9 11 13 18 13 26a13 13 0 0 1-26 0c0-8 4-15 13-26z"
 </svg>`;
 }
 
-function tankCard(S, U) {
+function tankCard(S, U, ctx = {}) {
   const H = S.hp || {}, A = S.ww_auto || {};
   const val = (k) => (U.wwDraft?.[k] != null ? U.wwDraft[k] : A[k]);
   const temp = H.ww_temp;
@@ -126,8 +127,8 @@ function tankCard(S, U) {
   if (H.ww_charging) pill = ['Heizt gerade · Warmwasser', 'rgba(61,214,140,.14)', GREEN];
   else pill = ['Speicher lädt nicht', 'var(--tile)', 'var(--mute)'];
   const tile = (label, value, sub) => `<div class="tile"><span class="k">${label}</span><b class="num" style="font-size:18px">${value}</b><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</span></div>`;
-  return `<section class="card" style="flex:0 0 470px;display:flex;flex-direction:column;gap:8px;padding:0;overflow:hidden">
-<div style="position:relative;flex:0 0 138px;background:#050506;display:flex;align-items:center;justify-content:center"><div style="height:130px">${tankSvg(temp, base, boost, !!H.ww_charging)}</div>
+  return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px;padding:0;overflow:hidden">
+<div style="position:relative;flex:0 0 138px;background:#050506;display:flex;align-items:center;justify-content:${ctx.phone ? 'flex-end;padding-right:24px' : 'center'}"><div style="height:130px">${tankSvg(temp, base, boost, !!H.ww_charging)}</div>
 <div style="position:absolute;left:14px;top:12px"><b style="font-size:17px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7)">Warmwasserspeicher</b></div>
 <span class="pill" style="position:absolute;left:14px;bottom:12px;background:${pill[1]};color:${pill[2]};backdrop-filter:blur(6px)">${pill[0]}</span></div>
 <div style="padding:0 16px 12px;display:flex;flex-direction:column;gap:8px;flex:1 1 0;min-height:0">
@@ -137,7 +138,7 @@ function tankCard(S, U) {
 </div></section>`;
 }
 
-function settingsCard(S, U) {
+function settingsCard(S, U, ctx = {}) {
   const A = S.ww_auto || {};
   const locked = S.control?.enabled === false || !U.wsOpen;
   const dis = locked ? 'disabled' : '';
@@ -167,7 +168,7 @@ function settingsCard(S, U) {
 </section>`;
 }
 
-function previewCard(S, U) {
+function previewCard(S, U, ctx = {}) {
   const A = S.ww_auto || {};
   const val = (k) => (U.wwDraft?.[k] != null ? U.wwDraft[k] : A[k]);
   const on = !!A.enabled;
@@ -185,18 +186,21 @@ function previewCard(S, U) {
   const pvTom = S.energy?.pv_forecast_tomorrow;
   const dot = (c) => `<i style="width:9px;height:9px;border-radius:3px;background:${c}"></i>`;
   return `<section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:6px">
-<div style="display:flex;align-items:center;gap:12px"><span class="lbl">Warmwasservorschau · heute und morgen</span>${on ? '' : '<span class="pill" style="background:rgba(245,183,59,.14);color:#F5B73B">Automatik aus: nur Vorschau</span>'}<span class="k" style="margin-left:auto">${rule}${pvTom != null ? ` · PV-Prognose morgen ${fmt(pvTom, 1)} kWh` : ''}</span></div>
+<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="lbl">Warmwasservorschau · heute und morgen</span>${on ? '' : '<span class="pill" style="background:rgba(245,183,59,.14);color:#F5B73B">Automatik aus: nur Vorschau</span>'}<span class="k" style="margin-left:auto;${ctx.phone ? 'flex:1 1 100%' : ''}">${rule}${pvTom != null ? ` · PV-Prognose morgen ${fmt(pvTom, 1)} kWh` : ''}</span></div>
 <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--soft)"><b style="color:${GREEN}">Heute noch: ${todayTxt}</b><span>Morgen: ${tomTxt}</span></div>
 ${chart(rows, A, Number(val('limit_ct')), Number(val('boost_temp')), Number(val('base_temp')), on)}
-<div style="display:flex;gap:16px;font-size:11px;color:var(--soft);align-items:center"><span style="display:flex;align-items:center;gap:5px">${dot(GREEN)}günstigste Stunden</span><span style="display:flex;align-items:center;gap:5px">${dot('rgba(61,214,140,.55)')}unter Preisgrenze</span><span style="display:flex;align-items:center;gap:5px">${dot('#3A4757')}kein Heizen</span><span class="k" style="margin-left:auto">Streifen „Soll“: ${fmt(Number(val('boost_temp')), 0)} °C beim Heizen (hell), sonst ${fmt(Number(val('base_temp')), 0)} °C · PV-Überschuss und Umschaltsperre nicht eingerechnet</span></div>
+<div style="display:flex;gap:${ctx.phone ? 10 : 16}px;font-size:11px;color:var(--soft);align-items:center;flex-wrap:wrap"><span style="display:flex;align-items:center;gap:5px">${dot(GREEN)}günstigste Stunden</span><span style="display:flex;align-items:center;gap:5px">${dot('rgba(61,214,140,.55)')}unter Preisgrenze</span><span style="display:flex;align-items:center;gap:5px">${dot('#3A4757')}kein Heizen</span><span class="k" style="margin-left:auto;${ctx.phone ? 'flex:1 1 100%' : ''}">Streifen „Soll“: ${fmt(Number(val('boost_temp')), 0)} °C beim Heizen (hell), sonst ${fmt(Number(val('base_temp')), 0)} °C · PV-Überschuss und Umschaltsperre nicht eingerechnet</span></div>
 </section>`;
 }
 
-/** Ganzer Reiter Warmwasser: oben Speicher und Einstellungen, unten die Vorschau (gleicher Aufbau wie die Seite Auto). */
-export function wwHtml(S, U) {
-  return `<div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:14px">
-<div style="flex:0 0 292px;display:flex;gap:14px;min-height:0">${tankCard(S, U)}${settingsCard(S, U)}</div>
-${previewCard(S, U)}</div>`;
+/** Ganzer Reiter Warmwasser: Speicher, Einstellungen und Vorschau (gleicher Aufbau wie die Seite Auto). */
+export function wwHtml(S, U, profile = 'tablet') {
+  return gridHtml(profile, DEFAULT_LAYOUT[profile]['wp-ww'], (id, ctx) => {
+    if (id === 'tank') return tankCard(S, U, ctx);
+    if (id === 'einst') return settingsCard(S, U, ctx);
+    if (id === 'vorschau') return previewCard(S, U, ctx);
+    return '';
+  }, { inner: true, rows: 12 });
 }
 
 /** Tipp auf Schalter oder Plus/Minus. send(patch) speichert in den Einstellungen (ww_auto). */

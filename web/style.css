@@ -106,3 +106,6 @@ html.phone #view { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scroll
 html.phone #bottom { display: flex; gap: 6px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--bar); border-top: 1px solid var(--line); }
 html.phone #bottom .nav3d { flex: 1 1 0; flex-direction: column; gap: 2px; height: 54px; padding: 0 2px; font-size: 11px; justify-content: center; }
 html.phone #top { padding-top: env(safe-area-inset-top); }
+
+/* Smartphone: Karten richten sich nach ihrem Inhalt, die Rasterhöhe ist nur die Mindesthöhe. */
+html.phone [data-card] > * { flex: 1 0 auto !important; }
