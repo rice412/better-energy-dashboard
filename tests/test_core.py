@@ -450,3 +450,20 @@ def test_pv_forecast_watts_sums_east_west():
 def test_theme_glas_jarvis_erlaubt():
     for t in ("glas", "jarvis"):
         assert validate({"display": {"theme": t}}) == {"display": {"theme": t}}
+
+
+def test_car_soc_manuell_und_geladen():
+    from app.compute import _car_soc
+    car = {"soc_manual": 40, "soc_ref_kwh": 100.0, "battery_kwh": 77.0}
+    assert _car_soc(car, 0, 100.0)["soc"] == 40
+    r = _car_soc(car, 0, 100.0 + 38.5)          # 38,5 kWh * 0,9 / 77 = 45 %
+    assert r["soc"] == 85 and r["soc_est"] is True
+    assert _car_soc(car, 0, 400.0)["soc"] == 100
+    assert _car_soc({"soc_manual": None, "battery_kwh": 77.0}, 62.0, 5.0) == {"soc": 62, "soc_manual": None, "soc_est": False}
+
+
+def test_car_soc_validierung():
+    assert validate({"car": {"soc_manual": 55, "soc_ref_kwh": 1234.56}}) == {"car": {"soc_manual": 55, "soc_ref_kwh": 1234.6}}
+    assert validate({"car": {"soc_manual": None}}) == {"car": {"soc_manual": None}}
+    with pytest.raises(ValueError):
+        validate({"car": {"soc_manual": 101}})
