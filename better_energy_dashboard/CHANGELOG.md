@@ -3,6 +3,7 @@
 ## 0.13.1
 
 - **Energiefluss: Leitungen laufen um die Elemente herum.** Sie schneiden kein Element mehr und gehen nicht durch eines hindurch. Die Wege sind rechtwinklig, beginnen und enden senkrecht an einer Kante (bei Bedarf von unten oder oben), haben möglichst wenige Knicke und teilen sich gemeinsame Strecken. Ohne Hindernis sieht es aus wie bisher.
+- **Anschlussseite frei wählbar.** Im Layout-Editor (Energiefluss > Elemente anordnen) hat jedes Element, auch das Haus, an allen vier Kanten einen Punkt. Antippen legt fest, an welcher Seite die Leitung andockt, nochmal antippen = automatisch. Ist die gewählte Seite zugebaut, wählt die Automatik.
 
 ## 0.13.0
 

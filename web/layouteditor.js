@@ -105,6 +105,7 @@ function flowEditorHtml(ui, le, phoneView) {
     return `<div data-lfn="${n.id}" style="position:absolute;left:${(n.x - 1) * cw}px;top:${(n.y - 1) * ch}px;width:${n.w * cw}px;height:${n.h * ch}px;box-sizing:border-box;border:2px dashed ${act ? 'var(--accent)' : 'rgba(255,255,255,.28)'};border-radius:10px;background:rgba(0,0,0,.12);cursor:grab;touch-action:none;user-select:none">
 <span style="position:absolute;left:6px;top:4px;font-size:10px;font-weight:600;color:var(--text);background:rgba(0,0,0,.45);padding:1px 6px;border-radius:6px;pointer-events:none">${esc(FLOW_NODES[n.id])}</span>
 <button type="button" data-act="le:fnrm" data-v="${n.id}" aria-label="Element ausblenden" style="position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:10px;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:11px;padding:0;cursor:pointer;${n.id === 'haus' ? 'display:none' : ''}">✕</button>
+${[['t', 'left:50%;top:-7px;transform:translateX(-50%)'], ['b', 'left:50%;bottom:-7px;transform:translateX(-50%)'], ['l', 'left:-7px;top:50%;transform:translateY(-50%)'], ['r', 'right:-7px;top:50%;transform:translateY(-50%)']].map(([sd, pos]) => `<button type="button" data-act="le:fside" data-v="${n.id}:${sd}" aria-label="Anschluss ${sd}" title="Leitung hier anschließen" style="position:absolute;${pos};width:14px;height:14px;border-radius:7px;padding:0;cursor:pointer;border:2px solid ${n.side === sd ? 'var(--accent)' : 'rgba(255,255,255,.45)'};background:${n.side === sd ? 'var(--accent)' : 'rgba(20,24,34,.9)'}"></button>`).join('')}
 <span data-lfr="${n.id}" style="position:absolute;right:0;bottom:0;width:22px;height:22px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 55%,var(--accent) 55%)"></span></div>`;
   }).join('');
   const used = new Set(le.fdraft.map((n) => n.id));
@@ -116,7 +117,7 @@ function flowEditorHtml(ui, le, phoneView) {
 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:fback" style="height:32px;padding:0 12px;border-radius:10px;font-size:13px">‹ Zurück</button><span class="lbl">Energiefluss · Elemente anordnen</span>${msg}<span class="k" style="margin-left:auto">${hasCustomFlow() ? 'Eigene Anordnung aktiv' : `Standard (${shape === 'wide' ? 'breit' : 'hoch'})`}${le.fdirty ? ' · nicht gespeichert' : ''}</span></div>
 <div style="flex:1;min-height:0;overflow:auto"><div style="width:${g.W}px;height:${g.H}px;position:relative;border-radius:6px;background:var(--tile)"><div data-lfcanvas style="position:absolute;left:0;top:0;width:${g.W0}px;height:${g.H0}px;transform:scale(${g.k.toFixed(4)});transform-origin:0 0;${grid}">${flowGridHtml(ui.S || {}, g.W0, g.H0, le.fdraft)}<div style="position:absolute;inset:0">${hit}</div></div></div></div>
 ${hiddenHtml}
-<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:fsave" style="height:38px;padding:0 18px;border-radius:11px;${le.fdirty ? 'outline:2px solid var(--accent)' : ''}">Speichern</button><button type="button" class="nav3d" data-act="le:freset" style="height:38px;padding:0 18px;border-radius:11px">Auf Standard zurücksetzen</button><span class="k">Elemente ziehen, Ecke unten rechts ändert die Größe. Die Leitungen folgen automatisch.</span></div>
+<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:fsave" style="height:38px;padding:0 18px;border-radius:11px;${le.fdirty ? 'outline:2px solid var(--accent)' : ''}">Speichern</button><button type="button" class="nav3d" data-act="le:freset" style="height:38px;padding:0 18px;border-radius:11px">Auf Standard zurücksetzen</button><span class="k">Elemente ziehen, Ecke unten rechts ändert die Größe. Die Leitungen folgen automatisch; über die Punkte an den Kanten legst du fest, an welcher Seite ein Element angeschlossen wird (nochmal tippen = automatisch).</span></div>
 </section>`;
 }
 
@@ -146,6 +147,12 @@ export async function layoutAction(ui, id, d, draw) {
   le.msg = null;
   if (id === 'flow') { le.mode = 'flow'; le.fdraft = null; le.fdirty = false; draw(); return; }
   if (id === 'fback') { le.mode = null; le.fdraft = null; draw(); return; }
+  if (id === 'fside') {
+    const [nid, sd] = String(d.v).split(':');
+    const n = le.fdraft.find((o) => o.id === nid);
+    if (n) { if (n.side === sd) delete n.side; else n.side = sd; le.fdirty = true; }
+    draw(); return;
+  }
   if (id === 'fnrm') { le.fdraft = le.fdraft.filter((n) => n.id !== d.v); le.fdirty = true; draw(); return; }
   if (id === 'fnadd') {
     const def = FLOW_DEFAULT.tall.find((n) => n.id === d.v) || { w: 3, h: 3 };
