@@ -26,6 +26,8 @@ DEFAULTS: dict[str, Any] = {
         "animations": True,
         # Eigene Kartenanordnung: {tablet|phone: {seite: [{id, x, y, w, h}]}}. Leere Liste oder fehlend = Standard.
         "layout": {},
+        # Eigene Anordnung der Elemente im Energiefluss: [{id, x, y, w, h}] im Raster 12 x 12. Leer = Standard.
+        "flow": [],
     },
     "system": {
         "pv_kwp": 11.1,
@@ -270,6 +272,43 @@ def _tomorrow(val: Any) -> dict | None:
     return {k: v for k, v in out.items() if k != 'date'} and out or None
 
 
+FLOW_IDS = ("pv", "netz", "haus", "wp", "bat", "auto", "rest")
+FLOW_GRID = 12
+
+
+def _flow(val: Any) -> list:
+    """Prüft display.flow: bekannte Elemente, ganze Zahlen im Raster, keine Überlappung, das Haus muss dabei sein."""
+    if not isinstance(val, list):
+        raise ValueError("flow: Liste erwartet")
+    if not val:
+        return []
+    if len(val) > len(FLOW_IDS):
+        raise ValueError("flow: zu viele Elemente")
+    seen: set[str] = set()
+    taken: set[tuple[int, int]] = set()
+    out = []
+    for c in val:
+        if not isinstance(c, dict) or set(c) != {"id", "x", "y", "w", "h"}:
+            raise ValueError("flow: Element braucht id, x, y, w, h")
+        if c["id"] not in FLOW_IDS or c["id"] in seen:
+            raise ValueError("flow: unbekanntes oder doppeltes Element")
+        vals = [c[k] for k in ("x", "y", "w", "h")]
+        if any(isinstance(v, bool) or not isinstance(v, int) for v in vals):
+            raise ValueError("flow: ganze Zahlen erwartet")
+        x, y, w, h = vals
+        if x < 1 or y < 1 or w < 1 or h < 1 or x + w - 1 > FLOW_GRID or y + h - 1 > FLOW_GRID:
+            raise ValueError(f"flow: Element {c['id']} liegt außerhalb des Rasters")
+        cells = {(cx, cy) for cx in range(x, x + w) for cy in range(y, y + h)}
+        if cells & taken:
+            raise ValueError("flow: Elemente überlappen sich")
+        taken |= cells
+        seen.add(c["id"])
+        out.append({"id": c["id"], "x": x, "y": y, "w": w, "h": h})
+    if "haus" not in seen:
+        raise ValueError("flow: das Haus muss dabei sein")
+    return out
+
+
 def _num(v: Any, lo: float, hi: float, name: str) -> float:
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi:
         raise ValueError(f"{name}: Zahl zwischen {lo} und {hi} erwartet")
@@ -316,6 +355,8 @@ def validate(patch: Any) -> dict:
                     clean[key] = val
                 elif key == "layout":
                     clean[key] = _layout(val)
+                elif key == "flow":
+                    clean[key] = _flow(val)
                 elif key == "animations":
                     if not isinstance(val, bool):
                         raise ValueError("animations: true oder false")
