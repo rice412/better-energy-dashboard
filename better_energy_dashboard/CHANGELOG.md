@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.13.0
+
+- **Energiefluss passt sich der Karte an.** Statt eines festen Quadrats, das in breiten Karten winzig wurde, sitzen PV, Netz, Haus, Wärmepumpe, Batterie, Auto und Restliches Haus jetzt auf einem Raster und füllen die ganze Karte. Breite, flache Karten bekommen automatisch Quellen links, Haus in der Mitte und Verbraucher rechts, hohe Karten wie bisher Quellen oben und Verbraucher unten.
+- **Elemente selbst anordnen:** Einstellungen > Layout > Seite Übersicht, dort in der Karte Energiefluss auf „Elemente anordnen“ tippen. Elemente ziehen und in der Größe ändern, ausblenden und wieder einblenden. Die Leitungen mit dem Lichtstrahl folgen automatisch, die Vorschau zeigt die Live-Werte. Gespeichert in `settings.yaml` unter `display.flow` und serverseitig geprüft, „Auf Standard zurücksetzen“ stellt alles wieder her.
+- Auf dem Smartphone bleibt es bei der Liste.
+
 ## 0.12.0
 
 - **Autoseite: Ladevorschau für heute und morgen** als zwei Diagramme nebeneinander (auf dem Handy untereinander), jedes mit eigener Preisgrenze und Leistung.

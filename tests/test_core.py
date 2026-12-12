@@ -529,3 +529,19 @@ def test_car_tomorrow_wird_um_mitternacht_uebernommen(tmp_path):
     # veralteter Eintrag wird verworfen
     s.update({"car": {"tomorrow": {"max_strom": 8}}})
     assert asyncio.run(car_plan.apply_due(ha, s, "2099-01-01")) == "stale" and s.get()["car"]["tomorrow"] is None
+
+
+def test_flow_validierung():
+    c = lambda i, x, y, w, h: {"id": i, "x": x, "y": y, "w": w, "h": h}  # noqa: E731
+    ok = [c("haus", 4, 4, 4, 4), c("pv", 1, 1, 3, 3)]
+    assert validate({"display": {"flow": ok}}) == {"display": {"flow": ok}}
+    assert validate({"display": {"flow": []}}) == {"display": {"flow": []}}
+    for bad in ([c("pv", 1, 1, 3, 3)],                                   # Haus fehlt
+                [c("haus", 1, 1, 4, 4), c("pv", 4, 4, 3, 3)],             # überlappt
+                [c("haus", 10, 1, 4, 4)],                                 # zu breit
+                [c("haus", 1, 1, 4, 13)],                                 # zu hoch
+                [c("haus", 1, 1, 4, 4), c("haus", 5, 1, 4, 4)],           # doppelt
+                [c("haus", 1, 1, 4, 4), c("kuehlschrank", 5, 1, 2, 2)],
+                [c("haus", 1, 1, 1.5, 2)], "pv"):
+        with pytest.raises(ValueError):
+            validate({"display": {"flow": bad}})
