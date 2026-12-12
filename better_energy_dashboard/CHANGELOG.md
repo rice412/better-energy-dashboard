@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.10.3
+
+- **Einstellungen auf dem Smartphone.** Die Theme-Auswahl zeigt die Vorschauen in zwei Spalten und scrollt. Damit sind alle Seiten fürs Handy angepasst.
+
 ## 0.10.2
 
 - **Wärmepumpe auf dem Smartphone.** Alle fünf Reiter (Live, Statistik, Warmwasser, WW-Modi, Steuerung) sind für das Handy angepasst: Karten stehen untereinander und scrollen, die Reiterleiste lässt sich seitlich wischen, die Rückfrage vor kritischen Änderungen füllt den ganzen Bildschirm.
