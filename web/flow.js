@@ -166,10 +166,11 @@ export function flowListHtml(S) {
 // Jedes Element sitzt auf einem Raster aus 12 x 12 Zellen innerhalb der Karte. Die Leitungen zum Haus
 // werden aus den Positionen berechnet. Eigene Anordnung steht in settings.yaml (display.flow).
 
-export const FLOW_COLS = 12;
-export const FLOW_ROWS = 12;
+export const FLOW_COLS = 24;
+export const FLOW_ROWS = 24;
 export const FLOW_NODES = { pv: 'Photovoltaik', netz: 'Netz', haus: 'Haus', wp: 'Wärmepumpe', bat: 'Batterie', auto: 'Auto', rest: 'Restliches Haus' };
-const N = (id, x, y, w, h) => ({ id, x, y, w, h });
+// Standardanordnung ist in groben 12er Zellen gedacht und wird auf das feinere 24er Raster umgerechnet
+const N = (id, x, y, w, h) => ({ id, x: (x - 1) * 2 + 1, y: (y - 1) * 2 + 1, w: w * 2, h: h * 2 });
 export const FLOW_DEFAULT = {
   // breite, flache Karte: Quellen links, Haus in der Mitte, Verbraucher rechts
   wide: [N('pv', 1, 3, 3, 3), N('netz', 1, 7, 3, 3), N('haus', 5, 3, 4, 7), N('wp', 10, 1, 3, 3), N('bat', 10, 4, 3, 3), N('auto', 10, 7, 3, 3), N('rest', 10, 10, 3, 3)],
@@ -178,7 +179,11 @@ export const FLOW_DEFAULT = {
 };
 
 let customFlow = null;
-export function setCustomFlow(v) { customFlow = Array.isArray(v) && v.length ? v : null; }
+/** v: gespeicherte Liste, grid: Raster der Speicherung (12 = alt, wird auf 24 umgerechnet). */
+export function setCustomFlow(v, grid = 24) {
+  if (!Array.isArray(v) || !v.length) { customFlow = null; return; }
+  customFlow = grid === 12 ? v.map((n) => ({ ...n, x: (n.x - 1) * 2 + 1, y: (n.y - 1) * 2 + 1, w: n.w * 2, h: n.h * 2 })) : v;
+}
 export const hasCustomFlow = () => !!customFlow;
 /** Eigene Anordnung, sonst Standard passend zur Form der Karte (w, h in px). */
 export function flowNodes(w, h) {
@@ -357,8 +362,31 @@ const simplify = (pts) => pts.filter((p, i) => {
 
 /** Wege vom Haus zu allen Elementen. rects: {id: {x, y, w, h}} in px, 'haus' ist das Haus. */
 const SIDE_DIR = { r: 0, l: 1, b: 2, t: 3 };
-function routeAll(rects, sides = {}) {
-  const ck = JSON.stringify([rects, sides], (k, v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : v));
+function manualPath(hSq, nr, via, sideH, sideN) {
+  const dist = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]);
+  const pick = (anchors, target, force) => {
+    if (force != null) return anchors.find((a) => a.d === force);
+    return anchors.reduce((b, a) => (dist(a.p, target) < dist(b.p, target) ? a : b));
+  };
+  const a = pick(anchorsOf(hSq, true), via[0], sideH);
+  const b = pick(anchorsOf(nr, false), via[via.length - 1], sideN);
+  const pts = [a.p, ...via, b.p];
+  const out = [pts[0]];
+  let horiz = a.d < 2; // Richtung des letzten Stücks; erstes Stück verläuft aus dem Haus heraus
+  for (let i = 1; i < pts.length; i += 1) {
+    const p = out[out.length - 1], q = pts[i];
+    if (p[0] !== q[0] && p[1] !== q[1]) {
+      const corner = horiz ? [q[0], p[1]] : [p[0], q[1]];
+      out.push(corner);
+      horiz = !horiz;
+    } else horiz = p[1] === q[1];
+    out.push(q);
+  }
+  return simplify(out);
+}
+
+function routeAll(rects, sides = {}, vias = {}) {
+  const ck = JSON.stringify([rects, sides, vias], (k, v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : v));
   if (rcache.has(ck)) return rcache.get(ck);
   const hr = rects.haus;
   const ring = Math.min(hr.w, hr.h);
@@ -369,6 +397,7 @@ function routeAll(rects, sides = {}) {
   const out = {};
   Object.keys(rects).filter((id) => id !== 'haus').forEach((id) => {
     const obstacles = Object.entries(all).filter(([k]) => k !== id).map(([k, r]) => (k === 'haus' ? r : grow(r, MARGIN)));
+    if (vias[id] && vias[id].length) { out[id] = manualPath(hSq, rects[id], vias[id], SIDE_DIR[sides.haus], SIDE_DIR[sides[id]]); return; }
     let best = null;
     // Bevorzugte Seiten: liegt das Element ganz über oder unter dem Haus, oben/unten, sonst links/rechts
     const nr = rects[id];
@@ -443,6 +472,25 @@ function houseBox(r, f, id) {
     + `<span style="font-size:${clamp(val * 0.4, 9, 12).toFixed(1)}px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute2)">Haus${f.autarky != null && d > 130 ? ` · ${f.autarky} %` : ''}</span></div>`;
 }
 
+function pathsOf(nodes, rects, cw, ch) {
+  const sides = {}, vias = {};
+  nodes.forEach((n) => {
+    if (!rects[n.id]) return;
+    if (n.side) sides[n.id] = n.side;
+    if (n.id !== 'haus' && n.via && n.via.length) vias[n.id] = n.via.map(([x, y]) => [x * cw, y * ch]);
+  });
+  return routeAll(rects, sides, vias);
+}
+
+/** Wege (px) aller Leitungen für den Editor: {id: [[x, y], ...]}. */
+export function flowPaths(S, W, H, nodes) {
+  const f = flowInfo(S);
+  const cw = W / FLOW_COLS, ch = H / FLOW_ROWS;
+  const rects = {};
+  nodes.forEach((n) => { if (n.id === 'haus' || f.nodes[n.id]) rects[n.id] = rectOf(n, cw, ch); });
+  return rects.haus ? pathsOf(nodes, rects, cw, ch) : {};
+}
+
 /** Fläche W x H px mit Elementen und Leitungen. nodes: [{id, x, y, w, h}] im 12 x 12 Raster. */
 export function flowGridHtml(S, W, H, nodes) {
   const f = flowInfo(S);
@@ -452,9 +500,7 @@ export function flowGridHtml(S, W, H, nodes) {
   const boxes = [];
   const rects = {};
   nodes.forEach((n) => { if (n.id === 'haus' || f.nodes[n.id]) rects[n.id] = rectOf(n, cw, ch); });
-  const sides = {};
-  nodes.forEach((n) => { if (n.side && rects[n.id]) sides[n.id] = n.side; });
-  const paths = house ? routeAll(rects, sides) : {};
+  const paths = house ? pathsOf(nodes, rects, cw, ch) : {};
   nodes.forEach((n) => {
     const r = rects[n.id];
     if (!r) return;

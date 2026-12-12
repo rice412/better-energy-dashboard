@@ -2,7 +2,7 @@
 // Gespeichert wird in settings.yaml (display.layout). Der Server prüft alles noch einmal.
 import { esc } from './util.js';
 import { DEFAULT_LAYOUT, LAYOUT_PAGES, TABLET, PHONE, cardPx, hasCustom, layoutFor, pageRows, setCustomLayout } from './layout.js';
-import { FLOW_COLS, FLOW_DEFAULT, FLOW_NODES, FLOW_ROWS, flowGridHtml, flowNodes, flowShape, hasCustomFlow, setCustomFlow } from './flow.js';
+import { FLOW_COLS, FLOW_DEFAULT, FLOW_NODES, FLOW_ROWS, flowGridHtml, flowPaths, flowNodes, flowShape, hasCustomFlow, setCustomFlow } from './flow.js';
 
 const GAP = 6;
 const PHONE_MAX_ROWS = 60;
@@ -101,13 +101,18 @@ function flowEditorHtml(ui, le, phoneView) {
   const cw = g.W0 / FLOW_COLS, ch = g.H0 / FLOW_ROWS;
   const grid = `background-image:linear-gradient(to right,var(--line) 1px,transparent 1px),linear-gradient(to bottom,var(--line) 1px,transparent 1px);background-size:${cw}px ${ch}px`;
   const hit = le.fdraft.map((n) => {
-    const act = le.drag && le.drag.id === n.id;
+    const act = (le.drag && le.drag.id === n.id) || le.sel === n.id;
     return `<div data-lfn="${n.id}" style="position:absolute;left:${(n.x - 1) * cw}px;top:${(n.y - 1) * ch}px;width:${n.w * cw}px;height:${n.h * ch}px;box-sizing:border-box;border:2px dashed ${act ? 'var(--accent)' : 'rgba(255,255,255,.28)'};border-radius:10px;background:rgba(0,0,0,.12);cursor:grab;touch-action:none;user-select:none">
 <span style="position:absolute;left:6px;top:4px;font-size:10px;font-weight:600;color:var(--text);background:rgba(0,0,0,.45);padding:1px 6px;border-radius:6px;pointer-events:none">${esc(FLOW_NODES[n.id])}</span>
 <button type="button" data-act="le:fnrm" data-v="${n.id}" aria-label="Element ausblenden" style="position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:10px;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:11px;padding:0;cursor:pointer;${n.id === 'haus' ? 'display:none' : ''}">✕</button>
 ${[['t', 'left:50%;top:-7px;transform:translateX(-50%)'], ['b', 'left:50%;bottom:-7px;transform:translateX(-50%)'], ['l', 'left:-7px;top:50%;transform:translateY(-50%)'], ['r', 'right:-7px;top:50%;transform:translateY(-50%)']].map(([sd, pos]) => `<button type="button" data-act="le:fside" data-v="${n.id}:${sd}" aria-label="Anschluss ${sd}" title="Leitung hier anschließen" style="position:absolute;${pos};width:14px;height:14px;border-radius:7px;padding:0;cursor:pointer;border:2px solid ${n.side === sd ? 'var(--accent)' : 'rgba(255,255,255,.45)'};background:${n.side === sd ? 'var(--accent)' : 'rgba(20,24,34,.9)'}"></button>`).join('')}
 <span data-lfr="${n.id}" style="position:absolute;right:0;bottom:0;width:22px;height:22px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 55%,var(--accent) 55%)"></span></div>`;
   }).join('');
+  const sel = le.fdraft.find((o) => o.id === le.sel && o.id !== 'haus');
+  const handles = sel && sel.via ? sel.via.map((p, i) => `<div data-lvp="${sel.id}:${i}" style="position:absolute;left:${p[0] * cw - 9}px;top:${p[1] * ch - 9}px;width:18px;height:18px;border-radius:9px;box-sizing:border-box;border:2px solid #fff;background:${le.vsel === i ? 'var(--accent)' : '#3DD68C'};cursor:grab;touch-action:none;z-index:5"></div>`).join('') : '';
+  const lineBar = sel ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="k">Leitung ${esc(FLOW_NODES[sel.id])}:</span>${sel.via
+    ? `<button type="button" class="nav3d" data-act="le:fpadd" style="height:30px;padding:0 10px;border-radius:9px;font-size:12px">+ Punkt</button><button type="button" class="nav3d" data-act="le:fpdel" style="height:30px;padding:0 10px;border-radius:9px;font-size:12px">Punkt entfernen</button><button type="button" class="nav3d" data-act="le:fvauto" style="height:30px;padding:0 10px;border-radius:9px;font-size:12px">Automatisch</button><span class="k">Grüne Punkte ziehen. Die Leitung läuft rechtwinklig durch alle Punkte.</span>`
+    : `<button type="button" class="nav3d" data-act="le:fvia" style="height:30px;padding:0 10px;border-radius:9px;font-size:12px">Leitung selbst führen</button><span class="k">Automatisch geführt</span>`}</div>` : `<span class="k">Element antippen, um dessen Leitung selbst zu führen.</span>`;
   const used = new Set(le.fdraft.map((n) => n.id));
   const hidden = Object.keys(FLOW_NODES).filter((id) => !used.has(id));
   const hiddenHtml = hidden.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="k">Ausgeblendet:</span>${hidden.map((id) => `<button type="button" class="nav3d" data-act="le:fnadd" data-v="${id}" style="height:30px;padding:0 10px;border-radius:9px;font-size:12px">+ ${esc(FLOW_NODES[id])}</button>`).join('')}</div>` : '';
@@ -115,7 +120,8 @@ ${[['t', 'left:50%;top:-7px;transform:translateX(-50%)'], ['b', 'left:50%;bottom
   const shape = flowShape(g.W0, g.H0);
   return `<section class="card" style="flex:${phoneView ? '0 0 auto' : '1'};min-height:0;display:flex;flex-direction:column;gap:10px">
 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:fback" style="height:32px;padding:0 12px;border-radius:10px;font-size:13px">‹ Zurück</button><span class="lbl">Energiefluss · Elemente anordnen</span>${msg}<span class="k" style="margin-left:auto">${hasCustomFlow() ? 'Eigene Anordnung aktiv' : `Standard (${shape === 'wide' ? 'breit' : 'hoch'})`}${le.fdirty ? ' · nicht gespeichert' : ''}</span></div>
-<div style="flex:1;min-height:0;overflow:auto"><div style="width:${g.W}px;height:${g.H}px;position:relative;border-radius:6px;background:var(--tile)"><div data-lfcanvas style="position:absolute;left:0;top:0;width:${g.W0}px;height:${g.H0}px;transform:scale(${g.k.toFixed(4)});transform-origin:0 0;${grid}">${flowGridHtml(ui.S || {}, g.W0, g.H0, le.fdraft)}<div style="position:absolute;inset:0">${hit}</div></div></div></div>
+<div style="flex:1;min-height:0;overflow:auto"><div style="width:${g.W}px;height:${g.H}px;position:relative;border-radius:6px;background:var(--tile)"><div data-lfcanvas style="position:absolute;left:0;top:0;width:${g.W0}px;height:${g.H0}px;transform:scale(${g.k.toFixed(4)});transform-origin:0 0;${grid}">${flowGridHtml(ui.S || {}, g.W0, g.H0, le.fdraft)}<div style="position:absolute;inset:0">${hit}</div><div style="position:absolute;inset:0;pointer-events:none"><div style="pointer-events:auto">${handles}</div></div></div></div></div>
+${lineBar}
 ${hiddenHtml}
 <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:fsave" style="height:38px;padding:0 18px;border-radius:11px;${le.fdirty ? 'outline:2px solid var(--accent)' : ''}">Speichern</button><button type="button" class="nav3d" data-act="le:freset" style="height:38px;padding:0 18px;border-radius:11px">Auf Standard zurücksetzen</button><span class="k">Elemente ziehen, Ecke unten rechts ändert die Größe. Die Leitungen folgen automatisch; über die Punkte an den Kanten legst du fest, an welcher Seite ein Element angeschlossen wird (nochmal tippen = automatisch).</span></div>
 </section>`;
@@ -127,10 +133,10 @@ function flowFits(le, c, ignoreId) {
 }
 
 async function putFlow(list) {
-  const r = await fetch(window.__bedApi('api/settings'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ display: { flow: list } }) });
+  const r = await fetch(window.__bedApi('api/settings'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ display: { flow: list, flow_grid: 24 } }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : `Fehler ${r.status}`);
-  setCustomFlow(j.display?.flow);
+  setCustomFlow(j.display?.flow, j.display?.flow_grid);
 }
 
 async function put(ui, page, cards) {
@@ -145,8 +151,35 @@ async function put(ui, page, cards) {
 export async function layoutAction(ui, id, d, draw) {
   const le = state(ui);
   le.msg = null;
-  if (id === 'flow') { le.mode = 'flow'; le.fdraft = null; le.fdirty = false; draw(); return; }
+  if (id === 'flow') { le.mode = 'flow'; le.fdraft = null; le.sel = null; le.vsel = null; le.fdirty = false; draw(); return; }
   if (id === 'fback') { le.mode = null; le.fdraft = null; draw(); return; }
+  if (id === 'fvia' || id === 'fpadd' || id === 'fpdel' || id === 'fvauto') {
+    const n = le.fdraft.find((o) => o.id === le.sel);
+    if (!n) { draw(); return; }
+    const g = flowGeom(ui, ui.phoneView);
+    const cw = g.W0 / FLOW_COLS, ch = g.H0 / FLOW_ROWS;
+    const snap = (v) => Math.round(v * 2) / 2;
+    const path = flowPaths(ui.S || {}, g.W0, g.H0, le.fdraft)[n.id] || [];
+    if (id === 'fvia') {
+      let pts = path.slice(1, -1).map(([x, y]) => [snap(x / cw), snap(y / ch)]);
+      if (!pts.length && path.length > 1) { const a = path[0], b = path[path.length - 1]; pts = [[snap((a[0] + b[0]) / 2 / cw), snap((a[1] + b[1]) / 2 / ch)]]; }
+      if (pts.length) { n.via = pts.slice(0, 8); le.vsel = 0; le.fdirty = true; }
+    } else if (id === 'fpadd' && n.via && n.via.length < 8) {
+      let k = 0, best = -1;
+      for (let i = 1; i < path.length; i += 1) { const l = Math.abs(path[i][0] - path[i - 1][0]) + Math.abs(path[i][1] - path[i - 1][1]); if (l > best) { best = l; k = i - 1; } }
+      const a = path[k], b = path[k + 1];
+      const np = [snap((a[0] + b[0]) / 2 / cw), snap((a[1] + b[1]) / 2 / ch)];
+      const near = (p) => { let bi = 0, bd = Infinity; path.forEach((q, i) => { const dd = Math.abs(q[0] - p[0] * cw) + Math.abs(q[1] - p[1] * ch); if (dd < bd) { bd = dd; bi = i; } }); return bi; };
+      let at = 0;
+      n.via.forEach((p, i) => { if (near(p) <= k) at = i + 1; });
+      n.via.splice(at, 0, np); le.vsel = at; le.fdirty = true;
+    } else if (id === 'fpdel' && n.via) {
+      n.via.splice(le.vsel != null && le.vsel < n.via.length ? le.vsel : n.via.length - 1, 1);
+      if (!n.via.length) delete n.via;
+      le.vsel = null; le.fdirty = true;
+    } else if (id === 'fvauto') { delete n.via; le.vsel = null; le.fdirty = true; }
+    draw(); return;
+  }
   if (id === 'fside') {
     const [nid, sd] = String(d.v).split(':');
     const n = le.fdraft.find((o) => o.id === nid);
@@ -195,10 +228,36 @@ export async function layoutAction(ui, id, d, draw) {
 /** Ziehen und Größe ändern. Wird einmal von app.js an die Ansicht gehängt. */
 export function layoutPointer(ui, view, draw) {
   view.addEventListener('pointerdown', (e) => {
+    const vp = e.target.closest('[data-lvp]');
+    if (vp) {
+      const le = state(ui);
+      const [nid, ix] = vp.dataset.lvp.split(':');
+      const i = Number(ix);
+      const n = le.fdraft?.find((o) => o.id === nid);
+      const canvas = vp.closest('[data-lfcanvas]');
+      if (!n || !n.via || !canvas) return;
+      const scale = canvas.getBoundingClientRect().width / canvas.offsetWidth || 1;
+      const fg = flowGeom(ui, ui.phoneView);
+      const step = { x: (fg.W0 / FLOW_COLS) * scale, y: (fg.H0 / FLOW_ROWS) * scale };
+      const o = [...n.via[i]];
+      const sx = e.clientX, sy = e.clientY;
+      e.preventDefault();
+      le.vsel = i;
+      const move = (ev) => {
+        const nx = Math.max(0, Math.min(FLOW_COLS, Math.round((o[0] + (ev.clientX - sx) / step.x) * 2) / 2));
+        const ny = Math.max(0, Math.min(FLOW_ROWS, Math.round((o[1] + (ev.clientY - sy) / step.y) * 2) / 2));
+        if (nx !== n.via[i][0] || ny !== n.via[i][1]) { n.via[i] = [nx, ny]; le.fdirty = true; draw(); }
+      };
+      const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); draw(); };
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+      draw();
+      return;
+    }
     const fn = e.target.closest('[data-lfn]');
     if (fn && !e.target.closest('[data-act]')) {
       const le = state(ui);
       const id = fn.dataset.lfn;
+      if (le.sel !== id) { le.sel = id; le.vsel = null; }
       const c = le.fdraft?.find((o) => o.id === id);
       const canvas = fn.closest('[data-lfcanvas]');
       if (!c || !canvas) return;
