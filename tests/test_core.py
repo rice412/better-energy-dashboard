@@ -528,3 +528,23 @@ def test_flow_via_validation():
     assert validate({"display": {"flow_grid": 24}}) == {"display": {"flow_grid": 24}}
     with pytest.raises(ValueError):
         validate({"display": {"flow_grid": 7}})
+
+
+def test_inner_validation():
+    import pytest
+    from app.settings import _inner
+    ok = {"auto.laden": [{"id": "kopf", "x": 1, "y": 1, "w": 24, "h": 3}, {"id": "t0", "x": 1, "y": 4, "w": 6, "h": 6}], "auto.fahrzeug": []}
+    assert _inner(ok)["auto.laden"][1]["id"] == "t0"
+    bad = [
+        {"x.y": []},
+        {"auto.laden": [{"id": "zzz", "x": 1, "y": 1, "w": 2, "h": 2}]},
+        {"auto.laden": [{"id": "kopf", "x": 1, "y": 1, "w": 25, "h": 2}]},
+        {"auto.laden": [{"id": "kopf", "x": 1, "y": 1, "w": 4, "h": 4}, {"id": "t0", "x": 3, "y": 3, "w": 4, "h": 4}]},
+        {"auto.laden": [{"id": "kopf", "x": 1.5, "y": 1, "w": 4, "h": 4}]},
+        {"auto.laden": [{"id": "kopf", "x": 1, "y": 1, "w": 4, "h": 4}, {"id": "kopf", "x": 9, "y": 1, "w": 4, "h": 4}]},
+    ]
+    for b in bad:
+        with pytest.raises(ValueError):
+            _inner(b)
+    assert validate({"display": {"inner": ok}})["display"]["inner"]["auto.fahrzeug"] == []
+    assert "einst-themes" in __import__("app.settings", fromlist=["LAYOUT_PAGES"]).LAYOUT_PAGES

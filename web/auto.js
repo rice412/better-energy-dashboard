@@ -1,4 +1,5 @@
 import { layoutFor, gridHtml } from './layout.js';
+import { innerGrid } from './inner.js';
 import { esc, fmt } from './util.js';
 import { clock } from './charts.js';
 
@@ -166,14 +167,22 @@ function carCard(S, U = {}, ctx = {}) {
   else pill = ['Angesteckt · wartet auf günstigen Strom', 'rgba(245,183,59,.14)', '#F5B73B'];
   const bar = known ? `<div style="height:6px;border-radius:3px;background:var(--track);overflow:hidden"><i style="display:block;height:100%;width:${Math.min(100, C.soc)}%;background:${GREEN}"></i></div>` : '<div style="height:6px;border-radius:3px;background:var(--track)"></div>';
   const tile = (label, value, sub) => `<div class="tile"><span class="k">${label}</span><b class="num" style="font-size:18px">${value}</b><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</span></div>`;
-  return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:10px;padding:0;overflow:hidden">
-<div style="position:relative;flex:0 0 ${ctx.phone ? 200 : 188}px;background:#050506"><img src="tavascan.webp" alt="${esc(C.name || 'Fahrzeug')}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 50%;display:block">
+  const parts = {
+    bild: `<div style="position:relative;flex:0 0 ${ctx.phone ? 200 : 188}px;background:#050506"><img src="tavascan.webp" alt="${esc(C.name || 'Fahrzeug')}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 50%;display:block">
 <div style="position:absolute;left:14px;top:12px;display:flex;flex-direction:column;gap:4px"><b style="font-size:17px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7)">${esc(C.name || 'Fahrzeug')}</b></div>
-<span class="pill" style="position:absolute;left:14px;bottom:12px;background:${pill[1]};color:${pill[2]};backdrop-filter:blur(6px)">${pill[0]}</span></div>
+<span class="pill" style="position:absolute;left:14px;bottom:12px;background:${pill[1]};color:${pill[2]};backdrop-filter:blur(6px)">${pill[0]}</span></div>`,
+    akku: `<div style="display:flex;flex-direction:column;gap:5px"><div style="display:flex;align-items:baseline;gap:8px"><b class="num" style="font-size:26px">${known ? `${fmt(C.soc, 0)} %` : '–'}</b><span class="k">${known ? `Akku · Ziel ${fmt(C.target_soc, 0)} %` : 'Akkustand kommt, sobald das Fahrzeug verbunden ist'}</span></div>${bar}</div>`,
+    reichweite: tile('Reichweite', C.range_km > 0 ? `${fmt(C.range_km, 0)} km` : '–', 'laut Fahrzeug'),
+    sitzung: tile('Sitzung', W.session_kwh != null ? `${fmt(W.session_kwh, 1)} kWh` : '–', 'seit Anstecken'),
+    gesamt: tile('Wallbox gesamt', W.total_kwh != null ? `${fmt(W.total_kwh, 0)} kWh` : '–', 'bisher geladen'),
+  };
+  const own = innerGrid('auto.fahrzeug', parts, ctx);
+  return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:10px;padding:0;overflow:hidden">
+${own || `${parts.bild}
 <div style="padding:0 16px 14px;display:flex;flex-direction:column;gap:10px;flex:1 1 0;min-height:0">
-<div style="display:flex;flex-direction:column;gap:5px"><div style="display:flex;align-items:baseline;gap:8px"><b class="num" style="font-size:26px">${known ? `${fmt(C.soc, 0)} %` : '–'}</b><span class="k">${known ? `Akku · Ziel ${fmt(C.target_soc, 0)} %` : 'Akkustand kommt, sobald das Fahrzeug verbunden ist'}</span></div>${bar}</div>
-<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${tile('Reichweite', C.range_km > 0 ? `${fmt(C.range_km, 0)} km` : '–', 'laut Fahrzeug')}${tile('Sitzung', W.session_kwh != null ? `${fmt(W.session_kwh, 1)} kWh` : '–', 'seit Anstecken')}${tile('Wallbox gesamt', W.total_kwh != null ? `${fmt(W.total_kwh, 0)} kWh` : '–', 'bisher geladen')}</div>
-</div></section>`;
+${parts.akku}
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${parts.reichweite}${parts.sitzung}${parts.gesamt}</div>
+</div>`}</section>`;
 }
 
 // --- Ladeeinstellungen ----------------------------------------------------------------
@@ -214,14 +223,22 @@ function settingsCard(S, U, ctx = {}) {
     const v = carValue(U, S, key);
     return stepTile('car', key, title, hint, show(v), dis);
   });
-  const tiles = [wbTiles[0], wbTiles[1], wbTiles[2], carTiles[0], wbTiles[3], wbTiles[4], carTiles[1], carTiles[2]].filter(Boolean).join('');
+  const tileList = [wbTiles[0], wbTiles[1], wbTiles[2], carTiles[0], wbTiles[3], wbTiles[4], carTiles[1], carTiles[2]];
+  const tiles = tileList.filter(Boolean).join('');
   const sw = (k, title, hint) => ctl[k] ? `<div style="display:flex;align-items:center;gap:12px">${switchHtml(`wb:toggle`, on(k), title, locked).replace('data-act="wb:toggle"', `data-act="wb:toggle" data-key="${k}"`)}<div style="display:flex;flex-direction:column;min-width:0"><b style="font-size:14px">${title}</b><span class="k">${hint}</span></div></div>` : '';
   const err = U.ctlErr && Date.now() - U.ctlErr.at < 15000 ? `<span style="font-size:12px;color:#EF5350">Nicht gespeichert: ${esc(U.ctlErr.text)}</span>` : '';
   const status = autoOn === false ? '<span class="pill" style="background:rgba(239,83,80,.14);color:#EF5350">Automation ausgeschaltet</span>' : '<span class="pill" style="background:rgba(61,214,140,.14);color:#3DD68C">Automation läuft</span>';
+  const parts = {
+    kopf: `<div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Ladeeinstellungen</span>${status}${err}<span class="k" style="margin-left:auto">Gelten sofort für die Lastmanagement-Automation</span></div>`,
+    'sw-aktiv': sw('aktiv', 'Lastmanagement', 'schaltet das automatische Laden'),
+    'sw-sofort': sw('sofort', 'Sofortladen', 'Preis egal, sofort mit voller Leistung'),
+  };
+  tileList.forEach((t, i) => { parts[`t${i}`] = t; });
+  const own = innerGrid('auto.laden', parts, ctx);
   return `<section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px">
-<div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Ladeeinstellungen</span>${status}${err}<span class="k" style="margin-left:auto">Gelten sofort für die Lastmanagement-Automation</span></div>
-<div style="display:flex;gap:28px;flex-wrap:wrap">${sw('aktiv', 'Lastmanagement', 'schaltet das automatische Laden')}${sw('sofort', 'Sofortladen', 'Preis egal, sofort mit voller Leistung')}</div>
-<div style="display:grid;grid-template-columns:repeat(${ctx.phone ? 2 : 4},minmax(0,1fr));gap:8px">${tiles}</div>
+${own || `${parts.kopf}
+<div style="display:flex;gap:28px;flex-wrap:wrap">${parts['sw-aktiv']}${parts['sw-sofort']}</div>
+<div style="display:grid;grid-template-columns:repeat(${ctx.phone ? 2 : 4},minmax(0,1fr));gap:8px">${tiles}</div>`}
 </section>`;
 }
 

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.15.0
+
+- **Elemente innerhalb von Karten frei anordnen (Tablet).** Im Layout-Editor hat eine Karte mit „Elemente anordnen ▸" ein eigenes 24 × 24 Raster, in dem sich ihre Bestandteile ziehen, in der Größe ändern, ausblenden und wieder einblenden lassen. Ohne eigene Anordnung bleibt alles wie bisher, „Auf Standard zurücksetzen" geht je Karte. Auf dem Smartphone ändert sich nichts. Verfügbar für: Auto > Fahrzeug, Auto > Ladeeinstellungen, WP Live > Status, WP Live > Letzte 24 Stunden und Einstellungen > Design.
+- **Einstellungen-Seite (Themes) ist jetzt wie die anderen Seiten im Layout-Editor anordnbar** (Seite „Einstellungen · Themes").
+
 ## 0.14.2
 
 - **Energiefluss-Editor: jede Leitung ist direkt antippbar.** Eine Leitung antippen wählt sie aus (gestrichelt hervorgehoben), danach lässt sie sich selbst führen, ändern oder auf automatisch zurücksetzen. Das Antippen des Elements funktioniert weiterhin. Wo mehrere Leitungen dieselbe Strecke teilen, wählt der Tipp die oberste; dann einfach näher am Element tippen oder das Element selbst antippen.

@@ -28,6 +28,8 @@ DEFAULTS: dict[str, Any] = {
         # Eigene Anordnung der Elemente im Energiefluss: [{id, x, y, w, h, side?, via?}] im Raster flow_grid (12 alt, 24 neu).
         "flow": [],
         "flow_grid": 12,
+        # Eigene Anordnung der Elemente innerhalb einer Karte: {"auto.laden": [{id, x, y, w, h}], ...}, Raster 24 x 24.
+        "inner": {},
     },
     "system": {
         "pv_kwp": 11.1,
@@ -191,7 +193,54 @@ LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
     "wp-ww": (12, ("tank", "einst", "vorschau")),
     "wp-modi": (12, ("modus", "m0", "m1", "m2", "m3", "m4")),
     "wp-ctl": (12, ("g0", "g1", "g2", "g3")),
+    "einst-themes": (8, ("design",)),
 }
+# Elemente innerhalb einer Karte (Tablet, freies Raster INNER_GRID x INNER_GRID). Muss zu web/inner.js passen.
+INNER_GRID = 24
+INNER_PARTS: dict[str, tuple[str, ...]] = {
+    "auto.fahrzeug": ("bild", "akku", "reichweite", "sitzung", "gesamt"),
+    "auto.laden": ("kopf", "sw-aktiv", "sw-sofort", "t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7"),
+    "wp-live.status": ("kopf", "figur", "vorlauf", "ruecklauf", "aussen", "ww", "heiz", "zusatz", "fehler"),
+    "wp-live.verlauf": ("kopf", "k0", "k1", "k2", "k3", "diagramm"),
+    "einst-themes.design": ("kopf", "th0", "th1", "th2", "th3", "th4", "th5", "th6", "th7"),
+}
+
+
+def _inner(val: Any) -> dict:
+    """Prüft display.inner: {Schlüssel: [{id, x, y, w, h}]}, ganze Zahlen im Raster, keine Überlappung. Leere Liste = Standard."""
+    if not isinstance(val, dict):
+        raise ValueError("inner: Objekt erwartet")
+    out: dict[str, list] = {}
+    for key, items in val.items():
+        if key not in INNER_PARTS:
+            raise ValueError(f"inner: unbekannte Karte {str(key)[:30]}")
+        ids = INNER_PARTS[key]
+        if not isinstance(items, list) or len(items) > len(ids):
+            raise ValueError(f"inner.{key}: Liste von Elementen erwartet")
+        seen: set[str] = set()
+        taken: set[tuple[int, int]] = set()
+        clean = []
+        for c in items:
+            if not isinstance(c, dict) or set(c) != {"id", "x", "y", "w", "h"}:
+                raise ValueError(f"inner.{key}: Element braucht id, x, y, w, h")
+            if c["id"] not in ids or c["id"] in seen:
+                raise ValueError(f"inner.{key}: unbekanntes oder doppeltes Element")
+            vals = [c[k] for k in ("x", "y", "w", "h")]
+            if any(isinstance(v, bool) or not isinstance(v, int) for v in vals):
+                raise ValueError(f"inner.{key}: ganze Zahlen erwartet")
+            x, y, w, h = vals
+            if x < 1 or y < 1 or w < 1 or h < 1 or x + w - 1 > INNER_GRID or y + h - 1 > INNER_GRID:
+                raise ValueError(f"inner.{key}: Element {c['id']} liegt außerhalb des Rasters")
+            cells = {(i, j) for i in range(x, x + w) for j in range(y, y + h)}
+            if cells & taken:
+                raise ValueError(f"inner.{key}: Elemente überlappen")
+            taken |= cells
+            seen.add(c["id"])
+            clean.append({"id": c["id"], "x": x, "y": y, "w": w, "h": h})
+        out[key] = clean
+    return out
+
+
 LAYOUT_COLS = {"tablet": 12, "phone": 4}
 LAYOUT_PHONE_ROWS = 60
 
@@ -339,6 +388,8 @@ def validate(patch: Any) -> dict:
                     clean[key] = _layout(val)
                 elif key == "flow":
                     clean[key] = _flow(val)
+                elif key == "inner":
+                    clean[key] = _inner(val)
                 elif key == "flow_grid":
                     if val not in (12, 24) or isinstance(val, bool):
                         raise ValueError("flow_grid: 12 oder 24")
