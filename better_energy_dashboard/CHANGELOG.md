@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.14.0
+
+- **Energiefluss: Leitungen selbst führen.** Im Layout-Editor (Energiefluss > Elemente anordnen) ein Element antippen und „Leitung selbst führen" wählen. Die Eckpunkte der Leitung erscheinen als grüne Punkte, die du ziehen kannst. „+ Punkt" fügt einen weiteren Punkt ein, „Punkt entfernen" löscht den gewählten, „Automatisch" stellt die automatische Führung wieder her. Die Leitung läuft rechtwinklig durch alle Punkte (bis zu 8 pro Leitung).
+- **Feineres Raster für den Energiefluss:** 24 × 24 statt 12 × 12 Zellen, Punkte rasten auf halbe Zellen. Bereits gespeicherte Anordnungen werden automatisch umgerechnet und sehen unverändert aus.
+
 ## 0.13.1
 
 - **Energiefluss: Leitungen laufen um die Elemente herum.** Sie schneiden kein Element mehr und gehen nicht durch eines hindurch. Die Wege sind rechtwinklig, beginnen und enden senkrecht an einer Kante (bei Bedarf von unten oder oben), haben möglichst wenige Knicke und teilen sich gemeinsame Strecken. Ohne Hindernis sieht es aus wie bisher.
