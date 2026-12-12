@@ -354,6 +354,7 @@ def build(states: dict, cfg: dict, connected: bool) -> dict:
         },
         "car": {
             **{k: cfg["car"][k] for k in ("name", "battery_kwh", "target_soc", "ready_by")},
+            "tomorrow": cfg["car"].get("tomorrow"),
             "soc": rnd(number(states, e["car_soc"]), 0),
             "range_km": rnd(number(states, e["car_range"]), 0),
             "charging": flag(states, e["car_charging"]),

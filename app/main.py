@@ -12,7 +12,7 @@ from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import compute, config, control, history, hp_history
+from . import car_plan, compute, config, control, history, hp_history
 from .guard import IngressOnly
 from .ha import HAClient
 from .settings import Settings
@@ -63,7 +63,7 @@ async def _broadcast_loop() -> None:
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI):
-    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(_broadcast_loop()), asyncio.create_task(ww.run())]
+    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(_broadcast_loop()), asyncio.create_task(ww.run()), asyncio.create_task(car_plan.run(ha, settings))]
     log.info("Einstellungen: %s", settings.path)
     try:
         yield
