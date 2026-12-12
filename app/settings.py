@@ -6,6 +6,7 @@ import os
 import re
 import tempfile
 import threading
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -52,6 +53,9 @@ DEFAULTS: dict[str, Any] = {
         "battery_kwh": 77.0,   # nutzbare Akkukapazität in kWh
         "target_soc": 80,      # Ladeziel in Prozent
         "ready_by": "08:00",   # bis dann soll das Ziel erreicht sein
+        # Eigene Werte für morgen (null = wie heute). Schlüssel: max_preis, max_strom, sofort, target_soc, ready_by.
+        # "date" setzt der Server. Um Mitternacht werden die Werte übernommen (car_plan.py) und der Eintrag gelöscht.
+        "tomorrow": None,
     },
     # Zuordnung der Home-Assistant-Entities. Ein Eintrag kann auch eine Liste sein,
     # die Werte werden dann addiert (z. B. zwei Prognose-Strings Ost und West).
@@ -234,6 +238,38 @@ def _layout(val: Any) -> dict:
     return out
 
 
+def _tomorrow(val: Any) -> dict | None:
+    """Eigene Ladewerte für morgen. None oder leer = wie heute."""
+    if val is None or val == {}:
+        return None
+    if not isinstance(val, dict):
+        raise ValueError("car.tomorrow: Objekt oder null erwartet")
+    unknown = set(val) - {"date", "max_preis", "max_strom", "sofort", "target_soc", "ready_by"}
+    if unknown:
+        raise ValueError(f"car.tomorrow: unbekannte Felder {', '.join(sorted(unknown))}")
+    out: dict[str, Any] = {}
+    for k, v in val.items():
+        if k == "date":
+            if not isinstance(v, str) or not re.match(r"^\d{4}-\d{2}-\d{2}$", v):
+                raise ValueError("car.tomorrow.date: Datum wie 2026-12-13")
+            out[k] = v
+        elif k == "max_preis":
+            out[k] = round(_num(v, -50, 200, k), 1)
+        elif k == "max_strom":
+            out[k] = int(_num(v, 6, 16, k))
+        elif k == "sofort":
+            if not isinstance(v, bool):
+                raise ValueError("car.tomorrow.sofort: true oder false")
+            out[k] = v
+        elif k == "target_soc":
+            out[k] = int(_num(v, 20, 100, k))
+        elif k == "ready_by":
+            if not isinstance(v, str) or not _TIME_RE.match(v):
+                raise ValueError("car.tomorrow.ready_by: Uhrzeit wie 08:00")
+            out[k] = v
+    return {k: v for k, v in out.items() if k != 'date'} and out or None
+
+
 def _num(v: Any, lo: float, hi: float, name: str) -> float:
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi:
         raise ValueError(f"{name}: Zahl zwischen {lo} und {hi} erwartet")
@@ -325,6 +361,8 @@ def validate(patch: Any) -> dict:
                     if not isinstance(val, str) or not _TIME_RE.match(val):
                         raise ValueError("car.ready_by: Uhrzeit wie 08:00")
                     clean[key] = val
+                elif key == "tomorrow":
+                    clean[key] = _tomorrow(val)
         out[section] = clean
     return out
 
@@ -384,6 +422,9 @@ class Settings:
 
     def update(self, patch: Any) -> dict:
         clean = validate(patch)
+        if "tomorrow" in clean.get("car", {}) and clean["car"]["tomorrow"]:
+            # Das Datum bestimmt der Server in seiner Ortszeit, so passt es zum Tageswechsel
+            clean["car"]["tomorrow"]["date"] = (datetime.now().date() + timedelta(days=1)).isoformat()
         with self._lock:
             self._load()
             merged = _merge(self._data, clean)
