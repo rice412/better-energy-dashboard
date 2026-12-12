@@ -1,5 +1,5 @@
 import { fmt } from './util.js';
-import { flowHtml, flowListHtml, priceLevel } from './flow.js';
+import { flowGridHtml, flowListHtml, flowNodes, priceLevel } from './flow.js';
 import { layoutFor, gridHtml } from './layout.js';
 import { priceChartCard } from './pricechart.js';
 
@@ -29,10 +29,9 @@ function flowCard(S, ctx) {
     // schmale Karte: Liste statt Diagramm, bleibt lesbar
     return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:6px;padding:12px 14px">${head}${flowListHtml(S)}</section>`;
   }
-  const size = Math.max(200, Math.min(ctx.w - 32, ctx.h - 32 - 34));
-  const s = size / 580;
+  const W = Math.max(200, ctx.w - 32), H = Math.max(120, ctx.h - 28 - 34 - 8);
   return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px">${head}
-<div style="flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center"><div style="width:${size}px;height:${size}px;position:relative"><div style="position:absolute;left:0;top:0;width:580px;height:580px;transform:scale(${s.toFixed(3)});transform-origin:0 0">${flowHtml(S)}</div></div></div></section>`;
+<div style="flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center"><div style="width:${W}px;height:${H}px;position:relative">${flowGridHtml(S, W, H, flowNodes(W, H))}</div></div></section>`;
 }
 
 const CARDS = {

@@ -170,3 +170,11 @@ export const LAYOUT_PAGES = [
   ['wp-modi', 'WP · WW-Modi', { modus: 'Status', m0: 'Komfort', m1: 'Eco', m2: 'Eco+', m3: 'Sonstiges', m4: 'Hysterese' }],
   ['wp-ctl', 'WP · Steuerung', { g0: 'Warmwasser', g1: 'Heizen', g2: 'Silentmodus', g3: 'Zusatzheizer' }],
 ];
+
+/** Größe einer Karte in px (Tablet oder Handy) laut Layout. Für den Editor der Energiefluss-Elemente. */
+export function cardPx(profile, page, id) {
+  const c = layoutFor(profile, page).find((x) => x.id === id);
+  if (!c) return null;
+  const m = metrics(profile, pageRows(page), false);
+  return { w: Math.round(c.w * m.col + (c.w - 1) * m.gap), h: Math.round(c.h * (profile === 'phone' ? m.col : m.row) + (c.h - 1) * m.gap) };
+}
