@@ -1,13 +1,12 @@
 # Änderungen
 
+## 0.9.3
+
+- **Akkustand-Regler wieder entfernt.** Der Schieberegler auf der Seite Auto, die Schätzung mit geladener Energie und die zugehörigen Einstellungen sind raus, die Kachel Reichweite ist zurück. Der Akkustand kommt wieder nur aus dem Home-Assistant-Helfer, die Ladevorschau rechnet ohne Wert mit 30 %. Der Wallbox-Zählerstand behält eine Nachkommastelle.
+
 ## 0.9.2
 
 - **Begrenzung der Wallbox wird erkannt**, egal ob sie in der KEBA-App oder in der App eingestellt ist: Fordert die Automation den Höchststrom an (Sofortladen oder Preis unter der Grenze) und die Wallbox gibt weniger frei, merkt sich die App diesen Wert (Datei `wallbox_limit.json`, nach 2 Minuten stabiler Messung, wird bei der nächsten Ladung neu gemessen). Die Ladevorschau rechnet dann mit der echten Leistung (z. B. 7,4 kW statt 11 kW) und die Kachel "Maximaler Strom" zeigt die Begrenzung.
-
-## 0.9.1
-
-- **Akkustand per Schieberegler** auf der Seite Auto (Karte des Fahrzeugs): Den Wert aus dem Fahrzeug einstellen, er wird gespeichert (`car.soc_manual`). Beim Laden rechnet die App die über die Wallbox geladene Energie dazu (90 % Wirkungsgrad, Akkugröße aus den Einstellungen) und zeigt den geschätzten Stand. Die Ladevorschau nutzt diesen Wert. Ein erneutes Einstellen setzt den Ausgangswert neu.
-- Der Wallbox-Zählerstand wird jetzt mit einer Nachkommastelle verarbeitet.
 
 ## 0.9.0
 
