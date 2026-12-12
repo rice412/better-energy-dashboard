@@ -1,4 +1,4 @@
-import { DEFAULT_LAYOUT, gridHtml } from './layout.js';
+import { layoutFor, gridHtml } from './layout.js';
 import { esc, fmt } from './util.js';
 
 // Reiter "Warmwasser": großes Vorschau-Diagramm (Strompreis und geplante Boost-Zeiten) mit Schalter und Einstellwerten.
@@ -195,7 +195,7 @@ ${chart(rows, A, Number(val('limit_ct')), Number(val('boost_temp')), Number(val(
 
 /** Ganzer Reiter Warmwasser: Speicher, Einstellungen und Vorschau (gleicher Aufbau wie die Seite Auto). */
 export function wwHtml(S, U, profile = 'tablet') {
-  return gridHtml(profile, DEFAULT_LAYOUT[profile]['wp-ww'], (id, ctx) => {
+  return gridHtml(profile, layoutFor(profile, 'wp-ww'), (id, ctx) => {
     if (id === 'tank') return tankCard(S, U, ctx);
     if (id === 'einst') return settingsCard(S, U, ctx);
     if (id === 'vorschau') return previewCard(S, U, ctx);
