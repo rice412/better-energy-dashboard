@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.15.2
+
+- **Editor „Elemente anordnen“ zeigt jetzt das echte Bild:** Bei Auto > Ladeeinstellungen sind die Kacheln im Start-Layout nicht mehr über die ganze Kartenhöhe gestreckt, sondern lassen unten wie in der Karte selbst Platz frei.
+
 ## 0.15.1
 
 - **Elemente anordnen jetzt auch für die übrigen Karten (Tablet).** Zusätzlich verfügbar: Übersicht (Kennzahlen, Energiefluss, Strompreis), Auto > Ladevorschau, Wärmepumpe > Statistik (Kacheln, Tagesverbrauch, Stromverteilung), Warmwasser (Speicher, Einstellungen, Vorschau), WW-Modi (Status und alle Modus-Karten) und Steuerung (alle Gruppen). Ohne eigene Anordnung bleibt alles wie bisher, Smartphone unverändert. Der Layout-Editor selbst ist nicht anordnbar.
