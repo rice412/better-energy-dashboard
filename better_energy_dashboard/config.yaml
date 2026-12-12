@@ -1,5 +1,5 @@
 name: Better Energy Dashboard
-version: "0.10.2"
+version: "0.10.3"
 slug: better_energy_dashboard
 description: Energiemanagement-Anzeige für PV, Batterie, Wärmepumpe, Wallbox und Tibber
 url: https://github.com/rice412/better-energy-dashboard
