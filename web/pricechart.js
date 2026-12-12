@@ -24,7 +24,7 @@ function interp(points, t) {
   return b.t === a.t ? a.w : a.w + ((b.w - a.w) * (t - a.t)) / (b.t - a.t);
 }
 
-export function priceChartCard(S, H, U) {
+export function priceChartCard(S, H, U, ctx = {}) {
   const tomorrowOk = (S.price?.tomorrow?.length || 0) >= 24;
   const day = U.priceDay === 'tomorrow' && tomorrowOk ? 'tomorrow' : 'today';
   const q = (day === 'tomorrow' ? S.price?.tomorrow : S.price?.today) || [];
@@ -33,7 +33,7 @@ export function priceChartCard(S, H, U) {
   const chips = `<span style="display:flex;gap:6px">${chip('ovs:price', 'Strompreis', '#3A8FFF', show.price)}${chip('ovs:pv', 'PV-Prognose', PV, show.pv)}${chip('ovs:house', 'Verbrauch', HOUSE, show.house)}</span>`;
   const dayChips = tomorrowOk ? `<span style="display:flex;gap:6px">${chip('day:today', 'Heute', 'var(--accent)', day === 'today')}${chip('day:tomorrow', 'Morgen', 'var(--accent)', day === 'tomorrow')}</span>` : '';
   const avg = n ? q.reduce((a, b) => a + b, 0) / n : null;
-  const head = `<div style="display:flex;align-items:center;gap:10px"><span class="lbl">Strompreis · PV · Verbrauch</span>${dayChips}<span class="k" style="margin-left:auto">${avg != null ? `Ø Preis ${day === 'tomorrow' ? 'morgen' : 'heute'} ${fmt(avg, 0)} ct` : ''}</span></div>`;
+  const head = `<div style="display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap"><span class="lbl">Strompreis · PV · Verbrauch</span>${dayChips}<span class="k" style="margin-left:auto">${avg != null ? `Ø Preis ${day === 'tomorrow' ? 'morgen' : 'heute'} ${fmt(avg, 0)} ct` : ''}</span></div>`;
   if (n < 24) {
     return `<section class="card" style="flex:1 1 0;display:flex;flex-direction:column;gap:8px">${head}<div style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:13px">Keine Preisdaten</div></section>`;
   }
