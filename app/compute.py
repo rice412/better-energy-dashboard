@@ -14,6 +14,21 @@ _POWER = {"w": 1.0, "kw": 1000.0, "mw": 1_000_000.0}
 _ENERGY = {"wh": 0.001, "kwh": 1.0, "mwh": 1000.0}
 
 
+CHARGE_EFFICIENCY = 0.9  # Anteil der Wallbox-Energie, der im Akku ankommt
+
+
+def _car_soc(car: dict, ha_soc, total_kwh) -> dict:
+    """Akkustand: vom Regler eingegebener Wert plus seither geladene Energie, sonst der Wert aus Home Assistant."""
+    manual = car.get("soc_manual")
+    if manual is None:
+        return {"soc": None if ha_soc is None else round(ha_soc), "soc_manual": None, "soc_est": False}
+    ref, cap = car.get("soc_ref_kwh"), float(car.get("battery_kwh") or 0)
+    added = 0.0
+    if ref is not None and total_kwh is not None and cap > 0 and total_kwh > ref:
+        added = (total_kwh - ref) * CHARGE_EFFICIENCY / cap * 100
+    return {"soc": round(min(100.0, manual + added)), "soc_manual": manual, "soc_est": added >= 0.5}
+
+
 def _ids(spec: Any) -> list[str]:
     if not spec:
         return []
@@ -348,13 +363,13 @@ def build(states: dict, cfg: dict, connected: bool) -> dict:
             "plugged": plugged,
             "charging": wb_active,
             "session_kwh": rnd(energy_kwh(states, e["wallbox_session_energy"]), 1),
-            "total_kwh": rnd(energy_kwh(states, e["wallbox_total_energy"]), 0),
+            "total_kwh": rnd(energy_kwh(states, e["wallbox_total_energy"]), 1),
             "max_current": rnd(number(states, e["wallbox_max_current"]), 0),
             "auto_on": flag(states, e["wallbox_automation"]),
         },
         "car": {
             **{k: cfg["car"][k] for k in ("name", "battery_kwh", "target_soc", "ready_by")},
-            "soc": rnd(number(states, e["car_soc"]), 0),
+            **_car_soc(cfg["car"], number(states, e["car_soc"]), energy_kwh(states, e["wallbox_total_energy"])),
             "range_km": rnd(number(states, e["car_range"]), 0),
             "charging": flag(states, e["car_charging"]),
         },

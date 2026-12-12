@@ -50,6 +50,8 @@ DEFAULTS: dict[str, Any] = {
         "battery_kwh": 77.0,   # nutzbare Akkukapazität in kWh
         "target_soc": 80,      # Ladeziel in Prozent
         "ready_by": "08:00",   # bis dann soll das Ziel erreicht sein
+        "soc_manual": None,    # vom Schieberegler eingegebener Akkustand in Prozent
+        "soc_ref_kwh": None,   # Zählerstand der Wallbox in kWh zum Zeitpunkt der Eingabe
     },
     # Zuordnung der Home-Assistant-Entities. Ein Eintrag kann auch eine Liste sein,
     # die Werte werden dann addiert (z. B. zwei Prognose-Strings Ost und West).
@@ -262,6 +264,10 @@ def validate(patch: Any) -> dict:
                     clean[key] = round(_num(val, 10, 250, "battery_kwh"), 1)
                 elif key == "target_soc":
                     clean[key] = int(_num(val, 20, 100, "target_soc"))
+                elif key == "soc_manual":
+                    clean[key] = None if val is None else int(_num(val, 0, 100, "soc_manual"))
+                elif key == "soc_ref_kwh":
+                    clean[key] = None if val is None else round(_num(val, 0, 10_000_000, "soc_ref_kwh"), 1)
                 elif key == "ready_by":
                     if not isinstance(val, str) or not _TIME_RE.match(val):
                         raise ValueError("car.ready_by: Uhrzeit wie 08:00")
