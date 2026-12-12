@@ -51,6 +51,82 @@ export const INNER = {
   },
 };
 
+// --- Weitere Karten (Generatoren für gleichartige Karten) -------------------------------------
+
+/** Kennzahlkarte: Beschriftung, Wert, Zusatz. */
+const kpiEntry = (page, card, label) => ({
+  page, card, label,
+  parts: { label: 'Beschriftung', wert: 'Wert', sub: 'Zusatzzeile' },
+  def: [P('label', 1, 1, 24, 7), P('wert', 1, 8, 15, 17), P('sub', 16, 8, 9, 17)],
+});
+/** Listenkarte: Titel plus Zeilen z0, z1, ... untereinander. extra = weitere Elemente am Ende. */
+const listEntry = (page, card, label, rows, extra = {}) => {
+  const parts = { kopf: 'Titel' };
+  rows.forEach((r, i) => { parts[`z${i}`] = r; });
+  Object.assign(parts, extra);
+  const ids = Object.keys(parts).filter((k) => k !== 'kopf');
+  const h = Math.max(2, Math.floor(21 / ids.length));
+  return { page, card, label, parts, def: [P('kopf', 1, 1, 24, 3), ...ids.map((id, i) => P(id, 1, 4 + i * h, 24, h))] };
+};
+
+[['kpi-netz', 'Netzbezug'], ['kpi-haus', 'Hausverbrauch'], ['kpi-pv', 'PV-Ertrag'], ['kpi-kosten', 'Kosten']].forEach(([c, l]) => { INNER[`uebersicht.${c}`] = kpiEntry('uebersicht', c, l); });
+['Strom gesamt', 'Wärme gesamt', 'Arbeitszahl', 'Kompressorstarts', 'Betriebsstunden', 'Zusatzheizer'].forEach((l, i) => { INNER[`wp-stat.k${i}`] = kpiEntry('wp-stat', `k${i}`, l); });
+
+INNER['uebersicht.fluss'] = {
+  page: 'uebersicht', card: 'fluss', label: 'Energiefluss',
+  parts: { kopf: 'Titel', diagramm: 'Diagramm' },
+  def: [P('kopf', 1, 1, 24, 3), P('diagramm', 1, 4, 24, 21)],
+};
+INNER['uebersicht.preis'] = {
+  page: 'uebersicht', card: 'preis', label: 'Strompreis',
+  parts: { kopf: 'Titel', chips: 'Auswahl (Preis, PV, Verbrauch)', diagramm: 'Diagramm', info: 'Infozeile' },
+  def: [P('kopf', 1, 1, 24, 3), P('chips', 1, 4, 24, 2), P('diagramm', 1, 6, 24, 16), P('info', 1, 22, 24, 3)],
+};
+INNER['auto.vorschau'] = {
+  page: 'auto', card: 'vorschau', label: 'Ladevorschau',
+  parts: { kopf: 'Titel', ergebnis: 'Ergebnis', diagramm: 'Diagramm', legende: 'Legende' },
+  def: [P('kopf', 1, 1, 24, 3), P('ergebnis', 1, 4, 24, 3), P('diagramm', 1, 7, 24, 15), P('legende', 1, 22, 24, 3)],
+};
+INNER['wp-stat.tage'] = {
+  page: 'wp-stat', card: 'tage', label: 'Tagesverbrauch',
+  parts: { kopf: 'Titel', diagramm: 'Diagramm', legende: 'Legende' },
+  def: [P('kopf', 1, 1, 24, 3), P('diagramm', 1, 4, 24, 17), P('legende', 1, 21, 24, 4)],
+};
+INNER['wp-stat.strom'] = {
+  page: 'wp-stat', card: 'strom', label: 'Wofür der Strom geht',
+  parts: { kopf: 'Titel', ring: 'Ring und Legende', zaehler: 'Zähler' },
+  def: [P('kopf', 1, 1, 24, 3), P('ring', 1, 4, 24, 9), P('zaehler', 1, 13, 24, 12)],
+};
+INNER['wp-ww.tank'] = {
+  page: 'wp-ww', card: 'tank', label: 'Warmwasserspeicher',
+  parts: { bild: 'Speicher und Status', temp: 'Temperatur', intern: 'Intern', zusatz: 'Zusatzheizer', strom: 'Strom Warmwasser' },
+  def: [P('bild', 1, 1, 24, 12), P('temp', 1, 13, 24, 5), P('intern', 1, 18, 8, 7), P('zusatz', 9, 18, 8, 7), P('strom', 17, 18, 8, 7)],
+};
+INNER['wp-ww.einst'] = {
+  page: 'wp-ww', card: 'einst', label: 'Warmwasser-Einstellungen',
+  parts: { kopf: 'Titel und Status', schalter: 'Schalter Automatik', t0: 'Günstigste Stunden', t1: 'Preisgrenze', t2: 'PV-Überschuss', t3: 'Normal', t4: 'Boost', t5: 'Umschaltsperre' },
+  def: [P('kopf', 1, 1, 24, 3), P('schalter', 1, 4, 24, 4), P('t0', 1, 8, 8, 8), P('t1', 9, 8, 8, 8), P('t2', 17, 8, 8, 8), P('t3', 1, 16, 8, 8), P('t4', 9, 16, 8, 8), P('t5', 17, 16, 8, 8)],
+};
+INNER['wp-ww.vorschau'] = {
+  page: 'wp-ww', card: 'vorschau', label: 'Warmwasservorschau',
+  parts: { kopf: 'Titel', zeile: 'Heute und morgen', diagramm: 'Diagramm', legende: 'Legende' },
+  def: [P('kopf', 1, 1, 24, 3), P('zeile', 1, 4, 24, 3), P('diagramm', 1, 7, 24, 15), P('legende', 1, 22, 24, 3)],
+};
+INNER['wp-modi.modus'] = {
+  page: 'wp-modi', card: 'modus', label: 'WW-Modi Status',
+  parts: { komfort: 'Komfort-Modus', ziel: 'Aktuelles Ziel', speicher: 'Speicher', regler: 'Betriebsart Regler', banner: 'Hinweis Steuerung aus', hinweis: 'Erklärung' },
+  def: [P('komfort', 1, 1, 8, 12), P('ziel', 9, 1, 6, 12), P('speicher', 15, 1, 5, 12), P('regler', 20, 1, 5, 12), P('banner', 1, 13, 24, 5), P('hinweis', 1, 18, 24, 7)],
+};
+INNER['wp-modi.m0'] = listEntry('wp-modi', 'm0', 'Komfort', ['Ziel', 'Ausschalttemp. (max)']);
+INNER['wp-modi.m1'] = listEntry('wp-modi', 'm1', 'ECO', ['Einschalttemperatur', 'Ausschalttemp.']);
+INNER['wp-modi.m2'] = listEntry('wp-modi', 'm2', 'ECO+', ['Ziel', 'Ausschalttemp.']);
+INNER['wp-modi.m3'] = listEntry('wp-modi', 'm3', 'Sonstiges', ['Maximale Temperatur', 'Einmalladung', 'Desinfektion']);
+INNER['wp-modi.m4'] = listEntry('wp-modi', 'm4', 'Hysterese', ['Einschalttemperaturdiff.', 'Ausschalttemperaturdiff.']);
+INNER['wp-ctl.g0'] = listEntry('wp-ctl', 'g0', 'Warmwasser', ['Warmwasserbereitung', 'Solltemperatur', 'Reduzierte Solltemperatur', 'Komfort-Modus', 'Einmalladung']);
+INNER['wp-ctl.g1'] = listEntry('wp-ctl', 'g1', 'Heizen', ['Heizbetrieb', 'Vorlauf-Solltemperatur', 'Max. Kompressorleistung']);
+INNER['wp-ctl.g2'] = listEntry('wp-ctl', 'g2', 'Silentmodus und Betrieb', ['Silentmodus', 'Silentmodus von', 'Silentmodus bis', 'Pumpenmodus']);
+INNER['wp-ctl.g3'] = listEntry('wp-ctl', 'g3', 'Zusatzheizer', ['Zusatzheizer gesperrt', 'Zusatzheizer-Modus', 'Heizstab-Limit Heizen', 'Heizstab-Limit mit Kompressor', 'Heizstab-Limit Warmwasser'], { weitere: 'Weitere Regler' });
+
 let custom = {};
 export function setCustomInner(v) { custom = v && typeof v === 'object' ? v : {}; }
 export const hasCustomInner = (key) => Array.isArray(custom[key]) && custom[key].length > 0;
@@ -60,8 +136,11 @@ export const innerKeyFor = (page, card) => Object.keys(INNER).find((k) => INNER[
 /** Eigene Anordnung als Raster-HTML (nur Tablet). null = keine eigene Anordnung, die Karte nutzt ihr bisheriges Aussehen. */
 export function innerGrid(key, parts, ctx = {}, pad = 10) {
   if (ctx.phone || !hasCustomInner(key)) return null;
+  const cw = ((ctx.w || 0) - 32 - 2 * pad) / INNER_COLS, ch = ((ctx.h || 0) - 32 - 2 * pad) / INNER_ROWS;
   const cells = custom[key].map((c) => {
-    const html = parts[c.id];
+    const src = parts[c.id];
+    // Elemente können als Funktion geliefert werden und bekommen ihre Größe in px (für Diagramme)
+    const html = typeof src === 'function' ? src({ w: Math.max(60, Math.round(c.w * cw - 6)), h: Math.max(40, Math.round(c.h * ch - 6)) }) : src;
     if (!html) return '';
     return `<div data-part="${c.id}" style="grid-column:${c.x} / span ${c.w};grid-row:${c.y} / span ${c.h};min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:3px;box-sizing:border-box">${html}</div>`;
   }).join('');
