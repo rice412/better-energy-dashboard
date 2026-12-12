@@ -484,3 +484,20 @@ def test_wblimit_lernt_nach_wartezeit(tmp_path):
     assert WbLimit(tmp_path).cap == 10.7                           # bleibt gespeichert
     wl.update(snap(16.0), now=1000)
     assert wl.update(snap(16.0), now=1000 + SETTLE_S + 1) is None  # Limit wurde angehoben
+
+
+def test_cartrip_zieht_fahrt_ab():
+    from app.cartrip import CarTrip
+    car = {"soc_manual": 80, "battery_kwh": 77.0, "trip_kwh": 15.0, "soc_set_at": 1000.0}
+    def d(plugged, soc=80): return {"wallbox": {"plugged": plugged, "total_kwh": 500.0}, "car": {"soc": soc}}
+    t = CarTrip()
+    assert t.update(d(True), car, 2000) is None          # erster Stand: nichts
+    assert t.update(d(False), car, 3000) is None         # abgesteckt
+    assert t.update(d(True), car, 3100) is None          # nach 100 s: Wackler, keine Fahrt
+    assert t.update(d(False), car, 3200) is None
+    r = t.update(d(True), car, 3200 + 36000)
+    assert r == {"soc_manual": 61, "soc_ref_kwh": 500.0, "soc_set_at": 39200}   # 15/77 = 19,5 % → 80 - 19,5 ≈ 61
+    t.update(d(False), car, 40000)
+    assert t.update(d(True), {**car, "soc_set_at": 45000.0}, 50000) is None      # Regler erst nach dem Abstecken gesetzt
+    assert t.update(d(False), car, 60000) is None
+    assert t.update(d(True), {**car, "soc_manual": None}, 90000) is None

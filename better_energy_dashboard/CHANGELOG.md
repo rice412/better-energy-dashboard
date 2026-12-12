@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.9.3
+
+- **Fahrtverbrauch:** Steckt das Auto nach einer Fahrt (mindestens 15 Minuten abgesteckt) wieder an, zieht die App den eingestellten Verbrauch je Fahrt vom geschätzten Akkustand ab. Sonst bliebe die Schätzung nach der Ladung auf dem Ladeziel stehen und die nächste Ladung würde nie starten. Der Wert (Standard 15 kWh für den Arbeitsweg hin und zurück) lässt sich in der Fahrzeugkarte einstellen und ersetzt die Kachel Reichweite, die ohne Fahrzeug-Integration immer leer war.
+- Hast du den Regler gesetzt, nachdem der Stecker schon gezogen war, steckt die Fahrt schon im Wert und es wird nichts abgezogen.
+
 ## 0.9.2
 
 - **Begrenzung der Wallbox wird erkannt**, egal ob sie in der KEBA-App oder in der App eingestellt ist: Fordert die Automation den Höchststrom an (Sofortladen oder Preis unter der Grenze) und die Wallbox gibt weniger frei, merkt sich die App diesen Wert (Datei `wallbox_limit.json`, nach 2 Minuten stabiler Messung, wird bei der nächsten Ladung neu gemessen). Die Ladevorschau rechnet dann mit der echten Leistung (z. B. 7,4 kW statt 11 kW) und die Kachel "Maximaler Strom" zeigt die Begrenzung.

@@ -52,6 +52,8 @@ DEFAULTS: dict[str, Any] = {
         "ready_by": "08:00",   # bis dann soll das Ziel erreicht sein
         "soc_manual": None,    # vom Schieberegler eingegebener Akkustand in Prozent
         "soc_ref_kwh": None,   # Zählerstand der Wallbox in kWh zum Zeitpunkt der Eingabe
+        "soc_set_at": None,    # Zeitpunkt der Eingabe (Unix-Sekunden)
+        "trip_kwh": 15.0,      # Verbrauch je Fahrt (Arbeitsweg hin und zurück) in kWh
     },
     # Zuordnung der Home-Assistant-Entities. Ein Eintrag kann auch eine Liste sein,
     # die Werte werden dann addiert (z. B. zwei Prognose-Strings Ost und West).
@@ -266,6 +268,10 @@ def validate(patch: Any) -> dict:
                     clean[key] = int(_num(val, 20, 100, "target_soc"))
                 elif key == "soc_manual":
                     clean[key] = None if val is None else int(_num(val, 0, 100, "soc_manual"))
+                elif key == "soc_set_at":
+                    clean[key] = None if val is None else round(_num(val, 0, 1e11, "soc_set_at"), 0)
+                elif key == "trip_kwh":
+                    clean[key] = round(_num(val, 0, 100, "trip_kwh"), 1)
                 elif key == "soc_ref_kwh":
                     clean[key] = None if val is None else round(_num(val, 0, 10_000_000, "soc_ref_kwh"), 1)
                 elif key == "ready_by":

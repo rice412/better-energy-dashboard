@@ -368,7 +368,7 @@ def build(states: dict, cfg: dict, connected: bool) -> dict:
             "auto_on": flag(states, e["wallbox_automation"]),
         },
         "car": {
-            **{k: cfg["car"][k] for k in ("name", "battery_kwh", "target_soc", "ready_by")},
+            **{k: cfg["car"][k] for k in ("name", "battery_kwh", "target_soc", "ready_by", "trip_kwh")},
             **_car_soc(cfg["car"], number(states, e["car_soc"]), energy_kwh(states, e["wallbox_total_energy"])),
             "range_km": rnd(number(states, e["car_range"]), 0),
             "charging": flag(states, e["car_charging"]),

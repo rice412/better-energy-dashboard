@@ -22,6 +22,7 @@ const CAR_FIELDS = [
   ['target_soc', 'Ladeziel', 'Akkustand, der erreicht werden soll', 5, 20, 100, (v) => `${fmt(v, 0)} %`],
   ['ready_by', 'Fertig bis', 'zur Abfahrt', 30, 0, 1410, (v) => v],
   ['battery_kwh', 'Akkugröße', 'nutzbar, für die Vorschau', 1, 10, 250, (v) => `${fmt(v, 0)} kWh`],
+  ['trip_kwh', 'Verbrauch je Fahrt', 'wird nach jeder Fahrt abgezogen', 1, 0, 100, (v) => `${fmt(v, 0)} kWh`],
 ];
 
 const toMin = (t) => { const [h, m] = String(t || '08:00').split(':').map(Number); return h * 60 + m; };
@@ -154,6 +155,13 @@ ${chart(P)}
 
 // --- Fahrzeug -------------------------------------------------------------------------
 
+function tripTile(U, S, locked) {
+  const v = carValue(U, S, 'trip_kwh');
+  const dis = locked || !U.wsOpen ? 'disabled' : '';
+  const b = (dir, sign, label) => `<button type="button" data-act="car:step" data-key="trip_kwh" data-dir="${dir}" ${dis} aria-label="${label}" class="nav3d" style="justify-content:center;padding:0;border-radius:8px;width:28px;height:28px;font-size:17px;color:var(--text)">${sign}</button>`;
+  return `<div class="tile" title="Wird nach jeder Fahrt vom geschätzten Akkustand abgezogen"><span class="k">Verbrauch je Fahrt</span><div style="display:flex;align-items:center;justify-content:space-between;gap:4px">${b(-1, '−', 'Verbrauch weniger')}<b class="num" style="font-size:15px;white-space:nowrap">${v != null ? `${fmt(v, 0)} kWh` : '–'}</b>${b(1, '+', 'Verbrauch mehr')}</div><span class="k" style="white-space:nowrap">Abzug nach Fahrt</span></div>`;
+}
+
 function carCard(S, U = {}) {
   const W = S.wallbox || {}, C = S.car || {};
   const known = C.soc != null && C.soc > 0;
@@ -177,7 +185,7 @@ function carCard(S, U = {}) {
 <span class="pill" style="position:absolute;left:14px;bottom:12px;background:${pill[1]};color:${pill[2]};backdrop-filter:blur(6px)">${pill[0]}</span></div>
 <div style="padding:0 16px 14px;display:flex;flex-direction:column;gap:10px;flex:1 1 0;min-height:0">
 <div style="display:flex;flex-direction:column;gap:5px"><div style="display:flex;align-items:baseline;gap:8px"><b class="num" style="font-size:26px">${shown > 0 || known ? `${fmt(shown, 0)} %` : '–'}</b><span class="k">Akku · Ziel ${fmt(C.target_soc, 0)} % · ${hint}</span></div>${slider}</div>
-<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${tile('Reichweite', C.range_km > 0 ? `${fmt(C.range_km, 0)} km` : '–', 'laut Fahrzeug')}${tile('Sitzung', W.session_kwh != null ? `${fmt(W.session_kwh, 1)} kWh` : '–', 'seit Anstecken')}${tile('Wallbox gesamt', W.total_kwh != null ? `${fmt(W.total_kwh, 0)} kWh` : '–', 'bisher geladen')}</div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${tripTile(U, S, locked)}${tile('Sitzung', W.session_kwh != null ? `${fmt(W.session_kwh, 1)} kWh` : '–', 'seit Anstecken')}${tile('Wallbox gesamt', W.total_kwh != null ? `${fmt(W.total_kwh, 0)} kWh` : '–', 'bisher geladen')}</div>
 </div></section>`;
 }
 
@@ -215,7 +223,7 @@ function settingsCard(S, U) {
     const h = key === 'max_strom' && lim > 0 && lim < v ? `Wallbox max. ${fmt(lim, 1)} A (${fmt(lim * LOAD_KW, 1)} kW)` : hint;
     return v == null ? '' : stepTile('wb', key, title, h, show(v), dis);
   });
-  const carTiles = CAR_FIELDS.map(([key, title, hint, , , , show]) => {
+  const carTiles = CAR_FIELDS.slice(0, 3).map(([key, title, hint, , , , show]) => {
     const v = carValue(U, S, key);
     return stepTile('car', key, title, hint, show(v), dis);
   });

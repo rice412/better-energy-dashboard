@@ -12,7 +12,10 @@ from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+import time
+
 from . import compute, config, control, history, hp_history
+from .cartrip import CarTrip
 from .guard import IngressOnly
 from .ha import HAClient
 from .settings import Settings
@@ -26,6 +29,7 @@ settings = Settings(config.CONFIG_DIR)
 ha = HAClient(config.HA_WS_URL, config.HA_REST_URL, config.HA_TOKEN)
 ww = WwAuto(ha, settings, config.CONFIG_DIR)
 wb_limit = WbLimit(config.CONFIG_DIR)
+car_trip = CarTrip()
 clients: set[WebSocket] = set()
 _last: dict = {"json": ""}
 
@@ -35,6 +39,14 @@ def snapshot() -> dict:
     data = compute.build(ha.states, cfg, ha.connected)
     data["ww_auto"] = {**cfg["ww_auto"], **ww.status()}
     data["wallbox"]["limit_a"] = wb_limit.update(data)
+    if ha.connected:
+        back = car_trip.update(data, cfg["car"])
+        if back:
+            try:
+                settings.update({"car": back})
+                ha.changed.set()
+            except ValueError as exc:
+                log.warning("Fahrtverbrauch nicht abgezogen: %s", exc)
     return data
 
 
@@ -168,6 +180,8 @@ async def get_settings() -> dict:
 
 @app.put("/api/settings")
 async def put_settings(patch: dict = Body(...)) -> dict:
+    if isinstance(patch.get("car"), dict) and "soc_manual" in patch["car"]:
+        patch["car"]["soc_set_at"] = time.time()
     try:
         new = settings.update(patch)
     except ValueError as exc:
