@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.11.1
+
+- **Strompreisdiagramm der Übersicht zeigt heute und morgen zusammen** (sobald die Preise für morgen da sind), die Knöpfe Heute/Morgen entfallen. Bestpreis-Fenster je Tag, Verbrauch nur für heute, Antippen funktioniert über beide Tage.
+
 ## 0.11.0
 
 - **Layout-Editor** unter Einstellungen > Layout. Für Tablet und Smartphone getrennt, je Seite (Übersicht, Auto und die fünf Wärmepumpen-Reiter): Karten per Ziehen verschieben, mit der Ecke unten rechts in der Größe ändern, mit dem Kreuz ausblenden und über die Schaltflächen wieder einblenden. Speichern gilt sofort für alle Displays, „Auf Standard zurücksetzen“ stellt die Seite wieder her.
