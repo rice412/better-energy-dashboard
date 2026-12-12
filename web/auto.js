@@ -154,7 +154,7 @@ ${chart(P)}
 
 // --- Fahrzeug -------------------------------------------------------------------------
 
-function carCard(S, U = {}) {
+function carCard(S) {
   const W = S.wallbox || {}, C = S.car || {};
   const known = C.soc != null && C.soc > 0;
   const kw = S.power?.wallbox != null ? S.power.wallbox / 1000 : null;
@@ -163,20 +163,14 @@ function carCard(S, U = {}) {
   else if (W.charging) pill = [`Lädt · ${fmt(kw, 1)} kW`, 'rgba(61,214,140,.14)', GREEN];
   else if (W.enabled) pill = ['Bereit · Freigabe erteilt', 'rgba(90,169,255,.14)', 'var(--accent)'];
   else pill = ['Angesteckt · wartet auf günstigen Strom', 'rgba(245,183,59,.14)', '#F5B73B'];
-  const locked = S.control?.enabled === false;
-  const drag = U.socDrag;
-  const shown = drag != null ? drag : (known ? C.soc : (C.soc_manual ?? 0));
-  const hint = drag != null ? 'wird gespeichert, wenn du loslässt'
-    : C.soc_est ? `geschätzt · ${fmt(C.soc_manual, 0)} % eingegeben + geladene Energie`
-    : C.soc_manual != null ? 'von dir eingegeben' : 'Schieber auf den Wert im Fahrzeug stellen';
-  const slider = `<input type="range" class="soc" min="0" max="100" step="1" value="${shown}" data-soc ${locked ? 'disabled' : ''} aria-label="Akkustand eingeben" style="--v:${shown}%">`;
+  const bar = known ? `<div style="height:6px;border-radius:3px;background:var(--track);overflow:hidden"><i style="display:block;height:100%;width:${Math.min(100, C.soc)}%;background:${GREEN}"></i></div>` : '<div style="height:6px;border-radius:3px;background:var(--track)"></div>';
   const tile = (label, value, sub) => `<div class="tile"><span class="k">${label}</span><b class="num" style="font-size:18px">${value}</b><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</span></div>`;
   return `<section class="card" style="flex:0 0 470px;display:flex;flex-direction:column;gap:10px;padding:0;overflow:hidden">
 <div style="position:relative;flex:0 0 188px;background:#050506"><img src="tavascan.webp" alt="${esc(C.name || 'Fahrzeug')}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 50%;display:block">
 <div style="position:absolute;left:14px;top:12px;display:flex;flex-direction:column;gap:4px"><b style="font-size:17px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7)">${esc(C.name || 'Fahrzeug')}</b></div>
 <span class="pill" style="position:absolute;left:14px;bottom:12px;background:${pill[1]};color:${pill[2]};backdrop-filter:blur(6px)">${pill[0]}</span></div>
 <div style="padding:0 16px 14px;display:flex;flex-direction:column;gap:10px;flex:1 1 0;min-height:0">
-<div style="display:flex;flex-direction:column;gap:5px"><div style="display:flex;align-items:baseline;gap:8px"><b class="num" style="font-size:26px">${shown > 0 || known ? `${fmt(shown, 0)} %` : '–'}</b><span class="k">Akku · Ziel ${fmt(C.target_soc, 0)} % · ${hint}</span></div>${slider}</div>
+<div style="display:flex;flex-direction:column;gap:5px"><div style="display:flex;align-items:baseline;gap:8px"><b class="num" style="font-size:26px">${known ? `${fmt(C.soc, 0)} %` : '–'}</b><span class="k">${known ? `Akku · Ziel ${fmt(C.target_soc, 0)} %` : 'Akkustand kommt, sobald das Fahrzeug verbunden ist'}</span></div>${bar}</div>
 <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${tile('Reichweite', C.range_km > 0 ? `${fmt(C.range_km, 0)} km` : '–', 'laut Fahrzeug')}${tile('Sitzung', W.session_kwh != null ? `${fmt(W.session_kwh, 1)} kWh` : '–', 'seit Anstecken')}${tile('Wallbox gesamt', W.total_kwh != null ? `${fmt(W.total_kwh, 0)} kWh` : '–', 'bisher geladen')}</div>
 </div></section>`;
 }
@@ -232,7 +226,7 @@ function settingsCard(S, U) {
 
 export function autoHtml(S, U) {
   return `<main style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:14px;padding:14px;box-sizing:border-box">
-<div style="flex:0 0 352px;display:flex;gap:14px;min-height:0">${carCard(S, U)}${settingsCard(S, U)}</div>
+<div style="flex:0 0 352px;display:flex;gap:14px;min-height:0">${carCard(S)}${settingsCard(S, U)}</div>
 ${previewCard(S)}</main>`;
 }
 
