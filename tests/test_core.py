@@ -467,3 +467,20 @@ def test_car_soc_validierung():
     assert validate({"car": {"soc_manual": None}}) == {"car": {"soc_manual": None}}
     with pytest.raises(ValueError):
         validate({"car": {"soc_manual": 101}})
+
+
+def test_wblimit_lernt_nach_wartezeit(tmp_path):
+    from app.wblimit import WbLimit, SETTLE_S
+    wl = WbLimit(tmp_path)
+
+    def snap(seen, price=20.0, sofort="off"):
+        return {"wallbox": {"plugged": True, "enabled": True, "max_current": seen,
+                            "ctl": {"max_strom": {"state": "16"}, "max_preis": {"state": "35"}, "sofort": {"state": sofort}}},
+                "price": {"now": price}}
+
+    assert wl.update(snap(10.7), now=0) is None                    # noch in der Wartezeit
+    assert wl.update(snap(10.7), now=SETTLE_S + 1) == 10.7         # gelernt
+    assert wl.update(snap(6.0, price=40.0), now=500) == 10.7       # Preis zu hoch: Sollwert niedrig, nichts lernen
+    assert WbLimit(tmp_path).cap == 10.7                           # bleibt gespeichert
+    wl.update(snap(16.0), now=1000)
+    assert wl.update(snap(16.0), now=1000 + SETTLE_S + 1) is None  # Limit wurde angehoben

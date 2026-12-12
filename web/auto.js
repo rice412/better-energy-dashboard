@@ -40,7 +40,8 @@ export function plan(S, now = Date.now()) {
   const limit = Number(ctl.max_preis?.state);
   const sofort = ctl.sofort?.state === 'on';
   const amps = Number(ctl.max_strom?.state);
-  const power = Math.min(MAX_KW, (Number.isFinite(amps) ? amps : 16) * LOAD_KW);
+  const wbCap = Number(W.limit_a) > 0 ? Number(W.limit_a) : Infinity; // Begrenzung durch die Wallbox selbst
+  const power = Math.min(MAX_KW, Math.min(Number.isFinite(amps) ? amps : 16, wbCap) * LOAD_KW);
   const cap = Number(C.battery_kwh) || 77;
   const target = Number(C.target_soc) || 80;
   const known = C.soc != null && C.soc > 0;
@@ -210,7 +211,9 @@ function settingsCard(S, U) {
   const autoOn = S.wallbox?.auto_on;
   const wbTiles = WB_FIELDS.map(([key, title, hint, , show]) => {
     const v = wbValue(U, S, key);
-    return v == null ? '' : stepTile('wb', key, title, hint, show(v), dis);
+    const lim = Number(S.wallbox?.limit_a);
+    const h = key === 'max_strom' && lim > 0 && lim < v ? `Wallbox max. ${fmt(lim, 1)} A (${fmt(lim * LOAD_KW, 1)} kW)` : hint;
+    return v == null ? '' : stepTile('wb', key, title, h, show(v), dis);
   });
   const carTiles = CAR_FIELDS.map(([key, title, hint, , , , show]) => {
     const v = carValue(U, S, key);
