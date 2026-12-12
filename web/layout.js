@@ -147,3 +147,26 @@ export const DEFAULT_LAYOUT = {
     ],
   },
 };
+
+// --- Eigene Layouts (aus settings.yaml, display.layout) -------------------------------------
+
+let custom = {};
+export function setCustomLayout(v) { custom = v && typeof v === 'object' ? v : {}; }
+
+/** Karten einer Seite: eigenes Layout, falls gespeichert (nicht leer), sonst Standard. */
+export function layoutFor(profile, page) {
+  const own = custom?.[profile]?.[page];
+  return Array.isArray(own) && own.length ? own : DEFAULT_LAYOUT[profile][page];
+}
+export const hasCustom = (profile, page) => { const o = custom?.[profile]?.[page]; return Array.isArray(o) && o.length > 0; };
+
+/** Seiten und Karten für den Editor. Muss zu app/settings.py (LAYOUT_PAGES) passen. */
+export const LAYOUT_PAGES = [
+  ['uebersicht', 'Übersicht', { 'kpi-netz': 'Netz', 'kpi-haus': 'Haus', 'kpi-pv': 'Solar', 'kpi-kosten': 'Kosten', fluss: 'Energiefluss', preis: 'Strompreis' }],
+  ['auto', 'Auto', { fahrzeug: 'Fahrzeug', laden: 'Ladeeinstellungen', vorschau: 'Ladevorschau' }],
+  ['wp-live', 'WP · Live', { status: 'Status', verlauf: 'Letzte 24 Stunden' }],
+  ['wp-stat', 'WP · Statistik', { k0: 'Strom gesamt', k1: 'Wärme gesamt', k2: 'Arbeitszahl', k3: 'Kompressorstarts', k4: 'Betriebsstunden', k5: 'Zusatzheizer', tage: 'Tagesverbrauch', strom: 'Wofür der Strom geht' }],
+  ['wp-ww', 'WP · Warmwasser', { tank: 'Speicher', einst: 'Einstellungen', vorschau: 'Vorschau' }],
+  ['wp-modi', 'WP · WW-Modi', { modus: 'Status', m0: 'Komfort', m1: 'Eco', m2: 'Eco+', m3: 'Sonstiges', m4: 'Hysterese' }],
+  ['wp-ctl', 'WP · Steuerung', { g0: 'Warmwasser', g1: 'Heizen', g2: 'Silentmodus', g3: 'Zusatzheizer' }],
+];

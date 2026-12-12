@@ -23,6 +23,8 @@ DEFAULTS: dict[str, Any] = {
         "theme": "nachtblau",
         "accent": "",
         "animations": True,
+        # Eigene Kartenanordnung: {tablet|phone: {seite: [{id, x, y, w, h}]}}. Leere Liste oder fehlend = Standard.
+        "layout": {},
     },
     "system": {
         "pv_kwp": 11.1,
@@ -177,6 +179,61 @@ def _merge(base: dict, patch: dict) -> dict:
     return out
 
 
+# Karten je Seite und Zeilen (Tablet) der Seite. Muss zu web/layout.js passen.
+LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
+    "uebersicht": (8, ("kpi-netz", "kpi-haus", "kpi-pv", "kpi-kosten", "fluss", "preis")),
+    "auto": (8, ("fahrzeug", "laden", "vorschau")),
+    "wp-live": (12, ("status", "verlauf")),
+    "wp-stat": (12, ("k0", "k1", "k2", "k3", "k4", "k5", "tage", "strom")),
+    "wp-ww": (12, ("tank", "einst", "vorschau")),
+    "wp-modi": (12, ("modus", "m0", "m1", "m2", "m3", "m4")),
+    "wp-ctl": (12, ("g0", "g1", "g2", "g3")),
+}
+LAYOUT_COLS = {"tablet": 12, "phone": 4}
+LAYOUT_PHONE_ROWS = 60
+
+
+def _layout(val: Any) -> dict:
+    """Prüft display.layout: Seiten, Karten-IDs, ganze Zahlen im Raster, keine Überlappung."""
+    if not isinstance(val, dict):
+        raise ValueError("layout: Objekt erwartet")
+    out: dict[str, dict] = {}
+    for profile, pages in val.items():
+        if profile not in LAYOUT_COLS or not isinstance(pages, dict):
+            raise ValueError("layout: tablet oder phone mit Seiten erwartet")
+        out[profile] = {}
+        for page, cards in pages.items():
+            if page not in LAYOUT_PAGES:
+                raise ValueError(f"layout: unbekannte Seite {str(page)[:30]}")
+            rows_t, ids = LAYOUT_PAGES[page]
+            if not isinstance(cards, list) or len(cards) > len(ids):
+                raise ValueError(f"layout.{page}: Liste von Karten erwartet")
+            cols = LAYOUT_COLS[profile]
+            rows = rows_t if profile == "tablet" else LAYOUT_PHONE_ROWS
+            seen: set[str] = set()
+            taken: set[tuple[int, int]] = set()
+            clean = []
+            for c in cards:
+                if not isinstance(c, dict) or set(c) != {"id", "x", "y", "w", "h"}:
+                    raise ValueError(f"layout.{page}: Karte braucht id, x, y, w, h")
+                if c["id"] not in ids or c["id"] in seen:
+                    raise ValueError(f"layout.{page}: unbekannte oder doppelte Karte")
+                vals = [c[k] for k in ("x", "y", "w", "h")]
+                if any(isinstance(v, bool) or not isinstance(v, int) for v in vals):
+                    raise ValueError(f"layout.{page}: ganze Zahlen erwartet")
+                x, y, w, h = vals
+                if x < 1 or y < 1 or w < 1 or h < 1 or x + w - 1 > cols or y + h - 1 > rows:
+                    raise ValueError(f"layout.{page}: Karte {c['id']} liegt außerhalb des Rasters")
+                cells = {(cx, cy) for cx in range(x, x + w) for cy in range(y, y + h)}
+                if cells & taken:
+                    raise ValueError(f"layout.{page}: Karten überlappen sich")
+                taken |= cells
+                seen.add(c["id"])
+                clean.append({"id": c["id"], "x": x, "y": y, "w": w, "h": h})
+            out[profile][page] = clean
+    return out
+
+
 def _num(v: Any, lo: float, hi: float, name: str) -> float:
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi:
         raise ValueError(f"{name}: Zahl zwischen {lo} und {hi} erwartet")
@@ -221,6 +278,8 @@ def validate(patch: Any) -> dict:
                     if not isinstance(val, str) or (val != "" and not _COLOR_RE.match(val)):
                         raise ValueError("accent: Farbe wie #5AA9FF oder leer")
                     clean[key] = val
+                elif key == "layout":
+                    clean[key] = _layout(val)
                 elif key == "animations":
                     if not isinstance(val, bool):
                         raise ValueError("animations: true oder false")

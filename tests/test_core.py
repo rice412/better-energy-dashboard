@@ -467,3 +467,24 @@ def test_wblimit_lernt_nach_wartezeit(tmp_path):
     assert WbLimit(tmp_path).cap == 10.7                           # bleibt gespeichert
     wl.update(snap(16.0), now=1000)
     assert wl.update(snap(16.0), now=1000 + SETTLE_S + 1) is None  # Limit wurde angehoben
+
+
+def test_layout_validierung():
+    ok = {"display": {"layout": {"tablet": {"auto": [
+        {"id": "fahrzeug", "x": 1, "y": 1, "w": 6, "h": 4}, {"id": "laden", "x": 7, "y": 1, "w": 6, "h": 4}]}}}}
+    assert validate(ok) == ok
+    assert validate({"display": {"layout": {"phone": {"auto": []}}}})["display"]["layout"]["phone"]["auto"] == []
+
+    def bad(cards, profile="tablet", page="auto"):
+        with pytest.raises(ValueError):
+            validate({"display": {"layout": {profile: {page: cards}}}})
+    c = lambda i, x, y, w, h: {"id": i, "x": x, "y": y, "w": w, "h": h}  # noqa: E731
+    bad([c("fahrzeug", 1, 1, 6, 4), c("laden", 6, 1, 4, 4)])           # überlappt
+    bad([c("fahrzeug", 10, 1, 4, 4)])                                   # zu breit
+    bad([c("fahrzeug", 1, 6, 4, 4)])                                    # zu tief (8 Zeilen)
+    bad([c("fahrzeug", 1, 1, 4, 4), c("fahrzeug", 5, 1, 4, 4)])         # doppelt
+    bad([c("gibtsnicht", 1, 1, 2, 2)])
+    bad([c("fahrzeug", 1, 1, 2.5, 2)])
+    bad([c("fahrzeug", 1, 1, 5, 2)], profile="phone")                   # Handy hat 4 Spalten
+    bad([], page="seite-x")
+    bad([c("fahrzeug", 1, 1, 2, 2)], profile="desktop")

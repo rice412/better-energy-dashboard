@@ -5,6 +5,8 @@ import { wpHtml } from './wp.js';
 import { controlAction } from './steuerung.js';
 import { autoAction } from './wwauto.js';
 import { settingsHtml } from './einstellungen.js';
+import { layoutAction, layoutPointer } from './layouteditor.js';
+import { setCustomLayout } from './layout.js';
 import { autoHtml, wbAction, carAction } from './auto.js';
 
 const DESIGN_W = 1280;
@@ -47,6 +49,7 @@ const $view = document.getElementById('view');
 const $stage = document.getElementById('stage');
 const $bottom = document.getElementById('bottom');
 let phone = false;
+ui.api = api;
 
 const route = () => {
   const r = (location.hash || '').replace(/^#\/?/, '');
@@ -231,6 +234,7 @@ $view.addEventListener('click', (e) => {
   }
   if (kind === 'settab') { ui.setTab = id; try { localStorage.setItem('bed.settab', id); } catch { /* egal */ } }
   if (kind === 'theme') { setTheme(id); return; }
+  if (kind === 'le') { layoutAction(ui, id, a.dataset, draw); return; }
   if (kind === 'day') { ui.priceDay = id; ui.sel.price = null; }
   draw();
 });
@@ -238,13 +242,14 @@ $view.addEventListener('click', (e) => {
 // --- Einpassen auf das Display ----------------------------------------------
 function fit() {
   const now = isPhone();
-  if (now !== phone) { phone = now; document.documentElement.classList.toggle('phone', phone); }
+  if (now !== phone) { phone = now; ui.phoneView = phone; document.documentElement.classList.toggle('phone', phone); }
   if (phone) { $stage.style.left = ''; $stage.style.top = ''; $stage.style.transform = ''; draw(); return; }
   const s = Math.min(window.innerWidth / DESIGN_W, window.innerHeight / DESIGN_H);
   $stage.style.transform = `scale(${s})`;
   $stage.style.left = `${(window.innerWidth - DESIGN_W * s) / 2}px`;
   $stage.style.top = `${(window.innerHeight - DESIGN_H * s) / 2}px`;
 }
+layoutPointer(ui, $view, draw);
 window.addEventListener('resize', () => { fit(); draw(); });
 window.addEventListener('hashchange', draw);
 fit();
@@ -255,6 +260,7 @@ async function loadSettings() {
     const cfg = await (await fetch(api('api/settings'))).json();
     const d = cfg.display || {};
     ui.theme = d.theme || 'nachtblau';
+    setCustomLayout(d.layout);
     document.documentElement.dataset.theme = ui.theme;
     document.documentElement.style.setProperty('--accent', d.accent || '');
     if (!d.accent) document.documentElement.style.removeProperty('--accent');
