@@ -1,5 +1,5 @@
 import { esc, fmt } from './util.js';
-import { DEFAULT_LAYOUT, gridHtml as cardGrid } from './layout.js';
+import { layoutFor, gridHtml as cardGrid } from './layout.js';
 import { AX, axisOf, gridHtml, chip, tipHtml, tipRow } from './charts.js';
 import { controlHtml, controlNote, controlModal } from './steuerung.js';
 import { wwHtml } from './wwauto.js';
@@ -148,7 +148,7 @@ ${chart24(D, U)}
 
 function liveTab(S, U, profile) {
   const parts = liveParts(S, U);
-  return cardGrid(profile, DEFAULT_LAYOUT[profile]['wp-live'], (id) => parts[id] || '', { inner: true, rows: 12 });
+  return cardGrid(profile, layoutFor(profile, 'wp-live'), (id) => parts[id] || '', { inner: true, rows: 12 });
 }
 
 // --- Statistik ------------------------------------------------------------------------
@@ -237,7 +237,7 @@ ${daysChart(U.hpd, U)}
 
 function statTab(S, U, profile) {
   const parts = statParts(S, U);
-  return cardGrid(profile, DEFAULT_LAYOUT[profile]['wp-stat'], (id) => parts[id] || '', { inner: true, rows: 12 });
+  return cardGrid(profile, layoutFor(profile, 'wp-stat'), (id) => parts[id] || '', { inner: true, rows: 12 });
 }
 
 // --- Warmwasser -----------------------------------------------------------------------

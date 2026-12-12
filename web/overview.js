@@ -1,6 +1,6 @@
 import { fmt } from './util.js';
 import { flowHtml, flowListHtml, priceLevel } from './flow.js';
-import { DEFAULT_LAYOUT, gridHtml } from './layout.js';
+import { layoutFor, gridHtml } from './layout.js';
 import { priceChartCard } from './pricechart.js';
 
 function kpis(S) {
@@ -42,7 +42,7 @@ const CARDS = {
 };
 
 export function overviewHtml(S, H, U, profile = 'tablet') {
-  const cards = DEFAULT_LAYOUT[profile].uebersicht;
+  const cards = layoutFor(profile, 'uebersicht');
   return gridHtml(profile, cards, (id, ctx) => {
     const f = CARDS[id];
     if (!f) return '';

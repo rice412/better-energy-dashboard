@@ -1,4 +1,4 @@
-import { DEFAULT_LAYOUT, gridHtml } from './layout.js';
+import { layoutFor, gridHtml } from './layout.js';
 import { esc, fmt } from './util.js';
 import { clock } from './charts.js';
 
@@ -226,7 +226,7 @@ function settingsCard(S, U, ctx = {}) {
 }
 
 export function autoHtml(S, U, profile = 'tablet') {
-  return gridHtml(profile, DEFAULT_LAYOUT[profile].auto, (id, ctx) => {
+  return gridHtml(profile, layoutFor(profile, 'auto'), (id, ctx) => {
     if (id === 'fahrzeug') return carCard(S, U, ctx);
     if (id === 'laden') return settingsCard(S, U, ctx);
     if (id === 'vorschau') return previewCard(S, ctx);
