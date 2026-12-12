@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.10.1
+
+- **Auto auf dem Smartphone.** Fahrzeug, Ladeeinstellungen (Plus und Minus in zwei Spalten) und Ladevorschau stehen untereinander und scrollen. Auf dem Tablet sieht die Seite aus wie bisher, die Karten sitzen jetzt auf dem Raster (Fahrzeug etwas breiter, Ladeeinstellungen etwas schmaler).
+- Auf dem Smartphone wachsen Karten mit ihrem Inhalt, wenn die Rasterhöhe nicht reicht.
+
 ## 0.10.0
 
 - **Raster-Layout als Grundlage für ein frei einstellbares Layout.** Die Übersicht besteht jetzt aus Karten (4 Kennzahlen, Energiefluss, Preisdiagramm), die auf einem Raster sitzen. Auf dem Tablet sieht sie aus wie bisher. Später kommen weitere Seiten und ein Editor zum Verschieben und Vergrößern der Karten dazu.
