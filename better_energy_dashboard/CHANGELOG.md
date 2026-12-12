@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.9.1
+
+- **Akkustand per Schieberegler** auf der Seite Auto (Karte des Fahrzeugs): Den Wert aus dem Fahrzeug einstellen, er wird gespeichert (`car.soc_manual`). Beim Laden rechnet die App die über die Wallbox geladene Energie dazu (90 % Wirkungsgrad, Akkugröße aus den Einstellungen) und zeigt den geschätzten Stand. Die Ladevorschau nutzt diesen Wert. Ein erneutes Einstellen setzt den Ausgangswert neu.
+- Der Wallbox-Zählerstand wird jetzt mit einer Nachkommastelle verarbeitet.
+
 ## 0.9.0
 
 - **Einstellungen mit Untermenü:** Oben steht eine Leiste für die Bereiche (jetzt: Themes), weitere folgen.
