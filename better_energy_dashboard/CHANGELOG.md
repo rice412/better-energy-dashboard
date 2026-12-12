@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.14.2
+
+- **Energiefluss-Editor: jede Leitung ist direkt antippbar.** Eine Leitung antippen wählt sie aus (gestrichelt hervorgehoben), danach lässt sie sich selbst führen, ändern oder auf automatisch zurücksetzen. Das Antippen des Elements funktioniert weiterhin. Wo mehrere Leitungen dieselbe Strecke teilen, wählt der Tipp die oberste; dann einfach näher am Element tippen oder das Element selbst antippen.
+
 ## 0.14.1
 
 - **Autoseite: zurück auf den Stand vor 0.12.0.** Ladevorschau wieder mit einem Diagramm, keine eigenen Ladewerte für morgen mehr und keine automatische Übernahme um Mitternacht. Bereits gespeicherte Werte für morgen werden ignoriert.
