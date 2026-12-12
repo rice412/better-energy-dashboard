@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.15.3
+
+- **Preisgrenze (Auto) lässt sich in 1-ct-Schritten ändern** statt in 0,5 ct.
+
 ## 0.15.2
 
 - **Editor „Elemente anordnen“ zeigt jetzt das echte Bild:** Bei Auto > Ladeeinstellungen sind die Kacheln im Start-Layout nicht mehr über die ganze Kartenhöhe gestreckt, sondern lassen unten wie in der Karte selbst Platz frei.
