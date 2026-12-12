@@ -1,4 +1,5 @@
 import { layoutFor, gridHtml } from './layout.js';
+import { innerGrid } from './inner.js';
 import { esc, fmt } from './util.js';
 
 // Reiter "Warmwasser": großes Vorschau-Diagramm (Strompreis und geplante Boost-Zeiten) mit Schalter und Einstellwerten.
@@ -127,15 +128,25 @@ function tankCard(S, U, ctx = {}) {
   if (H.ww_charging) pill = ['Heizt gerade · Warmwasser', 'rgba(61,214,140,.14)', GREEN];
   else pill = ['Speicher lädt nicht', 'var(--tile)', 'var(--mute)'];
   const tile = (label, value, sub) => `<div class="tile"><span class="k">${label}</span><b class="num" style="font-size:18px">${value}</b><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</span></div>`;
-  return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px;padding:0;overflow:hidden">
-<div style="position:relative;flex:0 0 138px;background:#050506;display:flex;align-items:center;justify-content:${ctx.phone ? 'flex-end;padding-right:24px' : 'center'}"><div style="height:130px">${tankSvg(temp, base, boost, !!H.ww_charging)}</div>
+  const tp = {
+    bild: `<div style="position:relative;flex:0 0 138px;background:#050506;display:flex;align-items:center;justify-content:${ctx.phone ? 'flex-end;padding-right:24px' : 'center'}"><div style="height:130px">${tankSvg(temp, base, boost, !!H.ww_charging)}</div>
 <div style="position:absolute;left:14px;top:12px"><b style="font-size:17px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7)">Warmwasserspeicher</b></div>
-<span class="pill" style="position:absolute;left:14px;bottom:12px;background:${pill[1]};color:${pill[2]};backdrop-filter:blur(6px)">${pill[0]}</span></div>
+<span class="pill" style="position:absolute;left:14px;bottom:12px;background:${pill[1]};color:${pill[2]};backdrop-filter:blur(6px)">${pill[0]}</span></div>`,
+    akku: `<div style="display:flex;flex-direction:column;gap:5px"><div style="display:flex;align-items:baseline;gap:8px"><b class="num" style="font-size:26px">${deg(temp)}</b><span class="k">Speicher (TW1) · Soll ${H.ww_setpoint == null ? '–' : `${fmt(H.ww_setpoint, 0)} °C`}</span></div>
+<div style="position:relative;height:6px;border-radius:3px;background:var(--track);overflow:visible"><i style="display:block;height:100%;width:${pct.toFixed(1)}%;border-radius:3px;background:${GREEN}"></i><b style="position:absolute;left:${mark.toFixed(1)}%;top:-3px;width:2px;height:12px;background:var(--text);opacity:.6" title="Normal ${fmt(base, 0)} °C"></b></div></div>`,
+    intern: tile('Intern', deg(H.ww_temp_internal), 'Temperatur im Gerät'),
+    zusatz: tile('Zusatzheizer', H.aux ? esc(H.aux) : '–', 'Heizstab'),
+    strom: tile('Strom Warmwasser', H.energy?.ww == null ? '–' : `${fmt(H.energy.ww, 0)} kWh`, 'Kompressor, gesamt'),
+  };
+  tp.temp = tp.akku;
+  delete tp.akku;
+  const own = innerGrid('wp-ww.tank', tp, ctx);
+  return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px;padding:0;overflow:hidden">
+${own || `${tp.bild}
 <div style="padding:0 16px 12px;display:flex;flex-direction:column;gap:8px;flex:1 1 0;min-height:0">
-<div style="display:flex;flex-direction:column;gap:5px"><div style="display:flex;align-items:baseline;gap:8px"><b class="num" style="font-size:26px">${deg(temp)}</b><span class="k">Speicher (TW1) · Soll ${H.ww_setpoint == null ? '–' : `${fmt(H.ww_setpoint, 0)} °C`}</span></div>
-<div style="position:relative;height:6px;border-radius:3px;background:var(--track);overflow:visible"><i style="display:block;height:100%;width:${pct.toFixed(1)}%;border-radius:3px;background:${GREEN}"></i><b style="position:absolute;left:${mark.toFixed(1)}%;top:-3px;width:2px;height:12px;background:var(--text);opacity:.6" title="Normal ${fmt(base, 0)} °C"></b></div></div>
-<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${tile('Intern', deg(H.ww_temp_internal), 'Temperatur im Gerät')}${tile('Zusatzheizer', H.aux ? esc(H.aux) : '–', 'Heizstab')}${tile('Strom Warmwasser', H.energy?.ww == null ? '–' : `${fmt(H.energy.ww, 0)} kWh`, 'Kompressor, gesamt')}</div>
-</div></section>`;
+${tp.temp}
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${tp.intern}${tp.zusatz}${tp.strom}</div>
+</div>`}</section>`;
 }
 
 function settingsCard(S, U, ctx = {}) {
@@ -154,17 +165,20 @@ function settingsCard(S, U, ctx = {}) {
         : '<span class="pill" style="background:var(--tile);color:var(--mute)">Automatik aus</span>';
   const sw = `<button type="button" data-act="ww:toggle" ${dis} role="switch" aria-checked="${on}" aria-label="Warmwasser-Automatik" style="flex:none;width:52px;height:30px;border-radius:15px;border:0;padding:3px;display:flex;align-items:center;justify-content:${on ? 'flex-end' : 'flex-start'};background:${on ? 'var(--accent)' : 'var(--track)'}"><i style="width:24px;height:24px;border-radius:50%;background:#fff;display:block"></i></button>`;
   const sb = 'justify-content:center;padding:0;border-radius:10px;width:34px;height:34px;font-size:19px;color:var(--text)';
-  const tiles = FIELDS.map(([key, title, hint, , , , show]) => `<div style="display:flex;flex-direction:column;gap:4px;min-width:0;padding:8px 10px;border-radius:12px;background:var(--tile)">
+  const tileList = FIELDS.map(([key, title, hint, , , , show]) => `<div style="display:flex;flex-direction:column;gap:4px;min-width:0;padding:8px 10px;border-radius:12px;background:var(--tile)">
 <span style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${title}</span>
 <div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><button type="button" class="nav3d" data-act="ww:step" data-key="${key}" data-dir="-1" ${dis} aria-label="${title} weniger" style="${sb}">−</button><span class="num" style="font-size:16px;text-align:center">${show(Number(val(key)))}</span><button type="button" class="nav3d" data-act="ww:step" data-key="${key}" data-dir="1" ${dis} aria-label="${title} mehr" style="${sb}">+</button></div>
-<span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${hint}</span></div>`).join('');
+<span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${hint}</span></div>`);
   const err = A.error ? `<span style="font-size:12px;color:#EF5350">Nicht gesetzt: ${esc(A.error)}</span>` : '';
   const ctlErr = U.wwErr && Date.now() - U.wwErr.at < 15000 ? `<span style="font-size:12px;color:#EF5350">Nicht gespeichert: ${esc(U.wwErr.text)}</span>` : '';
   const reason = on && A.reason ? esc(A.reason) + (A.hold_left ? ` · Umschalten frühestens in ${A.hold_left} min` : '') : 'Aus: die Solltemperatur bleibt, wie sie ist';
+  const parts = { kopf: `<div style="display:flex;align-items:center;gap:12px"><span class="lbl">Warmwasser-Einstellungen</span>${pill}${err}${ctlErr}<span class="k" style="margin-left:auto">Gelten sofort</span></div>`, schalter: `<div style="display:flex;align-items:center;gap:12px">${sw}<div style="display:flex;flex-direction:column;min-width:0"><b style="font-size:14px">Warmwasser nach Strompreis</b><span class="k">${reason}</span></div></div>` };
+  tileList.forEach((t, i) => { parts[`t${i}`] = t; });
+  const own = innerGrid('wp-ww.einst', parts, ctx);
   return `<section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px">
-<div style="display:flex;align-items:center;gap:12px"><span class="lbl">Warmwasser-Einstellungen</span>${pill}${err}${ctlErr}<span class="k" style="margin-left:auto">Gelten sofort</span></div>
-<div style="display:flex;align-items:center;gap:12px">${sw}<div style="display:flex;flex-direction:column;min-width:0"><b style="font-size:14px">Warmwasser nach Strompreis</b><span class="k">${reason}</span></div></div>
-<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${tiles}</div>
+${own || `${parts.kopf}
+${parts.schalter}
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${tileList.join('')}</div>`}
 </section>`;
 }
 
@@ -185,11 +199,19 @@ function previewCard(S, U, ctx = {}) {
   const rule = `${hours > 0 ? `heizt in den günstigsten ${fmt(hours, 1)} h je Tag und ` : 'heizt '}in allen Zeiten bis ${fmt(Number(val('limit_ct')), 1)} ct${Number(val('pv_surplus_w')) > 0 ? ` oder bei Einspeisung ab ${fmt(Number(val('pv_surplus_w')) / 1000, 2)} kW` : ''}`;
   const pvTom = S.energy?.pv_forecast_tomorrow;
   const dot = (c) => `<i style="width:9px;height:9px;border-radius:3px;background:${c}"></i>`;
+  const chartHtml = chart(rows, A, Number(val('limit_ct')), Number(val('boost_temp')), Number(val('base_temp')), on);
+  const parts = {
+    kopf: `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="lbl">Warmwasservorschau · heute und morgen</span>${on ? '' : '<span class="pill" style="background:rgba(245,183,59,.14);color:#F5B73B">Automatik aus: nur Vorschau</span>'}<span class="k" style="margin-left:auto;${ctx.phone ? 'flex:1 1 100%' : ''}">${rule}${pvTom != null ? ` · PV-Prognose morgen ${fmt(pvTom, 1)} kWh` : ''}</span></div>`,
+    zeile: `<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--soft)"><b style="color:${GREEN}">Heute noch: ${todayTxt}</b><span>Morgen: ${tomTxt}</span></div>`,
+    diagramm: `<div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column">${chartHtml}</div>`,
+    legende: `<div style="display:flex;gap:${ctx.phone ? 10 : 16}px;font-size:11px;color:var(--soft);align-items:center;flex-wrap:wrap"><span style="display:flex;align-items:center;gap:5px">${dot(GREEN)}günstigste Stunden</span><span style="display:flex;align-items:center;gap:5px">${dot('rgba(61,214,140,.55)')}unter Preisgrenze</span><span style="display:flex;align-items:center;gap:5px">${dot('#3A4757')}kein Heizen</span><span class="k" style="margin-left:auto;${ctx.phone ? 'flex:1 1 100%' : ''}">Streifen „Soll“: ${fmt(Number(val('boost_temp')), 0)} °C beim Heizen (hell), sonst ${fmt(Number(val('base_temp')), 0)} °C · PV-Überschuss und Umschaltsperre nicht eingerechnet</span></div>`,
+  };
+  const own = innerGrid('wp-ww.vorschau', parts, ctx);
   return `<section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:6px">
-<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="lbl">Warmwasservorschau · heute und morgen</span>${on ? '' : '<span class="pill" style="background:rgba(245,183,59,.14);color:#F5B73B">Automatik aus: nur Vorschau</span>'}<span class="k" style="margin-left:auto;${ctx.phone ? 'flex:1 1 100%' : ''}">${rule}${pvTom != null ? ` · PV-Prognose morgen ${fmt(pvTom, 1)} kWh` : ''}</span></div>
-<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--soft)"><b style="color:${GREEN}">Heute noch: ${todayTxt}</b><span>Morgen: ${tomTxt}</span></div>
-${chart(rows, A, Number(val('limit_ct')), Number(val('boost_temp')), Number(val('base_temp')), on)}
-<div style="display:flex;gap:${ctx.phone ? 10 : 16}px;font-size:11px;color:var(--soft);align-items:center;flex-wrap:wrap"><span style="display:flex;align-items:center;gap:5px">${dot(GREEN)}günstigste Stunden</span><span style="display:flex;align-items:center;gap:5px">${dot('rgba(61,214,140,.55)')}unter Preisgrenze</span><span style="display:flex;align-items:center;gap:5px">${dot('#3A4757')}kein Heizen</span><span class="k" style="margin-left:auto;${ctx.phone ? 'flex:1 1 100%' : ''}">Streifen „Soll“: ${fmt(Number(val('boost_temp')), 0)} °C beim Heizen (hell), sonst ${fmt(Number(val('base_temp')), 0)} °C · PV-Überschuss und Umschaltsperre nicht eingerechnet</span></div>
+${own || `${parts.kopf}
+${parts.zeile}
+${chartHtml}
+${parts.legende}`}
 </section>`;
 }
 

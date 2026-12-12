@@ -2,6 +2,7 @@ import { fmt } from './util.js';
 import { flowGridHtml, flowListHtml, flowNodes, priceLevel } from './flow.js';
 import { layoutFor, gridHtml } from './layout.js';
 import { priceChartCard } from './pricechart.js';
+import { innerGrid } from './inner.js';
 
 function kpis(S) {
   const E = S.energy || {};
@@ -18,7 +19,13 @@ const KPI_ORDER = { 'kpi-netz': 0, 'kpi-haus': 1, 'kpi-pv': 2, 'kpi-kosten': 3 }
 function kpiCard(S, id, ctx) {
   const k = kpis(S)[KPI_ORDER[id]];
   const pad = ctx.phone ? ';padding:8px 12px;justify-content:center' : '';
-  return `<div class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;border-top:3px solid ${k.color}${pad}"><span class="lbl">${k.label}</span><div style="display:flex;align-items:baseline;gap:5px"><span class="num" style="font-size:${ctx.phone ? 22 : 26}px">${k.value}</span><span style="font-size:13px;color:var(--mute)">${k.unit}</span></div><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${k.sub}</span></div>`;
+  const parts = {
+    label: `<span class="lbl">${k.label}</span>`,
+    wert: `<div style="display:flex;align-items:baseline;gap:5px"><span class="num" style="font-size:${ctx.phone ? 22 : 26}px">${k.value}</span><span style="font-size:13px;color:var(--mute)">${k.unit}</span></div>`,
+    sub: `<span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${k.sub}</span>`,
+  };
+  const own = innerGrid(`uebersicht.${id}`, parts, ctx, 4);
+  return `<div class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;border-top:3px solid ${k.color}${pad}">${own || `${parts.label}${parts.wert}${parts.sub}`}</div>`;
 }
 
 function flowCard(S, ctx) {
@@ -30,6 +37,8 @@ function flowCard(S, ctx) {
     return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:6px;padding:12px 14px">${head}${flowListHtml(S)}</section>`;
   }
   const W = Math.max(200, ctx.w - 32), H = Math.max(120, ctx.h - 28 - 34 - 8);
+  const own = innerGrid('uebersicht.fluss', { kopf: head, diagramm: (z) => { const w = Math.max(120, z.w), h = Math.max(80, z.h); return `<div style="flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center"><div style="width:${w}px;height:${h}px;position:relative">${flowGridHtml(S, w, h, flowNodes(w, h))}</div></div>`; } }, ctx);
+  if (own) return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px">${own}</section>`;
   return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px">${head}
 <div style="flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center"><div style="width:${W}px;height:${H}px;position:relative">${flowGridHtml(S, W, H, flowNodes(W, H))}</div></div></section>`;
 }
