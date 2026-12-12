@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.14.1
+
+- **Autoseite: zurück auf den Stand vor 0.12.0.** Ladevorschau wieder mit einem Diagramm, keine eigenen Ladewerte für morgen mehr und keine automatische Übernahme um Mitternacht. Bereits gespeicherte Werte für morgen werden ignoriert.
+
 ## 0.14.0
 
 - **Energiefluss: Leitungen selbst führen.** Im Layout-Editor (Energiefluss > Elemente anordnen) ein Element antippen und „Leitung selbst führen" wählen. Die Eckpunkte der Leitung erscheinen als grüne Punkte, die du ziehen kannst. „+ Punkt" fügt einen weiteren Punkt ein, „Punkt entfernen" löscht den gewählten, „Automatisch" stellt die automatische Führung wieder her. Die Leitung läuft rechtwinklig durch alle Punkte (bis zu 8 pro Leitung).
