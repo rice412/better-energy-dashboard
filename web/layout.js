@@ -96,6 +96,7 @@ export const DEFAULT_LAYOUT = {
       { id: 'g2', x: 5, y: 7, w: 4, h: 6 },
       { id: 'g3', x: 9, y: 1, w: 4, h: 12 },
     ],
+    'einst-themes': [{ id: 'design', x: 1, y: 1, w: 12, h: 8 }],
     auto: [
       { id: 'fahrzeug', x: 1, y: 1, w: 5, h: 4 },
       { id: 'laden', x: 6, y: 1, w: 7, h: 4 },
@@ -140,6 +141,7 @@ export const DEFAULT_LAYOUT = {
       { id: 'g2', x: 1, y: 3, w: 4, h: 1 },
       { id: 'g3', x: 1, y: 4, w: 4, h: 1 },
     ],
+    'einst-themes': [{ id: 'design', x: 1, y: 1, w: 4, h: 10 }],
     auto: [
       { id: 'fahrzeug', x: 1, y: 1, w: 4, h: 4 },
       { id: 'laden', x: 1, y: 5, w: 4, h: 6 },
@@ -169,6 +171,7 @@ export const LAYOUT_PAGES = [
   ['wp-ww', 'WP · Warmwasser', { tank: 'Speicher', einst: 'Einstellungen', vorschau: 'Vorschau' }],
   ['wp-modi', 'WP · WW-Modi', { modus: 'Status', m0: 'Komfort', m1: 'Eco', m2: 'Eco+', m3: 'Sonstiges', m4: 'Hysterese' }],
   ['wp-ctl', 'WP · Steuerung', { g0: 'Warmwasser', g1: 'Heizen', g2: 'Silentmodus', g3: 'Zusatzheizer' }],
+  ['einst-themes', 'Einstellungen · Themes', { design: 'Design' }],
 ];
 
 /** Größe einer Karte in px (Tablet oder Handy) laut Layout. Für den Editor der Energiefluss-Elemente. */

@@ -109,3 +109,6 @@ html.phone #top { padding-top: env(safe-area-inset-top); }
 
 /* Smartphone: Karten richten sich nach ihrem Inhalt, die Rasterhöhe ist nur die Mindesthöhe. */
 html.phone [data-card] > * { flex: 1 0 auto !important; }
+
+/* Elemente in frei angeordneten Karten füllen ihre Rasterfläche */
+[data-part] > * { flex: 1 1 auto !important; min-height: 0 !important; min-width: 0; }

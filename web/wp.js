@@ -1,5 +1,6 @@
 import { esc, fmt } from './util.js';
 import { layoutFor, gridHtml as cardGrid } from './layout.js';
+import { innerGrid } from './inner.js';
 import { AX, axisOf, gridHtml, chip, tipHtml, tipRow } from './charts.js';
 import { controlHtml, controlNote, controlModal } from './steuerung.js';
 import { wwHtml } from './wwauto.js';
@@ -109,7 +110,7 @@ function pill(H) {
   return `<span class="pill" style="margin-left:auto;background:${running ? 'rgba(61,214,140,.14)' : 'rgba(255,255,255,.06)'};color:${running ? COP : 'var(--soft)'};font-size:12px;padding:6px 12px">${txt}</span>`;
 }
 
-function liveParts(S, U) {
+function liveParts(S, U, ctx = {}) {
   const H = S.hp;
   const D = U.hp24;
   const pw = (D?.power || []).filter((v) => v != null);
@@ -122,33 +123,51 @@ function liveParts(S, U) {
     ['Strom 24 h', kwh(sum, 1)],
     ['Vorlauf max.', flowMax.length ? deg(Math.max(...flowMax)) : '–'],
     ['Außen min. / max.', outs.length ? `${fmt(Math.min(...outs), 0)} / ${fmt(Math.max(...outs), 0)} °C` : '–'],
-  ].map(([k, v]) => `<div class="tile"><span class="k">${k}</span><span class="num" style="font-size:17px">${v}</span></div>`).join('');
+  ];
   const err = H.last_error ? `<div style="padding:8px 12px;border-radius:10px;background:rgba(245,183,59,.1);color:${AUX};font-size:12px;line-height:1.4"><b>Letzter Fehler:</b> ${esc(H.last_error)}</div>` : '';
-  const status = `<section class="card" style="flex:1 1 0;display:flex;flex-direction:column;gap:10px;min-height:0">
-<div style="display:flex;align-items:center"><span class="lbl">Status jetzt</span><span class="k" style="margin-left:auto">${H.compressor != null ? `Drehzahl ${fmt(H.compressor, 0)} %` : ''}</span></div>
-<div style="display:flex;align-items:center;gap:16px;border-radius:12px;padding:6px 12px;background:radial-gradient(ellipse at 30% 50%,rgba(255,122,89,.14),rgba(255,122,89,0) 70%)">
+  const kpiTile = (k, v) => `<div class="tile"><span class="k">${k}</span><span class="num" style="font-size:17px">${v}</span></div>`;
+  const sp = {
+    kopf: `<div style="display:flex;align-items:center"><span class="lbl">Status jetzt</span><span class="k" style="margin-left:auto">${H.compressor != null ? `Drehzahl ${fmt(H.compressor, 0)} %` : ''}</span></div>`,
+    figur: `<div style="display:flex;align-items:center;gap:16px;border-radius:12px;padding:6px 12px;background:radial-gradient(ellipse at 30% 50%,rgba(255,122,89,.14),rgba(255,122,89,0) 70%)">
 ${unitFigure(H, U.hpPhoto)}
 <div style="display:flex;flex-direction:column"><span class="k">Kompressorleistung</span><span><b class="num" style="font-size:36px">${H.power == null ? '–' : fmt(H.power / 1000, 2)}</b> <span style="font-size:14px;color:var(--soft)">kW</span></span><span class="k">${H.delta_t != null ? `Spreizung ${fmt(H.delta_t, 1)} K` : ''}</span></div>
-</div>
+</div>`,
+    vorlauf: tile('Vorlauf', deg(H.flow_temp), 'Heizkreis'),
+    ruecklauf: tile('Rücklauf', deg(H.return_temp), 'Heizkreis'),
+    aussen: tile('Außentemperatur', deg(H.outdoor_temp), ''),
+    ww: tile('Warmwasser', deg(H.ww_temp), H.ww_setpoint != null ? `Soll ${fmt(H.ww_setpoint, 0)} °C${H.ww_charging ? ' · lädt' : ''}` : ''),
+    heiz: tile('Heizbetrieb', H.heating_active == null ? '–' : H.heating_active ? 'aktiv' : 'aus', H.silent ? `Silentmodus ${esc(H.silent)}` : ''),
+    zusatz: tile('Zusatzheizer', H.aux ? esc(H.aux) : '–', ''),
+    fehler: err,
+  };
+  const ownS = innerGrid('wp-live.status', sp, ctx);
+  const status = `<section class="card" style="flex:1 1 0;display:flex;flex-direction:column;gap:10px;min-height:0">
+${ownS || `${sp.kopf}
+${sp.figur}
 <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-${tile('Vorlauf', deg(H.flow_temp), 'Heizkreis')}${tile('Rücklauf', deg(H.return_temp), 'Heizkreis')}
-${tile('Außentemperatur', deg(H.outdoor_temp), '')}${tile('Warmwasser', deg(H.ww_temp), H.ww_setpoint != null ? `Soll ${fmt(H.ww_setpoint, 0)} °C${H.ww_charging ? ' · lädt' : ''}` : '')}
-${tile('Heizbetrieb', H.heating_active == null ? '–' : H.heating_active ? 'aktiv' : 'aus', H.silent ? `Silentmodus ${esc(H.silent)}` : '')}${tile('Zusatzheizer', H.aux ? esc(H.aux) : '–', '')}
+${sp.vorlauf}${sp.ruecklauf}
+${sp.aussen}${sp.ww}
+${sp.heiz}${sp.zusatz}
 </div>
-${err}
+${sp.fehler}`}
 </section>`;
+  const vp = {
+    kopf: `<div style="display:flex;align-items:center"><span class="lbl">Letzte 24 Stunden</span><span class="k" style="margin-left:auto">Stundenmittel · antippen für Details</span></div>`,
+    k0: kpiTile(kpis[0][0], kpis[0][1]), k1: kpiTile(kpis[1][0], kpis[1][1]), k2: kpiTile(kpis[2][0], kpis[2][1]), k3: kpiTile(kpis[3][0], kpis[3][1]),
+    diagramm: chart24(D, U),
+  };
+  const ownV = innerGrid('wp-live.verlauf', vp, ctx);
   const verlauf = `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px;min-height:0">
-<div style="display:flex;align-items:center"><span class="lbl">Letzte 24 Stunden</span><span class="k" style="margin-left:auto">Stundenmittel · antippen für Details</span></div>
-<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">${kpis}</div>
-${chart24(D, U)}
+${ownV || `${vp.kopf}
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">${vp.k0}${vp.k1}${vp.k2}${vp.k3}</div>
+${vp.diagramm}`}
 </section>`;
   return { status, verlauf };
 }
 
 
 function liveTab(S, U, profile) {
-  const parts = liveParts(S, U);
-  return cardGrid(profile, layoutFor(profile, 'wp-live'), (id) => parts[id] || '', { inner: true, rows: 12 });
+  return cardGrid(profile, layoutFor(profile, 'wp-live'), (id, ctx) => liveParts(S, U, ctx)[id] || '', { inner: true, rows: 12 });
 }
 
 // --- Statistik ------------------------------------------------------------------------
