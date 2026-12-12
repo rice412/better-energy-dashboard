@@ -1,3 +1,4 @@
+import { DEFAULT_LAYOUT, gridHtml } from './layout.js';
 import { esc, fmt } from './util.js';
 import { clock } from './charts.js';
 
@@ -130,7 +131,7 @@ function chart(P) {
 <div style="position:relative;height:12px;margin:2px 0 0 34px">${ticks.join('')}</div>`;
 }
 
-function previewCard(S) {
+function previewCard(S, ctx = {}) {
   const P = plan(S);
   const C = S.car || {};
   const wins = windows(P);
@@ -145,16 +146,16 @@ function previewCard(S) {
   const cost = P.got > 0 ? `<span>Kosten ca. <b class="num" style="color:var(--text)">${fmt(P.cost, 2)} €</b></span>` : '';
   const when = wins.length ? `<span>Laden: ${wins.slice(0, 5).join(', ')}${wins.length > 5 ? ' …' : ''} Uhr</span>` : '';
   return `<section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:6px">
-<div style="display:flex;align-items:center;gap:12px"><span class="lbl">Ladevorschau bis zur Abfahrt</span>${assume}<span class="k" style="margin-left:auto">${P.sofort ? 'Sofortladen: lädt sofort' : `lädt mit ${fmt(P.power, 1)} kW in allen Zeiten bis ${Number.isFinite(P.limit) ? fmt(P.limit, 1) : '–'} ct`}${pvTom != null ? ` · PV-Prognose morgen ${fmt(pvTom, 1)} kWh` : ''}</span></div>
+<div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Ladevorschau bis zur Abfahrt</span>${assume}<span class="k" style="margin-left:auto">${P.sofort ? 'Sofortladen: lädt sofort' : `lädt mit ${fmt(P.power, 1)} kW in allen Zeiten bis ${Number.isFinite(P.limit) ? fmt(P.limit, 1) : '–'} ct`}${pvTom != null ? ` · PV-Prognose morgen ${fmt(pvTom, 1)} kWh` : ''}</span></div>
 <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--soft)"><b style="color:${ok ? GREEN : '#F5B73B'}">${esc(result)}</b>${cost}${when}</div>
 ${chart(P)}
-<div style="display:flex;gap:16px;font-size:11px;color:var(--soft);align-items:center"><span style="display:flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:3px;background:${GREEN}"></i>Laden geplant</span><span style="display:flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:3px;background:rgba(61,214,140,.28)"></i>günstig, nicht nötig</span><span style="display:flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:3px;background:#3A4757"></i>zu teuer</span><span class="k" style="margin-left:auto">PV-Überschuss und das Tibber-Bestpreisfenster kommen zusätzlich dazu und sind hier nicht eingerechnet.</span></div>
+<div style="display:flex;gap:4px 16px;flex-wrap:wrap;font-size:11px;color:var(--soft);align-items:center"><span style="display:flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:3px;background:${GREEN}"></i>Laden geplant</span><span style="display:flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:3px;background:rgba(61,214,140,.28)"></i>günstig, nicht nötig</span><span style="display:flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:3px;background:#3A4757"></i>zu teuer</span>${ctx.phone ? '' : '<span class="k" style="margin-left:auto">PV-Überschuss und das Tibber-Bestpreisfenster kommen zusätzlich dazu und sind hier nicht eingerechnet.</span>'}</div>
 </section>`;
 }
 
 // --- Fahrzeug -------------------------------------------------------------------------
 
-function carCard(S) {
+function carCard(S, U = {}, ctx = {}) {
   const W = S.wallbox || {}, C = S.car || {};
   const known = C.soc != null && C.soc > 0;
   const kw = S.power?.wallbox != null ? S.power.wallbox / 1000 : null;
@@ -165,8 +166,8 @@ function carCard(S) {
   else pill = ['Angesteckt · wartet auf günstigen Strom', 'rgba(245,183,59,.14)', '#F5B73B'];
   const bar = known ? `<div style="height:6px;border-radius:3px;background:var(--track);overflow:hidden"><i style="display:block;height:100%;width:${Math.min(100, C.soc)}%;background:${GREEN}"></i></div>` : '<div style="height:6px;border-radius:3px;background:var(--track)"></div>';
   const tile = (label, value, sub) => `<div class="tile"><span class="k">${label}</span><b class="num" style="font-size:18px">${value}</b><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</span></div>`;
-  return `<section class="card" style="flex:0 0 470px;display:flex;flex-direction:column;gap:10px;padding:0;overflow:hidden">
-<div style="position:relative;flex:0 0 188px;background:#050506"><img src="tavascan.webp" alt="${esc(C.name || 'Fahrzeug')}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 50%;display:block">
+  return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:10px;padding:0;overflow:hidden">
+<div style="position:relative;flex:0 0 ${ctx.phone ? 200 : 188}px;background:#050506"><img src="tavascan.webp" alt="${esc(C.name || 'Fahrzeug')}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 50%;display:block">
 <div style="position:absolute;left:14px;top:12px;display:flex;flex-direction:column;gap:4px"><b style="font-size:17px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7)">${esc(C.name || 'Fahrzeug')}</b></div>
 <span class="pill" style="position:absolute;left:14px;bottom:12px;background:${pill[1]};color:${pill[2]};backdrop-filter:blur(6px)">${pill[0]}</span></div>
 <div style="padding:0 16px 14px;display:flex;flex-direction:column;gap:10px;flex:1 1 0;min-height:0">
@@ -197,7 +198,7 @@ const wbValue = (U, S, key) => {
 };
 const carValue = (U, S, key) => (U.carDraft?.[key] != null ? U.carDraft[key] : S.car?.[key]);
 
-function settingsCard(S, U) {
+function settingsCard(S, U, ctx = {}) {
   const ctl = S.wallbox?.ctl || {};
   const locked = S.control?.enabled === false || !U.wsOpen;
   const dis = locked ? 'disabled' : '';
@@ -218,16 +219,19 @@ function settingsCard(S, U) {
   const err = U.ctlErr && Date.now() - U.ctlErr.at < 15000 ? `<span style="font-size:12px;color:#EF5350">Nicht gespeichert: ${esc(U.ctlErr.text)}</span>` : '';
   const status = autoOn === false ? '<span class="pill" style="background:rgba(239,83,80,.14);color:#EF5350">Automation ausgeschaltet</span>' : '<span class="pill" style="background:rgba(61,214,140,.14);color:#3DD68C">Automation läuft</span>';
   return `<section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px">
-<div style="display:flex;align-items:center;gap:12px"><span class="lbl">Ladeeinstellungen</span>${status}${err}<span class="k" style="margin-left:auto">Gelten sofort für die Lastmanagement-Automation</span></div>
+<div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Ladeeinstellungen</span>${status}${err}<span class="k" style="margin-left:auto">Gelten sofort für die Lastmanagement-Automation</span></div>
 <div style="display:flex;gap:28px;flex-wrap:wrap">${sw('aktiv', 'Lastmanagement', 'schaltet das automatische Laden')}${sw('sofort', 'Sofortladen', 'Preis egal, sofort mit voller Leistung')}</div>
-<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">${tiles}</div>
+<div style="display:grid;grid-template-columns:repeat(${ctx.phone ? 2 : 4},minmax(0,1fr));gap:8px">${tiles}</div>
 </section>`;
 }
 
-export function autoHtml(S, U) {
-  return `<main style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:14px;padding:14px;box-sizing:border-box">
-<div style="flex:0 0 352px;display:flex;gap:14px;min-height:0">${carCard(S)}${settingsCard(S, U)}</div>
-${previewCard(S)}</main>`;
+export function autoHtml(S, U, profile = 'tablet') {
+  return gridHtml(profile, DEFAULT_LAYOUT[profile].auto, (id, ctx) => {
+    if (id === 'fahrzeug') return carCard(S, U, ctx);
+    if (id === 'laden') return settingsCard(S, U, ctx);
+    if (id === 'vorschau') return previewCard(S, ctx);
+    return '';
+  });
 }
 
 // --- Bedienung ------------------------------------------------------------------------
