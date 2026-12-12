@@ -7,6 +7,7 @@ import { autoAction } from './wwauto.js';
 import { settingsHtml } from './einstellungen.js';
 import { layoutAction, layoutPointer } from './layouteditor.js';
 import { setCustomLayout } from './layout.js';
+import { setCustomFlow } from './flow.js';
 import { autoHtml, wbAction, carAction } from './auto.js';
 
 const DESIGN_W = 1280;
@@ -50,6 +51,7 @@ const $stage = document.getElementById('stage');
 const $bottom = document.getElementById('bottom');
 let phone = false;
 ui.api = api;
+window.__bedApi = api;
 
 const route = () => {
   const r = (location.hash || '').replace(/^#\/?/, '');
@@ -261,6 +263,7 @@ async function loadSettings() {
     const d = cfg.display || {};
     ui.theme = d.theme || 'nachtblau';
     setCustomLayout(d.layout);
+    setCustomFlow(d.flow);
     document.documentElement.dataset.theme = ui.theme;
     document.documentElement.style.setProperty('--accent', d.accent || '');
     if (!d.accent) document.documentElement.style.removeProperty('--accent');

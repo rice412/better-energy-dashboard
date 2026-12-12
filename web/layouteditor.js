@@ -1,7 +1,8 @@
 // Layout-Editor: Karten je Seite und Gerät verschieben, in der Größe ändern, ausblenden und wieder einblenden.
 // Gespeichert wird in settings.yaml (display.layout). Der Server prüft alles noch einmal.
 import { esc } from './util.js';
-import { DEFAULT_LAYOUT, LAYOUT_PAGES, TABLET, PHONE, hasCustom, layoutFor, pageRows, setCustomLayout } from './layout.js';
+import { DEFAULT_LAYOUT, LAYOUT_PAGES, TABLET, PHONE, cardPx, hasCustom, layoutFor, pageRows, setCustomLayout } from './layout.js';
+import { FLOW_COLS, FLOW_DEFAULT, FLOW_NODES, FLOW_ROWS, flowGridHtml, flowNodes, flowShape, hasCustomFlow, setCustomFlow } from './flow.js';
 
 const GAP = 6;
 const PHONE_MAX_ROWS = 60;
@@ -53,6 +54,7 @@ function freeSpot(le, g, id) {
 
 export function layoutEditorHtml(ui, phoneView) {
   const le = state(ui);
+  if (le.mode === 'flow') return flowEditorHtml(ui, le, phoneView);
   const g = geom(le, phoneView);
   const labels = pageInfo(le.page)[2];
   const seg = (items, cur, kind) => items.map(([id, label]) => `<button type="button" class="nav3d" data-act="le:${kind}" data-v="${id}" aria-pressed="${id === cur}" style="justify-content:center;height:34px;padding:0 12px;border-radius:10px;font-size:13px;${id === cur ? 'outline:2px solid var(--accent)' : ''}">${esc(label)}</button>`).join('');
@@ -62,7 +64,7 @@ export function layoutEditorHtml(ui, phoneView) {
   const cards = le.draft.map((c) => {
     const act = le.drag && le.drag.id === c.id;
     return `<div data-lec="${c.id}" style="position:absolute;left:${(c.x - 1) * (g.cw + GAP)}px;top:${(c.y - 1) * (g.ch + GAP)}px;width:${c.w * g.cw + (c.w - 1) * GAP}px;height:${c.h * g.ch + (c.h - 1) * GAP}px;box-sizing:border-box;border-radius:8px;background:var(--tile);border:2px solid ${act ? 'var(--accent)' : 'var(--line)'};touch-action:none;cursor:grab;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;color:var(--text);padding:2px;user-select:none">
-<span style="pointer-events:none;line-height:1.15">${esc(labels[c.id] || c.id)}</span>
+<span style="pointer-events:none;line-height:1.15">${esc(labels[c.id] || c.id)}</span>${c.id === 'fluss' && le.profile === 'tablet' ? `<button type="button" class="nav3d" data-act="le:flow" style="position:absolute;left:6px;bottom:6px;height:26px;padding:0 10px;border-radius:8px;font-size:11px">Elemente anordnen ▸</button>` : ''}
 <button type="button" data-act="le:rm" data-v="${c.id}" aria-label="Karte ausblenden" style="position:absolute;right:2px;top:2px;width:18px;height:18px;border-radius:9px;border:0;background:rgba(0,0,0,.35);color:#fff;font-size:11px;line-height:1;padding:0;cursor:pointer">✕</button>
 <span data-lers="${c.id}" style="position:absolute;right:0;bottom:0;width:20px;height:20px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 55%,var(--accent) 55%);border-bottom-right-radius:6px"></span></div>`;
   }).join('');
@@ -83,6 +85,53 @@ ${hiddenHtml}
 </section>`;
 }
 
+// --- Energiefluss: Elemente anordnen ----------------------------------------------------------
+
+function flowGeom(ui, phoneView) {
+  const px = cardPx('tablet', 'uebersicht', 'fluss') || { w: 600, h: 560 };
+  const W0 = Math.max(200, px.w - 32), H0 = Math.max(120, px.h - 28 - 34 - 8); // Fläche wie auf der Übersicht
+  const avail = phoneView ? window.innerWidth - 24 - 28 : 880;
+  const k = Math.min(1, avail / W0, 500 / H0);
+  return { W0, H0, k, W: Math.round(W0 * k), H: Math.round(H0 * k) };
+}
+
+function flowEditorHtml(ui, le, phoneView) {
+  if (!le.fdraft) le.fdraft = clone(flowNodes(flowGeom(ui, phoneView).W0, flowGeom(ui, phoneView).H0));
+  const g = flowGeom(ui, phoneView);
+  const cw = g.W0 / FLOW_COLS, ch = g.H0 / FLOW_ROWS;
+  const grid = `background-image:linear-gradient(to right,var(--line) 1px,transparent 1px),linear-gradient(to bottom,var(--line) 1px,transparent 1px);background-size:${cw}px ${ch}px`;
+  const hit = le.fdraft.map((n) => {
+    const act = le.drag && le.drag.id === n.id;
+    return `<div data-lfn="${n.id}" style="position:absolute;left:${(n.x - 1) * cw}px;top:${(n.y - 1) * ch}px;width:${n.w * cw}px;height:${n.h * ch}px;box-sizing:border-box;border:2px dashed ${act ? 'var(--accent)' : 'rgba(255,255,255,.28)'};border-radius:10px;background:rgba(0,0,0,.12);cursor:grab;touch-action:none;user-select:none">
+<span style="position:absolute;left:6px;top:4px;font-size:10px;font-weight:600;color:var(--text);background:rgba(0,0,0,.45);padding:1px 6px;border-radius:6px;pointer-events:none">${esc(FLOW_NODES[n.id])}</span>
+<button type="button" data-act="le:fnrm" data-v="${n.id}" aria-label="Element ausblenden" style="position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:10px;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:11px;padding:0;cursor:pointer;${n.id === 'haus' ? 'display:none' : ''}">✕</button>
+<span data-lfr="${n.id}" style="position:absolute;right:0;bottom:0;width:22px;height:22px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 55%,var(--accent) 55%)"></span></div>`;
+  }).join('');
+  const used = new Set(le.fdraft.map((n) => n.id));
+  const hidden = Object.keys(FLOW_NODES).filter((id) => !used.has(id));
+  const hiddenHtml = hidden.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="k">Ausgeblendet:</span>${hidden.map((id) => `<button type="button" class="nav3d" data-act="le:fnadd" data-v="${id}" style="height:30px;padding:0 10px;border-radius:9px;font-size:12px">+ ${esc(FLOW_NODES[id])}</button>`).join('')}</div>` : '';
+  const msg = le.msg ? `<span class="pill" style="background:${le.msg.ok ? 'rgba(61,214,140,.16)' : 'rgba(239,83,80,.18)'};color:${le.msg.ok ? '#3DD68C' : '#EF5350'}">${esc(le.msg.text)}</span>` : '';
+  const shape = flowShape(g.W0, g.H0);
+  return `<section class="card" style="flex:${phoneView ? '0 0 auto' : '1'};min-height:0;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:fback" style="height:32px;padding:0 12px;border-radius:10px;font-size:13px">‹ Zurück</button><span class="lbl">Energiefluss · Elemente anordnen</span>${msg}<span class="k" style="margin-left:auto">${hasCustomFlow() ? 'Eigene Anordnung aktiv' : `Standard (${shape === 'wide' ? 'breit' : 'hoch'})`}${le.fdirty ? ' · nicht gespeichert' : ''}</span></div>
+<div style="flex:1;min-height:0;overflow:auto"><div style="width:${g.W}px;height:${g.H}px;position:relative;border-radius:6px;background:var(--tile)"><div data-lfcanvas style="position:absolute;left:0;top:0;width:${g.W0}px;height:${g.H0}px;transform:scale(${g.k.toFixed(4)});transform-origin:0 0;${grid}">${flowGridHtml(ui.S || {}, g.W0, g.H0, le.fdraft)}<div style="position:absolute;inset:0">${hit}</div></div></div></div>
+${hiddenHtml}
+<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:fsave" style="height:38px;padding:0 18px;border-radius:11px;${le.fdirty ? 'outline:2px solid var(--accent)' : ''}">Speichern</button><button type="button" class="nav3d" data-act="le:freset" style="height:38px;padding:0 18px;border-radius:11px">Auf Standard zurücksetzen</button><span class="k">Elemente ziehen, Ecke unten rechts ändert die Größe. Die Leitungen folgen automatisch.</span></div>
+</section>`;
+}
+
+function flowFits(le, c, ignoreId) {
+  if (c.x < 1 || c.y < 1 || c.w < 1 || c.h < 1 || c.x + c.w - 1 > FLOW_COLS || c.y + c.h - 1 > FLOW_ROWS) return false;
+  return !le.fdraft.some((o) => o.id !== ignoreId && c.x < o.x + o.w && o.x < c.x + c.w && c.y < o.y + o.h && o.y < c.y + c.h);
+}
+
+async function putFlow(list) {
+  const r = await fetch(window.__bedApi('api/settings'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ display: { flow: list } }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : `Fehler ${r.status}`);
+  setCustomFlow(j.display?.flow);
+}
+
 async function put(ui, page, cards) {
   const le = ui.le;
   const body = { display: { layout: { [le.profile]: { [page]: cards } } } };
@@ -95,6 +144,30 @@ async function put(ui, page, cards) {
 export async function layoutAction(ui, id, d, draw) {
   const le = state(ui);
   le.msg = null;
+  if (id === 'flow') { le.mode = 'flow'; le.fdraft = null; le.fdirty = false; draw(); return; }
+  if (id === 'fback') { le.mode = null; le.fdraft = null; draw(); return; }
+  if (id === 'fnrm') { le.fdraft = le.fdraft.filter((n) => n.id !== d.v); le.fdirty = true; draw(); return; }
+  if (id === 'fnadd') {
+    const def = FLOW_DEFAULT.tall.find((n) => n.id === d.v) || { w: 3, h: 3 };
+    let spot = null;
+    for (let h = def.h; h >= 1 && !spot; h -= 1) {
+      for (let w = def.w; w >= 1 && !spot; w -= 1) {
+        for (let y = 1; y + h - 1 <= FLOW_ROWS && !spot; y += 1) {
+          for (let x = 1; x + w - 1 <= FLOW_COLS && !spot; x += 1) if (flowFits(le, { x, y, w, h }, d.v)) spot = { id: d.v, x, y, w, h };
+        }
+      }
+    }
+    if (spot) { le.fdraft.push(spot); le.fdirty = true; } else le.msg = { ok: false, text: 'Kein freier Platz, erst ein Element verkleinern' };
+    draw(); return;
+  }
+  if (id === 'fsave') {
+    try { await putFlow(le.fdraft); le.fdirty = false; le.msg = { ok: true, text: 'Gespeichert' }; } catch (e) { le.msg = { ok: false, text: String(e.message || e) }; }
+    draw(); return;
+  }
+  if (id === 'freset') {
+    try { await putFlow([]); le.fdraft = null; le.fdirty = false; le.msg = { ok: true, text: 'Standard wiederhergestellt' }; } catch (e) { le.msg = { ok: false, text: String(e.message || e) }; }
+    draw(); return;
+  }
   if (id === 'profile' || id === 'page') {
     if (id === 'profile') le.profile = d.v; else le.page = d.v;
     le.draft = null; le.dirty = false;
@@ -115,6 +188,32 @@ export async function layoutAction(ui, id, d, draw) {
 /** Ziehen und Größe ändern. Wird einmal von app.js an die Ansicht gehängt. */
 export function layoutPointer(ui, view, draw) {
   view.addEventListener('pointerdown', (e) => {
+    const fn = e.target.closest('[data-lfn]');
+    if (fn && !e.target.closest('[data-act]')) {
+      const le = state(ui);
+      const id = fn.dataset.lfn;
+      const c = le.fdraft?.find((o) => o.id === id);
+      const canvas = fn.closest('[data-lfcanvas]');
+      if (!c || !canvas) return;
+      const scale = canvas.getBoundingClientRect().width / canvas.offsetWidth || 1;
+      const fg = flowGeom(ui, ui.phoneView);
+      const step = { x: (fg.W0 / FLOW_COLS) * scale, y: (fg.H0 / FLOW_ROWS) * scale };
+      const size = !!e.target.closest('[data-lfr]');
+      e.preventDefault();
+      le.drag = { id };
+      const orig = { ...c };
+      const sx = e.clientX, sy = e.clientY;
+      const move = (ev) => {
+        const dx = Math.round((ev.clientX - sx) / step.x), dy = Math.round((ev.clientY - sy) / step.y);
+        const next = size ? { ...orig, w: orig.w + dx, h: orig.h + dy } : { ...orig, x: orig.x + dx, y: orig.y + dy };
+        const cur = le.fdraft.find((o) => o.id === id);
+        if (cur && (next.x !== cur.x || next.y !== cur.y || next.w !== cur.w || next.h !== cur.h) && flowFits(le, next, id)) { Object.assign(cur, next); le.fdirty = true; draw(); }
+      };
+      const up = () => { le.drag = null; window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); draw(); };
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+      draw();
+      return;
+    }
     const rs = e.target.closest('[data-lers]');
     const card = e.target.closest('[data-lec]');
     if (!card || e.target.closest('[data-act]')) return;
