@@ -35,27 +35,19 @@ const toTime = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
  * Preisgrenze (oder bei Sofortladen immer) mit voller Leistung geladen, bis das Ziel erreicht ist.
  * PV-Überschuss und das Tibber-Bestpreisfenster sind nicht vorberechnet, sie kommen zusätzlich dazu.
  */
-/** Werte eines Tages: heute = aktuelle Helfer, morgen = eigene Werte für morgen, sonst wie heute. */
-export function dayVals(S, day) {
-  const W = S.wallbox || {}, C = S.car || {}, ctl = W.ctl || {};
-  const T = day === 1 ? (C.tomorrow || {}) : {};
-  return {
-    limit: T.max_preis != null ? Number(T.max_preis) : Number(ctl.max_preis?.state),
-    amps: T.max_strom != null ? Number(T.max_strom) : Number(ctl.max_strom?.state),
-    sofort: T.sofort != null ? !!T.sofort : ctl.sofort?.state === 'on',
-    target: Number(T.target_soc ?? C.target_soc) || 80,
-    ready_by: T.ready_by || C.ready_by,
-  };
-}
-
 export function plan(S, now = Date.now()) {
   const W = S.wallbox || {}, C = S.car || {};
+  const ctl = W.ctl || {};
+  const limit = Number(ctl.max_preis?.state);
+  const sofort = ctl.sofort?.state === 'on';
+  const amps = Number(ctl.max_strom?.state);
   const wbCap = Number(W.limit_a) > 0 ? Number(W.limit_a) : Infinity; // Begrenzung durch die Wallbox selbst
-  const dv = [dayVals(S, 0), dayVals(S, 1)];
-  dv.forEach((v) => { v.power = Math.min(MAX_KW, Math.min(Number.isFinite(v.amps) ? v.amps : 16, wbCap) * LOAD_KW); });
+  const power = Math.min(MAX_KW, Math.min(Number.isFinite(amps) ? amps : 16, wbCap) * LOAD_KW);
   const cap = Number(C.battery_kwh) || 77;
+  const target = Number(C.target_soc) || 80;
   const known = C.soc != null && C.soc > 0;
   const soc = known ? C.soc : 30;
+  const need = Math.max(0, ((target - soc) / 100) * cap);
 
   const midnight = new Date(now); midnight.setHours(0, 0, 0, 0);
   const t0 = midnight.getTime();
@@ -64,35 +56,23 @@ export function plan(S, now = Date.now()) {
     const arr = S.price?.[key] || [];
     if (arr.length < 24) return;
     const dur = 24 / arr.length;
-    arr.forEach((p, i) => slots.push({ t: t0 + (off + i * dur) * 3600000, dur, p, day: off ? 1 : 0 }));
+    arr.forEach((p, i) => slots.push({ t: t0 + (off + i * dur) * 3600000, dur, p }));
   });
-  // Abfahrt: heute, solange die Uhrzeit noch nicht erreicht ist, sonst morgen (mit den Werten von morgen)
   const ready = new Date(now);
-  let dayD = 0;
-  let rm = toMin(dv[0].ready_by);
+  const rm = toMin(C.ready_by);
   ready.setHours(Math.floor(rm / 60), rm % 60, 0, 0);
-  if (ready.getTime() <= now) {
-    dayD = 1;
-    rm = toMin(dv[1].ready_by);
-    ready.setDate(ready.getDate() + 1);
-    ready.setHours(Math.floor(rm / 60), rm % 60, 0, 0);
-  }
+  if (ready.getTime() <= now) ready.setDate(ready.getDate() + 1);
   const deadline = ready.getTime();
-  const target = dv[dayD].target;
-  const need = Math.max(0, ((target - soc) / 100) * cap);
 
-  const all = slots.filter((s) => s.t + s.dur * 3600000 > now);
-  all.forEach((s) => {
-    const v = dv[s.day];
-    s.cheap = v.sofort || (Number.isFinite(v.limit) && s.p <= v.limit);
-    s.share = 0;
-  });
-  const rows = all.filter((s) => s.t < deadline);
+  const rows = slots.filter((s) => s.t + s.dur * 3600000 > now && s.t < deadline);
   let left = need;
   let cost = 0;
   rows.forEach((s) => {
-    if (s.cheap && left > 1e-6) {
-      const full = dv[s.day].power * s.dur;
+    const cheap = sofort || (Number.isFinite(limit) && s.p <= limit);
+    s.cheap = cheap;
+    s.share = 0;
+    if (cheap && left > 1e-6) {
+      const full = power * s.dur;
       const e = Math.min(full, left);
       s.share = e / full;
       s.kwh = e;
@@ -102,8 +82,7 @@ export function plan(S, now = Date.now()) {
   });
   const got = need - left;
   const complete = rows.length > 0 && rows[rows.length - 1].t + rows[rows.length - 1].dur * 3600000 >= deadline - 1;
-  const D = dv[dayD];
-  return { rows, all, dv, dayD, limit: D.limit, sofort: D.sofort, power: D.power, cap, target, soc, known, need, got, left, cost, deadline, complete, reached: Math.min(100, soc + (got / cap) * 100) };
+  return { rows, limit, sofort, power, cap, target, soc, known, need, got, left, cost, deadline, complete, reached: Math.min(100, soc + (got / cap) * 100) };
 }
 
 /** Zusammenhängende Ladezeiträume als Text. */
@@ -119,10 +98,11 @@ function windows(P) {
   return out.map((w) => `${hhmm(w.start)}–${hhmm(w.end)}`);
 }
 
-function chart(P, rows, lim) {
+function chart(P) {
+  const rows = P.rows;
   if (rows.length < 4) return '<div style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:13px">Keine Preisdaten für die Vorschau</div>';
   const prices = rows.map((r) => r.p);
-  const hi = Math.max(...prices, lim || 0, 1), lo = Math.min(...prices, 0);
+  const hi = Math.max(...prices, P.limit || 0, 1), lo = Math.min(...prices, 0);
   const range = hi - lo || 1;
   const zero = ((0 - lo) / range) * 100;
   const bars = rows.map((s) => {
@@ -143,25 +123,12 @@ function chart(P, rows, lim) {
   }
   const dl = ((P.deadline - first) / span) * 100;
   const deadlineLine = dl > 0 && dl <= 100 ? `<div style="position:absolute;top:-4px;bottom:0;left:${dl.toFixed(2)}%;border-left:2px solid var(--accent);pointer-events:none"><span style="position:absolute;top:-12px;${dl > 85 ? 'right' : 'left'}:6px;font-size:10px;font-weight:600;color:var(--accent);white-space:nowrap">Abfahrt ${hhmm(P.deadline)}</span></div>` : '';
-  const limitLine = Number.isFinite(lim) && lim <= hi ? `<div style="position:absolute;left:0;right:0;top:${(((hi - lim) / range) * 100).toFixed(2)}%;border-top:1px dashed ${GREEN};pointer-events:none"><span style="position:absolute;left:0;top:-13px;font-size:10px;color:${GREEN};white-space:nowrap">Preisgrenze ${fmt(lim, 1)} ct</span></div>` : '';
+  const limitLine = Number.isFinite(P.limit) && P.limit <= hi ? `<div style="position:absolute;left:0;right:0;top:${(((hi - P.limit) / range) * 100).toFixed(2)}%;border-top:1px dashed ${GREEN};pointer-events:none"><span style="position:absolute;left:0;top:-13px;font-size:10px;color:${GREEN};white-space:nowrap">Preisgrenze ${fmt(P.limit, 1)} ct</span></div>` : '';
   return `<div style="position:relative;flex:1 1 0;min-height:0;margin:16px 0 0 34px">
 <span style="position:absolute;right:100%;margin-right:6px;top:-2px;font-size:10px;color:var(--mute);white-space:nowrap">${fmt(hi, 0)} ct</span>
 <span style="position:absolute;right:100%;margin-right:6px;bottom:-2px;font-size:10px;color:var(--mute);white-space:nowrap">${fmt(lo, 0)}</span>
 <div style="position:absolute;inset:0;display:flex;gap:1px">${bars}</div>${limitLine}${deadlineLine}</div>
 <div style="position:relative;height:12px;margin:2px 0 0 34px">${ticks.join('')}</div>`;
-}
-
-/** Heute und morgen als zwei Diagramme nebeneinander (auf dem Handy untereinander). */
-function charts(P, ctx, S) {
-  const days = [0, 1].map((d) => ({ d, rows: P.all.filter((s) => s.day === d) })).filter((x) => x.rows.length >= 4);
-  if (!days.length) return chart(P, [], NaN);
-  const col = ({ d, rows }) => {
-    const v = P.dv[d];
-    const own = d === 1 && S.car?.tomorrow;
-    const sub = v.sofort ? 'Sofortladen' : `Preisgrenze ${Number.isFinite(v.limit) ? fmt(v.limit, 1) : '–'} ct · ${fmt(v.power, 1)} kW`;
-    return `<div style="min-width:0;display:flex;flex-direction:column;gap:2px;${ctx.phone ? 'flex:0 0 190px' : 'flex:1 1 0;min-height:0'}"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><b style="font-size:13px">${d ? 'Morgen' : 'Heute'}</b><span class="k">${sub}${own ? ' · eigene Werte' : ''}</span></div>${chart(P, rows, v.limit)}</div>`;
-  };
-  return `<div style="${ctx.phone ? 'flex:0 0 auto' : 'flex:1 1 0;min-height:0'};display:flex;flex-direction:${ctx.phone ? 'column' : 'row'};gap:${ctx.phone ? 10 : 18}px">${days.map(col).join('')}</div>`;
 }
 
 function previewCard(S, ctx = {}) {
@@ -181,7 +148,7 @@ function previewCard(S, ctx = {}) {
   return `<section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:6px">
 <div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Ladevorschau bis zur Abfahrt</span>${assume}<span class="k" style="margin-left:auto">${P.sofort ? 'Sofortladen: lädt sofort' : `lädt mit ${fmt(P.power, 1)} kW in allen Zeiten bis ${Number.isFinite(P.limit) ? fmt(P.limit, 1) : '–'} ct`}${pvTom != null ? ` · PV-Prognose morgen ${fmt(pvTom, 1)} kWh` : ''}</span></div>
 <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--soft)"><b style="color:${ok ? GREEN : '#F5B73B'}">${esc(result)}</b>${cost}${when}</div>
-${charts(P, ctx, S)}
+${chart(P)}
 <div style="display:flex;gap:4px 16px;flex-wrap:wrap;font-size:11px;color:var(--soft);align-items:center"><span style="display:flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:3px;background:${GREEN}"></i>Laden geplant</span><span style="display:flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:3px;background:rgba(61,214,140,.28)"></i>günstig, nicht nötig</span><span style="display:flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:3px;background:#3A4757"></i>zu teuer</span>${ctx.phone ? '' : '<span class="k" style="margin-left:auto">PV-Überschuss und das Tibber-Bestpreisfenster kommen zusätzlich dazu und sind hier nicht eingerechnet.</span>'}</div>
 </section>`;
 }
@@ -230,14 +197,6 @@ const wbValue = (U, S, key) => {
   return U.wbDraft?.[c.id] != null ? U.wbDraft[c.id] : Number(c.state);
 };
 const carValue = (U, S, key) => (U.carDraft?.[key] != null ? U.carDraft[key] : S.car?.[key]);
-/** Wert für morgen: Entwurf, eigener Wert für morgen, sonst der von heute. */
-const TOM_KEYS = ['max_preis', 'max_strom', 'target_soc', 'ready_by'];
-const tomValue = (U, S, key) => {
-  if (U.carDraft?.[`t_${key}`] != null) return U.carDraft[`t_${key}`];
-  const own = S.car?.tomorrow?.[key];
-  if (own != null) return own;
-  return key === 'max_preis' || key === 'max_strom' ? wbValue(U, S, key) : S.car?.[key];
-};
 
 function settingsCard(S, U, ctx = {}) {
   const ctl = S.wallbox?.ctl || {};
@@ -255,27 +214,14 @@ function settingsCard(S, U, ctx = {}) {
     const v = carValue(U, S, key);
     return stepTile('car', key, title, hint, show(v), dis);
   });
-  const tomorrow = U.carDay === 'tomorrow';
-  const tomTile = (key, title, hint, show) => stepTile('car', `t_${key}`, title, hint, show(tomValue(U, S, key)), dis);
-  const tomTiles = [
-    ctl.max_preis ? tomTile('max_preis', 'Preisgrenze', 'lädt mit voller Leistung bis', (v) => `${fmt(v, 1)} ct`) : '',
-    ctl.max_strom ? tomTile('max_strom', 'Maximaler Strom', 'höchstens 16 A = 11 kW', (v) => `${fmt(v, 0)} A`) : '',
-    tomTile('target_soc', 'Ladeziel', 'Akkustand für morgen früh', (v) => `${fmt(v, 0)} %`),
-    tomTile('ready_by', 'Fertig bis', 'Abfahrt morgen', (v) => v),
-  ].join('');
-  const tiles = tomorrow ? tomTiles : [wbTiles[0], wbTiles[1], wbTiles[2], carTiles[0], wbTiles[3], wbTiles[4], carTiles[1], carTiles[2]].filter(Boolean).join('');
+  const tiles = [wbTiles[0], wbTiles[1], wbTiles[2], carTiles[0], wbTiles[3], wbTiles[4], carTiles[1], carTiles[2]].filter(Boolean).join('');
   const sw = (k, title, hint) => ctl[k] ? `<div style="display:flex;align-items:center;gap:12px">${switchHtml(`wb:toggle`, on(k), title, locked).replace('data-act="wb:toggle"', `data-act="wb:toggle" data-key="${k}"`)}<div style="display:flex;flex-direction:column;min-width:0"><b style="font-size:14px">${title}</b><span class="k">${hint}</span></div></div>` : '';
-  const seg = (id, label, on) => `<button type="button" class="nav3d" data-act="car:day" data-v="${id}" aria-pressed="${on}" style="justify-content:center;height:30px;padding:0 12px;border-radius:9px;font-size:12px;${on ? 'outline:2px solid var(--accent)' : ''}">${label}</button>`;
-  const dayTabs = `<span style="display:flex;gap:6px">${seg('today', 'Heute', !tomorrow)}${seg('tomorrow', S.car?.tomorrow ? 'Morgen ●' : 'Morgen', tomorrow)}</span>`;
   const err = U.ctlErr && Date.now() - U.ctlErr.at < 15000 ? `<span style="font-size:12px;color:#EF5350">Nicht gespeichert: ${esc(U.ctlErr.text)}</span>` : '';
   const status = autoOn === false ? '<span class="pill" style="background:rgba(239,83,80,.14);color:#EF5350">Automation ausgeschaltet</span>' : '<span class="pill" style="background:rgba(61,214,140,.14);color:#3DD68C">Automation läuft</span>';
   return `<section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px">
-<div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Ladeeinstellungen</span>${dayTabs}${tomorrow ? '' : status}${err}<span class="k" style="margin-left:auto">${tomorrow ? 'Werden um Mitternacht übernommen' : 'Gelten sofort für die Lastmanagement-Automation'}</span></div>
-<div style="display:flex;gap:28px;flex-wrap:wrap">${tomorrow
-    ? `<div style="display:flex;align-items:center;gap:12px">${switchHtml('car:tsofort', (U.carDraft?.t_sofort ?? S.car?.tomorrow?.sofort ?? on('sofort')) === true, 'Sofortladen morgen', locked)}<div style="display:flex;flex-direction:column;min-width:0"><b style="font-size:14px">Sofortladen morgen</b><span class="k">Preis egal, sofort mit voller Leistung</span></div></div>`
-    : `${sw('aktiv', 'Lastmanagement', 'schaltet das automatische Laden')}${sw('sofort', 'Sofortladen', 'Preis egal, sofort mit voller Leistung')}`}</div>
+<div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Ladeeinstellungen</span>${status}${err}<span class="k" style="margin-left:auto">Gelten sofort für die Lastmanagement-Automation</span></div>
+<div style="display:flex;gap:28px;flex-wrap:wrap">${sw('aktiv', 'Lastmanagement', 'schaltet das automatische Laden')}${sw('sofort', 'Sofortladen', 'Preis egal, sofort mit voller Leistung')}</div>
 <div style="display:grid;grid-template-columns:repeat(${ctx.phone ? 2 : 4},minmax(0,1fr));gap:8px">${tiles}</div>
-${tomorrow ? `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button type="button" class="nav3d" data-act="car:treset" ${dis || ''} ${S.car?.tomorrow ? '' : 'disabled'} style="height:34px;padding:0 14px;border-radius:10px;font-size:13px">Wie heute</button><span class="k">${S.car?.tomorrow ? 'Für morgen gelten eigene Werte. Nicht geänderte Felder übernehmen den Stand von heute.' : 'Noch nichts eingegeben, morgen gilt der Stand von heute. Ein Tipp auf + oder − legt eigene Werte an.'}</span></div>` : ''}
 </section>`;
 }
 
@@ -314,37 +260,7 @@ const show = (f, v) => f[4](v);
 
 /** Tipp auf Plus/Minus bei Ladeziel, Abfahrtszeit und Akkugröße. send(patch) speichert in den Einstellungen (car). */
 export function carAction(U, S, op, ds, send) {
-  if (op === 'day') { U.carDay = ds.v; return; }
-  if (op === 'treset') { U.carDraft = {}; send({ tomorrow: null }); return; }
-  if (op === 'tsofort') {
-    const was = (S.car?.tomorrow?.sofort ?? S.wallbox?.ctl?.sofort?.state === 'on') === true;
-    U.carDraft = { ...(U.carDraft || {}), t_sofort: !was };
-    send({ tomorrow: { sofort: !was } });
-    return;
-  }
   if (op !== 'step') return;
-  if (ds.key?.startsWith('t_')) {
-    const key = ds.key.slice(2);
-    if (!TOM_KEYS.includes(key)) return;
-    const ctl = S.wallbox?.ctl || {};
-    const cur = tomValue(U, S, key);
-    let next;
-    if (key === 'ready_by') {
-      next = toTime((toMin(cur) + Number(ds.dir) * 30 + 1440) % 1440);
-    } else if (key === 'target_soc') {
-      next = Math.min(100, Math.max(20, Math.round((Number(cur) + Number(ds.dir) * 5) / 5) * 5));
-    } else {
-      const f = WB_FIELDS.find((x) => x[0] === key);
-      const c = ctl[key];
-      if (!c) return;
-      next = Math.min(c.max, Math.max(c.min, Math.round((Number(cur) + Number(ds.dir) * f[3]) / f[3]) * f[3]));
-      next = Number(next.toFixed(f[3] < 1 ? 1 : 0));
-    }
-    if (next === cur) return;
-    U.carDraft = { ...(U.carDraft || {}), [`t_${key}`]: next };
-    send({ tomorrow: { [key]: next } });
-    return;
-  }
   const f = CAR_FIELDS.find((x) => x[0] === ds.key);
   if (!f) return;
   const [key, , , step, lo, hi] = f;
