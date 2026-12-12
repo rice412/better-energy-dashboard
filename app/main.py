@@ -16,6 +16,7 @@ from . import compute, config, control, history, hp_history
 from .guard import IngressOnly
 from .ha import HAClient
 from .settings import Settings
+from .wblimit import WbLimit
 from .ww_auto import WwAuto
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -24,6 +25,7 @@ log = logging.getLogger("bed")
 settings = Settings(config.CONFIG_DIR)
 ha = HAClient(config.HA_WS_URL, config.HA_REST_URL, config.HA_TOKEN)
 ww = WwAuto(ha, settings, config.CONFIG_DIR)
+wb_limit = WbLimit(config.CONFIG_DIR)
 clients: set[WebSocket] = set()
 _last: dict = {"json": ""}
 
@@ -32,6 +34,7 @@ def snapshot() -> dict:
     cfg = settings.get()
     data = compute.build(ha.states, cfg, ha.connected)
     data["ww_auto"] = {**cfg["ww_auto"], **ww.status()}
+    data["wallbox"]["limit_a"] = wb_limit.update(data)
     return data
 
 

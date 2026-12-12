@@ -364,7 +364,7 @@ def build(states: dict, cfg: dict, connected: bool) -> dict:
             "charging": wb_active,
             "session_kwh": rnd(energy_kwh(states, e["wallbox_session_energy"]), 1),
             "total_kwh": rnd(energy_kwh(states, e["wallbox_total_energy"]), 1),
-            "max_current": rnd(number(states, e["wallbox_max_current"]), 0),
+            "max_current": rnd(number(states, e["wallbox_max_current"]), 1),
             "auto_on": flag(states, e["wallbox_automation"]),
         },
         "car": {
