@@ -1,6 +1,7 @@
 import { esc, fmt } from './util.js';
+import { DEFAULT_LAYOUT, gridHtml as cardGrid } from './layout.js';
 import { AX, axisOf, gridHtml, chip, tipHtml, tipRow } from './charts.js';
-import { controlHtml, controlNote } from './steuerung.js';
+import { controlHtml, controlNote, controlModal } from './steuerung.js';
 import { wwHtml } from './wwauto.js';
 import { modiHtml } from './wwmodi.js';
 
@@ -108,7 +109,7 @@ function pill(H) {
   return `<span class="pill" style="margin-left:auto;background:${running ? 'rgba(61,214,140,.14)' : 'rgba(255,255,255,.06)'};color:${running ? COP : 'var(--soft)'};font-size:12px;padding:6px 12px">${txt}</span>`;
 }
 
-function liveTab(S, U) {
+function liveParts(S, U) {
   const H = S.hp;
   const D = U.hp24;
   const pw = (D?.power || []).filter((v) => v != null);
@@ -123,9 +124,7 @@ function liveTab(S, U) {
     ['Außen min. / max.', outs.length ? `${fmt(Math.min(...outs), 0)} / ${fmt(Math.max(...outs), 0)} °C` : '–'],
   ].map(([k, v]) => `<div class="tile"><span class="k">${k}</span><span class="num" style="font-size:17px">${v}</span></div>`).join('');
   const err = H.last_error ? `<div style="padding:8px 12px;border-radius:10px;background:rgba(245,183,59,.1);color:${AUX};font-size:12px;line-height:1.4"><b>Letzter Fehler:</b> ${esc(H.last_error)}</div>` : '';
-  return `<div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:14px">
-<div style="flex:1 1 0;min-height:0;display:flex;gap:14px">
-<section class="card" style="flex:0 0 400px;display:flex;flex-direction:column;gap:10px;min-height:0">
+  const status = `<section class="card" style="flex:1 1 0;display:flex;flex-direction:column;gap:10px;min-height:0">
 <div style="display:flex;align-items:center"><span class="lbl">Status jetzt</span><span class="k" style="margin-left:auto">${H.compressor != null ? `Drehzahl ${fmt(H.compressor, 0)} %` : ''}</span></div>
 <div style="display:flex;align-items:center;gap:16px;border-radius:12px;padding:6px 12px;background:radial-gradient(ellipse at 30% 50%,rgba(255,122,89,.14),rgba(255,122,89,0) 70%)">
 ${unitFigure(H, U.hpPhoto)}
@@ -137,14 +136,19 @@ ${tile('Außentemperatur', deg(H.outdoor_temp), '')}${tile('Warmwasser', deg(H.w
 ${tile('Heizbetrieb', H.heating_active == null ? '–' : H.heating_active ? 'aktiv' : 'aus', H.silent ? `Silentmodus ${esc(H.silent)}` : '')}${tile('Zusatzheizer', H.aux ? esc(H.aux) : '–', '')}
 </div>
 ${err}
-</section>
-<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px;min-height:0">
+</section>`;
+  const verlauf = `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px;min-height:0">
 <div style="display:flex;align-items:center"><span class="lbl">Letzte 24 Stunden</span><span class="k" style="margin-left:auto">Stundenmittel · antippen für Details</span></div>
 <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">${kpis}</div>
 ${chart24(D, U)}
-</section>
-</div>
-</div>`;
+</section>`;
+  return { status, verlauf };
+}
+
+
+function liveTab(S, U, profile) {
+  const parts = liveParts(S, U);
+  return cardGrid(profile, DEFAULT_LAYOUT[profile]['wp-live'], (id) => parts[id] || '', { inner: true, rows: 12 });
 }
 
 // --- Statistik ------------------------------------------------------------------------
@@ -186,7 +190,7 @@ ${bars}<svg viewBox="0 0 960 100" preserveAspectRatio="none" width="100%" height
 <div style="position:relative;height:12px;margin:0 34px 0 ${AX}px">${ticks}</div>`;
 }
 
-function statTab(S, U) {
+function statParts(S, U) {
   const H = S.hp, E = H.energy || {};
   const stat = [
     ['Strom gesamt', fmt((E.total || 0) + (E.aux || 0), 0), 'kWh', HEAT, 'Kompressor und Zusatzheizer'],
@@ -195,7 +199,7 @@ function statTab(S, U) {
     ['Kompressorstarts', H.starts == null ? '–' : fmt(H.starts, 0), '', AUX, 'seit Inbetriebnahme'],
     ['Betriebsstunden', H.runtime_h == null ? '–' : fmt(H.runtime_h, 0), 'h', OUT, 'Wärmepumpe gesamt'],
     ['Zusatzheizer', fmt(E.aux, 0), 'kWh', RET, 'Strom gesamt'],
-  ].map(([k, v, u, c, s]) => `<section class="card" style="display:flex;flex-direction:column;gap:3px;border-top:3px solid ${c}"><span class="lbl" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${k}</span><div style="display:flex;align-items:baseline;gap:5px"><span class="num" style="font-size:26px">${v}</span><span style="font-size:12px;color:var(--mute)">${u}</span></div><span class="k">${s}</span></section>`).join('');
+  ].map(([k, v, u, c, s]) => `<section class="card" style="display:flex;flex-direction:column;gap:3px;border-top:3px solid ${c}"><span class="lbl" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${k}</span><div style="display:flex;align-items:baseline;gap:5px"><span class="num" style="font-size:26px">${v}</span><span style="font-size:12px;color:var(--mute)">${u}</span></div><span class="k">${s}</span></section>`);
   const comp = (E.heating || 0) + (E.ww || 0);
   const heatPct = comp ? Math.round(((E.heating || 0) / comp) * 100) : 0;
   const heatC = E.heat_heating != null && E.heating ? E.heat_heating / E.heating : null;
@@ -208,10 +212,7 @@ function statTab(S, U) {
   const sumC = days.reduce((a, d) => a + (d.cons == null ? 0 : d.cons + (d.aux || 0)), 0);
   const sumS = days.reduce((a, d) => a + (d.supply || 0), 0);
   const avg15 = days.length && sumC > 0 ? `Ø ${fmt(sumC / days.length, 1)} kWh/Tag · Arbeitszahl ${fmt(sumS / sumC, 2)}` : '';
-  return `<div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:14px">
-<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px">${stat}</div>
-<div style="flex:1 1 0;min-height:0;display:flex;gap:14px">
-<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px;min-height:0">
+  const tage = `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px;min-height:0">
 <div style="display:flex;align-items:center"><span class="lbl">Tagesverbrauch und Arbeitszahl · 15 Tage</span><span class="k" style="margin-left:auto">${avg15}</span></div>
 ${daysChart(U.hpd, U)}
 <div style="display:flex;flex-wrap:wrap;gap:4px 18px;font-size:11px;color:var(--soft)">
@@ -220,8 +221,8 @@ ${daysChart(U.hpd, U)}
 <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:3px;background:${AUX}"></span>Zusatzheizer / Rest</span>
 <span style="display:flex;align-items:center;gap:5px"><span style="width:12px;height:3px;background:${COP}"></span>Arbeitszahl (rechte Achse)</span>
 <span class="k">Letzter Tag ist heute, noch nicht vollständig.</span></div>
-</section>
-<section class="card" style="flex:0 0 380px;display:flex;flex-direction:column;gap:12px">
+</section>`;
+  const strom = `<section class="card" style="flex:1 1 0;display:flex;flex-direction:column;gap:12px">
 <span class="lbl">Wofür der Strom geht</span>
 <div style="display:flex;align-items:center;gap:16px">
 <div style="flex:0 0 112px;height:112px;border-radius:50%;background:conic-gradient(${HEAT} 0 ${heatPct}%,${WARM} ${heatPct}% 100%);display:flex;align-items:center;justify-content:center"><div style="width:80px;height:80px;border-radius:50%;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center"><span class="num" style="font-size:20px">${comp ? 100 - heatPct : '–'} %</span><span style="font-size:10px;color:var(--mute)">Warmwasser</span></div></div>
@@ -230,27 +231,37 @@ ${daysChart(U.hpd, U)}
 <span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:3px;background:${WARM}"></span>Warmwasser ${kwh(E.ww)}</span>
 <span class="k">nur Kompressor, gesamt</span></div></div>
 <div style="display:flex;flex-direction:column">${counters}</div>
-</section>
-</div>
-</div>`;
+</section>`;
+  return { ...Object.fromEntries(stat.map((h, i) => [`k${i}`, h])), tage, strom };
+}
+
+function statTab(S, U, profile) {
+  const parts = statParts(S, U);
+  return cardGrid(profile, DEFAULT_LAYOUT[profile]['wp-stat'], (id) => parts[id] || '', { inner: true, rows: 12 });
 }
 
 // --- Warmwasser -----------------------------------------------------------------------
 
-function wwTab(S, U) {
-  return wwHtml(S, U);
+function wwTab(S, U, profile) {
+  return wwHtml(S, U, profile);
 }
 
 // --- Seite ----------------------------------------------------------------------------
 
-export function wpHtml(S, U) {
+export function wpHtml(S, U, profile = 'tablet') {
   const H = S.hp || {};
+  const phone = profile === 'phone';
   const tabs = WP_TABS.map(([id, label]) => {
     const on = U.wpTab === id;
-    return `<button type="button" role="tab" class="nav3d" aria-selected="${on}" data-act="wptab:${id}" style="justify-content:center;height:38px;padding:0 20px;border-radius:11px">${label}</button>`;
+    return `<button type="button" role="tab" class="nav3d" aria-selected="${on}" data-act="wptab:${id}" style="justify-content:center;flex:none;height:38px;padding:0 ${phone ? 14 : 20}px;border-radius:11px">${label}</button>`;
   }).join('');
-  const body = U.wpTab === 'stat' ? statTab(S, U) : U.wpTab === 'ww' ? wwTab(S, U) : U.wpTab === 'modi' ? modiHtml(S, U) : U.wpTab === 'ctl' ? controlHtml(S, U) : liveTab(S, U);
-  return `<main style="position:relative;flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:14px;padding:14px;box-sizing:border-box">
-<div style="flex:0 0 50px;display:flex;align-items:center;gap:12px"><div role="tablist" aria-label="Bereich" style="display:flex;gap:8px;padding:5px 7px 8px;border-radius:16px;background:var(--tile)">${tabs}</div>${controlNote(U) || pill(H)}</div>
-${body}</main>`;
+  const body = U.wpTab === 'stat' ? statTab(S, U, profile) : U.wpTab === 'ww' ? wwTab(S, U, profile) : U.wpTab === 'modi' ? modiHtml(S, U, profile) : U.wpTab === 'ctl' ? controlHtml(S, U, profile) : liveTab(S, U, profile);
+  const note = controlNote(U) || pill(H);
+  const bar = phone
+    ? `<div role="tablist" aria-label="Bereich" style="display:flex;gap:8px;padding:5px 7px 8px;border-radius:16px;background:var(--tile);overflow-x:auto;flex:none">${tabs}</div>${note.replace('margin-left:auto;', 'align-self:flex-start;')}`
+    : `<div style="flex:0 0 50px;display:flex;align-items:center;gap:12px"><div role="tablist" aria-label="Bereich" style="display:flex;gap:8px;padding:5px 7px 8px;border-radius:16px;background:var(--tile)">${tabs}</div>${note}</div>`;
+  const modal = controlModal(U);
+  return `<main style="position:relative;flex:${phone ? '0 0 auto' : '1 1 0'};min-height:0;display:flex;flex-direction:column;gap:${phone ? 10 : 14}px;padding:${phone ? 12 : 14}px;box-sizing:border-box">
+${bar}
+${body}${modal}</main>`;
 }

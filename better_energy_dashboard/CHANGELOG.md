@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.10.2
+
+- **Wärmepumpe auf dem Smartphone.** Alle fünf Reiter (Live, Statistik, Warmwasser, WW-Modi, Steuerung) sind für das Handy angepasst: Karten stehen untereinander und scrollen, die Reiterleiste lässt sich seitlich wischen, die Rückfrage vor kritischen Änderungen füllt den ganzen Bildschirm.
+- Auf dem Tablet sitzen die Karten dieser Seite jetzt auf einem feineren Raster (12 Zeilen). Die Ansicht bleibt ohne Scrollen, die Steuerung und die Warmwasser-Karten sehen fast wie bisher aus.
+
 ## 0.10.1
 
 - **Auto auf dem Smartphone.** Fahrzeug, Ladeeinstellungen (Plus und Minus in zwei Spalten) und Ladevorschau stehen untereinander und scrollen. Auf dem Tablet sieht die Seite aus wie bisher, die Karten sitzen jetzt auf dem Raster (Fahrzeug etwas breiter, Ladeeinstellungen etwas schmaler).
