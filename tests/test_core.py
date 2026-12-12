@@ -545,3 +545,14 @@ def test_flow_validierung():
                 [c("haus", 1, 1, 1.5, 2)], "pv"):
         with pytest.raises(ValueError):
             validate({"display": {"flow": bad}})
+
+
+def test_flow_side_validation():
+    from app.settings import _flow
+    base = [{"id": "haus", "x": 1, "y": 1, "w": 4, "h": 4}, {"id": "pv", "x": 6, "y": 1, "w": 3, "h": 3, "side": "b"}]
+    out = _flow(base)
+    assert out[1]["side"] == "b" and "side" not in out[0]
+    import pytest
+    bad = [dict(base[0]), dict(base[1], side="x")]
+    with pytest.raises(ValueError):
+        _flow(bad)
