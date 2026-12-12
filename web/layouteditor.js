@@ -109,10 +109,16 @@ ${[['t', 'left:50%;top:-7px;transform:translateX(-50%)'], ['b', 'left:50%;bottom
 <span data-lfr="${n.id}" style="position:absolute;right:0;bottom:0;width:22px;height:22px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 55%,var(--accent) 55%)"></span></div>`;
   }).join('');
   const sel = le.fdraft.find((o) => o.id === le.sel && o.id !== 'haus');
+  // Jede Leitung ist antippbar (breite, unsichtbare Fläche); die gewählte wird gestrichelt hervorgehoben
+  const lp = flowPaths(ui.S || {}, g.W0, g.H0, le.fdraft);
+  const lineHits = `<svg width="${g.W0}" height="${g.H0}" style="position:absolute;left:0;top:0;overflow:visible;fill:none;pointer-events:none">${Object.entries(lp).map(([id, pts]) => {
+    const d = `M${pts.map((q) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(' L')}`;
+    return `${le.sel === id ? `<path d="${d}" stroke="var(--accent)" stroke-width="3" stroke-dasharray="6 5" opacity=".9" style="pointer-events:none"/>` : ''}<path d="${d}" data-act="le:fsel" data-v="${id}" stroke="rgba(0,0,0,0.001)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:stroke;cursor:pointer"><title>${esc(FLOW_NODES[id])}: Leitung wählen</title></path>`;
+  }).join('')}</svg>`;
   const handles = sel && sel.via ? sel.via.map((p, i) => `<div data-lvp="${sel.id}:${i}" style="position:absolute;left:${p[0] * cw - 9}px;top:${p[1] * ch - 9}px;width:18px;height:18px;border-radius:9px;box-sizing:border-box;border:2px solid #fff;background:${le.vsel === i ? 'var(--accent)' : '#3DD68C'};cursor:grab;touch-action:none;z-index:5"></div>`).join('') : '';
   const lineBar = sel ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="k">Leitung ${esc(FLOW_NODES[sel.id])}:</span>${sel.via
     ? `<button type="button" class="nav3d" data-act="le:fpadd" style="height:30px;padding:0 10px;border-radius:9px;font-size:12px">+ Punkt</button><button type="button" class="nav3d" data-act="le:fpdel" style="height:30px;padding:0 10px;border-radius:9px;font-size:12px">Punkt entfernen</button><button type="button" class="nav3d" data-act="le:fvauto" style="height:30px;padding:0 10px;border-radius:9px;font-size:12px">Automatisch</button><span class="k">Grüne Punkte ziehen. Die Leitung läuft rechtwinklig durch alle Punkte.</span>`
-    : `<button type="button" class="nav3d" data-act="le:fvia" style="height:30px;padding:0 10px;border-radius:9px;font-size:12px">Leitung selbst führen</button><span class="k">Automatisch geführt</span>`}</div>` : `<span class="k">Element antippen, um dessen Leitung selbst zu führen.</span>`;
+    : `<button type="button" class="nav3d" data-act="le:fvia" style="height:30px;padding:0 10px;border-radius:9px;font-size:12px">Leitung selbst führen</button><span class="k">Automatisch geführt</span>`}</div>` : `<span class="k">Element oder Leitung antippen, um die Leitung selbst zu führen.</span>`;
   const used = new Set(le.fdraft.map((n) => n.id));
   const hidden = Object.keys(FLOW_NODES).filter((id) => !used.has(id));
   const hiddenHtml = hidden.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="k">Ausgeblendet:</span>${hidden.map((id) => `<button type="button" class="nav3d" data-act="le:fnadd" data-v="${id}" style="height:30px;padding:0 10px;border-radius:9px;font-size:12px">+ ${esc(FLOW_NODES[id])}</button>`).join('')}</div>` : '';
@@ -120,7 +126,7 @@ ${[['t', 'left:50%;top:-7px;transform:translateX(-50%)'], ['b', 'left:50%;bottom
   const shape = flowShape(g.W0, g.H0);
   return `<section class="card" style="flex:${phoneView ? '0 0 auto' : '1'};min-height:0;display:flex;flex-direction:column;gap:10px">
 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:fback" style="height:32px;padding:0 12px;border-radius:10px;font-size:13px">‹ Zurück</button><span class="lbl">Energiefluss · Elemente anordnen</span>${msg}<span class="k" style="margin-left:auto">${hasCustomFlow() ? 'Eigene Anordnung aktiv' : `Standard (${shape === 'wide' ? 'breit' : 'hoch'})`}${le.fdirty ? ' · nicht gespeichert' : ''}</span></div>
-<div style="flex:1;min-height:0;overflow:auto"><div style="width:${g.W}px;height:${g.H}px;position:relative;border-radius:6px;background:var(--tile)"><div data-lfcanvas style="position:absolute;left:0;top:0;width:${g.W0}px;height:${g.H0}px;transform:scale(${g.k.toFixed(4)});transform-origin:0 0;${grid}">${flowGridHtml(ui.S || {}, g.W0, g.H0, le.fdraft)}<div style="position:absolute;inset:0">${hit}</div><div style="position:absolute;inset:0;pointer-events:none"><div style="pointer-events:auto">${handles}</div></div></div></div></div>
+<div style="flex:1;min-height:0;overflow:auto"><div style="width:${g.W}px;height:${g.H}px;position:relative;border-radius:6px;background:var(--tile)"><div data-lfcanvas style="position:absolute;left:0;top:0;width:${g.W0}px;height:${g.H0}px;transform:scale(${g.k.toFixed(4)});transform-origin:0 0;${grid}">${flowGridHtml(ui.S || {}, g.W0, g.H0, le.fdraft)}<div style="position:absolute;inset:0">${hit}</div>${lineHits}<div style="position:absolute;inset:0;pointer-events:none"><div style="pointer-events:auto">${handles}</div></div></div></div></div>
 ${lineBar}
 ${hiddenHtml}
 <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:fsave" style="height:38px;padding:0 18px;border-radius:11px;${le.fdirty ? 'outline:2px solid var(--accent)' : ''}">Speichern</button><button type="button" class="nav3d" data-act="le:freset" style="height:38px;padding:0 18px;border-radius:11px">Auf Standard zurücksetzen</button><span class="k">Elemente ziehen, Ecke unten rechts ändert die Größe. Die Leitungen folgen automatisch; über die Punkte an den Kanten legst du fest, an welcher Seite ein Element angeschlossen wird (nochmal tippen = automatisch).</span></div>
@@ -180,6 +186,7 @@ export async function layoutAction(ui, id, d, draw) {
     } else if (id === 'fvauto') { delete n.via; le.vsel = null; le.fdirty = true; }
     draw(); return;
   }
+  if (id === 'fsel') { le.sel = d.v; le.vsel = null; draw(); return; }
   if (id === 'fside') {
     const [nid, sd] = String(d.v).split(':');
     const n = le.fdraft.find((o) => o.id === nid);
