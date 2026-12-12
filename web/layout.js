@@ -41,7 +41,7 @@ export function gridHtml(profile, cards, render) {
   }).join('');
   const cols = `grid-template-columns:repeat(${m.cols},minmax(0,1fr))`;
   const rows = phone
-    ? `grid-auto-rows:${m.row.toFixed(1)}px`
+    ? `grid-auto-rows:minmax(${m.row.toFixed(1)}px,auto)`
     : `grid-template-rows:repeat(${TABLET.rows},minmax(0,1fr))`;
   return `<main style="flex:${phone ? '0 0 auto' : '1 1 0'};min-height:0;display:grid;${cols};${rows};gap:${m.gap}px;padding:${m.pad}px;box-sizing:border-box">${cells}</main>`;
 }
@@ -57,6 +57,11 @@ export const DEFAULT_LAYOUT = {
       { id: 'fluss', x: 1, y: 2, w: 6, h: 7 },
       { id: 'preis', x: 7, y: 2, w: 6, h: 7 },
     ],
+    auto: [
+      { id: 'fahrzeug', x: 1, y: 1, w: 5, h: 4 },
+      { id: 'laden', x: 6, y: 1, w: 7, h: 4 },
+      { id: 'vorschau', x: 1, y: 5, w: 12, h: 4 },
+    ],
   },
   phone: {
     uebersicht: [
@@ -66,6 +71,11 @@ export const DEFAULT_LAYOUT = {
       { id: 'kpi-haus', x: 3, y: 2, w: 2, h: 1 },
       { id: 'fluss', x: 1, y: 3, w: 4, h: 5 },
       { id: 'preis', x: 1, y: 8, w: 4, h: 4 },
+    ],
+    auto: [
+      { id: 'fahrzeug', x: 1, y: 1, w: 4, h: 4 },
+      { id: 'laden', x: 1, y: 5, w: 4, h: 6 },
+      { id: 'vorschau', x: 1, y: 11, w: 4, h: 4 },
     ],
   },
 };

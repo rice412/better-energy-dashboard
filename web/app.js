@@ -86,7 +86,7 @@ function bottomHtml(cur) {
 }
 
 // Seiten, die schon ein Smartphone-Layout haben. Für die anderen erscheint ein Hinweis.
-const PHONE_PAGES = new Set(['uebersicht']);
+const PHONE_PAGES = new Set(['uebersicht', 'auto']);
 
 function viewHtml(cur) {
   if (!ui.S) {
@@ -98,7 +98,7 @@ function viewHtml(cur) {
   }
   if (cur === 'uebersicht') return overviewHtml(ui.S, ui.H, ui, phone ? 'phone' : 'tablet');
   if (cur === 'waermepumpe') return wpHtml(ui.S, ui);
-  if (cur === 'auto') return autoHtml(ui.S, ui);
+  if (cur === 'auto') return autoHtml(ui.S, ui, phone ? 'phone' : 'tablet');
   if (cur === 'einstellungen') return settingsHtml(ui.S, ui);
   const [, label] = NAV.find((n) => n[0] === cur);
   return `<main style="flex:1;display:flex;align-items:center;justify-content:center"><section class="card" style="width:520px;display:flex;flex-direction:column;gap:8px;text-align:center;padding:28px"><span class="lbl">${label}</span><b style="font-size:20px">Kommt als Nächstes</b><span style="font-size:14px;color:var(--soft);line-height:1.5">${SOON[cur]}</span></section></main>`;
