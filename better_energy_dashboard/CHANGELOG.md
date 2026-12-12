@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.11.0
+
+- **Layout-Editor** unter Einstellungen > Layout. Für Tablet und Smartphone getrennt, je Seite (Übersicht, Auto und die fünf Wärmepumpen-Reiter): Karten per Ziehen verschieben, mit der Ecke unten rechts in der Größe ändern, mit dem Kreuz ausblenden und über die Schaltflächen wieder einblenden. Speichern gilt sofort für alle Displays, „Auf Standard zurücksetzen“ stellt die Seite wieder her.
+- Gespeichert wird in `settings.yaml` unter `display.layout`. Der Server prüft Seiten, Karten, Raster und Überlappungen. Zugriff weiter nur über Ingress.
+
 ## 0.10.3
 
 - **Einstellungen auf dem Smartphone.** Die Theme-Auswahl zeigt die Vorschauen in zwei Spalten und scrollt. Damit sind alle Seiten fürs Handy angepasst.

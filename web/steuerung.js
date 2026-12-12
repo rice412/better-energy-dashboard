@@ -1,4 +1,4 @@
-import { DEFAULT_LAYOUT, gridHtml } from './layout.js';
+import { layoutFor, gridHtml } from './layout.js';
 import { esc, fmt } from './util.js';
 
 // Anordnung und deutsche Beschriftung der Regler. Welche Regler es überhaupt gibt,
@@ -149,7 +149,7 @@ export function controlHtml(S, U, profile = 'tablet') {
     if (!rows && !more && !empty) return;
     cards[`g${gi}`] = `<section class="card" style="flex:1 1 0;display:flex;flex-direction:column;gap:2px;min-height:0;overflow:${profile === 'phone' ? 'visible' : 'hidden'}"><span class="lbl" style="margin-bottom:4px">${title}</span>${gi === 0 ? banner : ''}${empty}${rows}${more}</section>`;
   });
-  return gridHtml(profile, DEFAULT_LAYOUT[profile]['wp-ctl'], (id) => cards[id] || '', { inner: true, rows: 12 });
+  return gridHtml(profile, layoutFor(profile, 'wp-ctl'), (id) => cards[id] || '', { inner: true, rows: 12 });
 }
 
 /** Rückfrage vor kritischen Änderungen. Liegt über der ganzen Seite. */

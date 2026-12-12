@@ -1,4 +1,4 @@
-import { DEFAULT_LAYOUT, gridHtml } from './layout.js';
+import { layoutFor, gridHtml } from './layout.js';
 import { esc, fmt } from './util.js';
 import { MODI, row } from './steuerung.js';
 
@@ -53,5 +53,5 @@ ${tile('Betriebsart Regler', esc(H.ww_program || '–'), 'Warmwasser-Programm am
 ${banner ? `<div style="grid-column:1/-1">${banner}</div>` : ''}<div style="grid-column:1/-1">${note}</div>
 </section>`;
   cards.modus = status;
-  return gridHtml(profile, DEFAULT_LAYOUT[profile]['wp-modi'], (id) => cards[id] || '', { inner: true, rows: 12 });
+  return gridHtml(profile, layoutFor(profile, 'wp-modi'), (id) => cards[id] || '', { inner: true, rows: 12 });
 }

@@ -1,5 +1,6 @@
 // Seite "Einstellungen": Design (Themes). Weitere Punkte folgen.
 import { esc } from './util.js';
+import { layoutEditorHtml } from './layouteditor.js';
 
 export const THEMES = [
   ['nachtblau', 'Nachtblau', 'Das bisherige Standarddesign'],
@@ -22,7 +23,7 @@ function preview(id) {
 </div></div>`;
 }
 
-const TABS = [['themes', 'Themes']];
+const TABS = [['themes', 'Themes'], ['layout', 'Layout']];
 
 export function settingsHtml(S, ui, profile = 'tablet') {
   const phone = profile === 'phone';
@@ -30,7 +31,7 @@ export function settingsHtml(S, ui, profile = 'tablet') {
   const tabs = TABS.map(([id, label]) => `<button type="button" role="tab" class="nav3d" aria-selected="${id === tab}" data-act="settab:${id}" style="justify-content:center;height:38px;padding:0 ${phone ? 14 : 20}px;border-radius:11px">${label}</button>`).join('');
   return `<main style="flex:${phone ? '0 0 auto' : '1'};min-height:0;display:flex;flex-direction:column;gap:12px;padding:${phone ? 12 : 14}px">
 <div style="flex:0 0 50px;display:flex;align-items:center"><div role="tablist" aria-label="Einstellungen" style="display:flex;gap:8px;padding:5px 7px 8px;border-radius:16px;background:var(--tile)">${tabs}</div></div>
-${tab === 'themes' ? themesHtml(ui, phone) : ''}
+${tab === 'themes' ? themesHtml(ui, phone) : tab === 'layout' ? layoutEditorHtml(ui, phone) : ''}
 </main>`;
 }
 
