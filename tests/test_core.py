@@ -563,3 +563,36 @@ def test_inner_parts_match_frontend():
     out = subprocess.run([node, "-e", "import('./web/inner.js').then(m=>{const o={};for(const [k,v] of Object.entries(m.INNER))o[k]=Object.keys(v.parts);console.log(JSON.stringify(o))})"], cwd=root, capture_output=True, text=True, check=True).stdout
     js = json.loads(out)
     assert {k: tuple(v) for k, v in js.items()} == INNER_PARTS
+
+
+# --- Einstellungen überstehen Updates ---------------------------------------------------------------------------
+def test_settings_veralteter_teil_verwirft_nicht_alles(tmp_path):
+    import yaml
+    from app.settings import Settings
+    (tmp_path / "settings.yaml").write_text(yaml.safe_dump({
+        "display": {
+            "theme": "jarvis",
+            "layout": {"tablet": {
+                "start": [{"id": "gibts-nicht-mehr", "x": 1, "y": 1, "w": 2, "h": 1}],
+                "uebersicht": [{"id": "fluss", "x": 1, "y": 1, "w": 6, "h": 4}],
+            }},
+            "altes_feld": 1,
+        },
+        "system": {"pv_kwp": 9.5},
+        "alter_bereich": {"x": 1},
+    }), encoding="utf-8")
+    cfg = Settings(tmp_path).get()
+    assert cfg["display"]["theme"] == "jarvis"
+    assert cfg["system"]["pv_kwp"] == 9.5
+    assert cfg["display"]["layout"]["tablet"]["uebersicht"][0]["w"] == 6
+    assert "start" not in cfg["display"]["layout"].get("tablet", {})
+
+
+def test_settings_sicherung_bei_neuer_version(tmp_path, monkeypatch):
+    from app.settings import Settings
+    monkeypatch.setenv("BED_VERSION", "0.15.3")
+    Settings(tmp_path).update({"display": {"theme": "hell"}})
+    monkeypatch.setenv("BED_VERSION", "0.16.0")
+    Settings(tmp_path)
+    assert (tmp_path / "settings.backup-0.15.3.yaml").exists()
+    assert Settings(tmp_path).get()["display"]["theme"] == "hell"

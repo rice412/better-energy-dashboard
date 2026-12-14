@@ -10,6 +10,8 @@ import { setCustomLayout } from './layout.js';
 import { setCustomInner } from './inner.js';
 import { setCustomFlow } from './flow.js';
 import { autoHtml, wbAction, carAction } from './auto.js';
+import { startHtml, raumHtml, listeHtml, listAction, kartePageHtml, homeData } from './start.js';
+import { syncMaps, mapAction } from './maps.js';
 
 const DESIGN_W = 1280;
 const DESIGN_H = 800;
@@ -19,7 +21,8 @@ const base = location.pathname.endsWith('/') ? location.pathname : location.path
 const api = (p) => base + p;
 
 const NAV = [
-  ['uebersicht', 'Übersicht', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'],
+  ['start', 'Start', 'M3 11l9-7 9 7M5 10v10h14V10'],
+  ['uebersicht', 'Energie', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'],
   ['auto', 'Auto', 'M3 16v-3l2-5h14l2 5v3M3 16h18M7 19v-3M17 19v-3'],
   ['waermepumpe', 'Wärmepumpe', 'M12 3c3 4 6 6 6 10a6 6 0 0 1-12 0c0-4 3-6 6-10z'],
   ['einstellungen', 'Einstellungen', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'],
@@ -56,18 +59,28 @@ window.__bedApi = api;
 
 const route = () => {
   const r = (location.hash || '').replace(/^#\/?/, '');
-  return NAV.some((n) => n[0] === r) ? r : 'uebersicht';
+  if (r.startsWith('raum/')) return 'raum';
+  if (r.startsWith('liste/')) return 'liste';
+  if (r.startsWith('karte/')) return 'karte';
+  return NAV.some((n) => n[0] === r) ? r : 'start';
 };
+const listKind = () => (location.hash || '').replace(/^#\/?liste\//, '');
+const karteId = () => decodeURIComponent((location.hash || '').replace(/^#\/?karte\//, ''));
+const roomSlug = () => decodeURIComponent((location.hash || '').replace(/^#\/?raum\//, ''));
+
+
+const isOn = (id, cur) => id === cur || (id === 'start' && (cur === 'raum' || cur === 'liste' || cur === 'karte'));
 
 function topHtml(cur) {
   const tabs = NAV.map(([id, label, d]) => {
-    const on = id === cur;
+    const on = isOn(id, cur);
     return `<a class="tab nav3d" href="#/${id}" aria-current="${on ? 'page' : 'false'}" style="height:40px;padding:0 14px;border-radius:12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>${label}</a>`;
   }).join('');
   const colors = { ok: '#3DD68C', warn: '#F5B73B', bad: '#EF5350' };
   const conns = (ui.S?.conns || [{ n: 'Home Assistant', s: 'bad' }]).map((c) => {
     const s = c.n === 'Home Assistant' && !ui.wsOpen ? 'bad' : c.s;
-    return `<span style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute2)"><span style="width:7px;height:7px;border-radius:50%;background:${colors[s]}"></span>${esc(c.n)}</span>`;
+    // Läuft alles, genügt ein Punkt (Name als Hinweistext). Bei Störung steht der Name daneben.
+    return `<span title="${esc(c.n)}" style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute2)"><span style="width:8px;height:8px;border-radius:50%;background:${colors[s]}"></span>${s === 'ok' ? '' : esc(c.n)}</span>`;
   }).join('');
   const back = ui.S?.system?.back_url;
   // Ziel liegt im selben Home Assistant: target=_top verlässt die eingebettete App und öffnet das Dashboard
@@ -78,7 +91,7 @@ ${backBtn}<div style="display:flex;align-items:center;gap:10px;margin-right:14px
 <div style="margin-left:auto;display:flex;align-items:center;gap:14px">${conns}<span class="k" title="Installierte Version">v${esc(ui.S?.system?.version || '?')}</span></div></div>`;
 }
 
-function topPhoneHtml() {
+function topPhoneHtml(cur) {
   const bad = !ui.wsOpen || (ui.S?.conns || []).some((c) => c.s === 'bad');
   const warn = (ui.S?.conns || []).some((c) => c.s === 'warn');
   const dot = bad ? '#EF5350' : warn ? '#F5B73B' : '#3DD68C';
@@ -88,11 +101,11 @@ function topPhoneHtml() {
 }
 
 function bottomHtml(cur) {
-  return NAV.map(([id, label, d]) => `<a class="tab nav3d" href="#/${id}" aria-current="${id === cur ? 'page' : 'false'}" style="border-radius:12px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>${label}</a>`).join('');
+  return NAV.map(([id, label, d]) => `<a class="tab nav3d" href="#/${id}" aria-current="${isOn(id, cur) ? 'page' : 'false'}" style="border-radius:12px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>${label}</a>`).join('');
 }
 
 // Seiten, die schon ein Smartphone-Layout haben. Für die anderen erscheint ein Hinweis.
-const PHONE_PAGES = new Set(['uebersicht', 'auto', 'waermepumpe', 'einstellungen']);
+const PHONE_PAGES = new Set(['start', 'raum', 'liste', 'karte', 'uebersicht', 'auto', 'waermepumpe', 'einstellungen']);
 
 function viewHtml(cur) {
   if (!ui.S) {
@@ -102,6 +115,10 @@ function viewHtml(cur) {
     const [, label] = NAV.find((n) => n[0] === cur);
     return `<main style="padding:14px"><section class="card" style="display:flex;flex-direction:column;gap:8px;text-align:center;padding:26px 16px"><span class="lbl">${label}</span><b style="font-size:17px">Noch nicht fürs Smartphone angepasst</b><span class="k">Diese Ansicht folgt in einem der nächsten Schritte. Auf dem Tablet funktioniert sie wie gewohnt.</span></section></main>`;
   }
+  if (cur === 'start') return startHtml(ui.S, ui.H, ui, phone ? 'phone' : 'tablet');
+  if (cur === 'raum') return raumHtml(roomSlug(), ui.S);
+  if (cur === 'liste') return listeHtml(listKind(), ui.S);
+  if (cur === 'karte') return kartePageHtml(karteId(), ui.S);
   if (cur === 'uebersicht') return overviewHtml(ui.S, ui.H, ui, phone ? 'phone' : 'tablet');
   if (cur === 'waermepumpe') return wpHtml(ui.S, ui, phone ? 'phone' : 'tablet');
   if (cur === 'auto') return autoHtml(ui.S, ui, phone ? 'phone' : 'tablet');
@@ -117,9 +134,11 @@ function draw() {
   requestAnimationFrame(() => {
     queued = false;
     const cur = route();
-    render($top, phone ? topPhoneHtml() : topHtml(cur));
-    render($bottom, phone ? bottomHtml(cur) : '');
+    // Vollbildkarte: ohne Kopf- und Fußleiste
+    render($top, cur === 'karte' ? '' : phone ? topPhoneHtml(cur) : topHtml(cur));
+    render($bottom, phone && cur !== 'karte' ? bottomHtml(cur) : '');
     render($view, viewHtml(cur));
+    if (ui.S) syncMaps(homeData(ui.S));
   });
 }
 
@@ -221,6 +240,8 @@ $view.addEventListener('click', (e) => {
   if (kind === 'ctl') { controlAction(ui, ui.S, id, a.dataset, sendCtl); draw(); return; }
   if (kind === 'wb') { wbAction(ui, ui.S, id, a.dataset, sendWb); draw(); return; }
   if (kind === 'car') { carAction(ui, ui.S, id, a.dataset, sendCar); draw(); return; }
+  if (kind === 'map') { mapAction(id); return; }
+  if (kind === 'lst') { listAction(ui, ui.S, id, a.dataset); draw(); return; }
   if (kind === 'ww') { autoAction(ui, ui.S, id, a.dataset, sendWw); draw(); return; }
   if (kind === 'ovs') {
     ui.ovs[id] = !ui.ovs[id];

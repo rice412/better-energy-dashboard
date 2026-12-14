@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.16.0
+
+- **Neue Startseite (Vorschau mit Beispieldaten):** Räume als Badges oben, Personen, Uhr mit Spritpreisen, Status-Kacheln, Vertretungsplan mit Meldungen, Energiefluss, Strompreis, Termine und drei Personenkarten. Die Seite ist komplett über den Layout-Editor anpassbar.
+- **Listenseiten:** Ein Klick auf Lichter, Rollos, unsicher oder Batterien schwach öffnet die Liste. Lichter und Rollos lassen sich dort schalten (in der Vorschau nur zum Ausprobieren).
+- **Vollbildkarte:** Ein Klick auf eine Personenkarte öffnet die Karte zum Zoomen und Verschieben (Leaflet lokal, Kacheln von CARTO/OpenStreetMap).
+- **Menü:** „Übersicht“ heißt jetzt „Energie“, die Startseite ist neu dazugekommen. Verbindungsstatus oben als Punkte.
+- **Eigene Einstellungen bleiben bei Updates erhalten:** Passt nach einem Update ein gespeicherter Teil nicht mehr, gilt nur dafür wieder der Standard, nicht für die ganze Datei. Bei jeder neuen Version entsteht eine Kopie `settings.backup-<Version>.yaml`.
+- Energiefluss-Knoten mit schmaler Breite kürzen Beschriftungen nicht mehr ab.
+
 ## 0.15.3
 
 - **Preisgrenze (Auto) lässt sich in 1-ct-Schritten ändern** statt in 0,5 ct.

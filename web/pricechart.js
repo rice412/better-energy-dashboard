@@ -152,6 +152,11 @@ export function priceChartCard(S, H, U, ctx = {}) {
     diagramm: `<div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column">${chartHtml}</div>`,
     info: `<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;min-height:18px">${info}</div>`,
   };
+  if (ctx.compact) {
+    // Kleine Fassung (Startseite): nur Überschrift und Diagramm
+    const cHead = `<div style="display:flex;align-items:center;gap:8px"><span class="lbl">Strompreis · PV · Verbrauch</span><span class="k" style="margin-left:auto">${avgTxt}</span></div>`;
+    return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:4px;padding:10px 14px 8px">${cHead}${chartHtml}</section>`;
+  }
   const own = innerGrid('uebersicht.preis', parts, ctx);
   return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px">${own || `${parts.kopf}
 ${parts.chips}
