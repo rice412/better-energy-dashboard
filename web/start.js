@@ -227,13 +227,16 @@ function listCol(label, list, tone, tile) {
   return `<section class="card st-lcol" style="flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px"><div style="display:flex;align-items:center;gap:8px"><span class="lbl">${label}</span><span class="pill" style="background:${tone};color:var(--text)">${list.length}</span></div><div class="st-tiles">${list.map(tile).join('') || '<span class="k">Keine</span>'}</div></section>`;
 }
 
-function listShell(title, summary, demo, bulk, cols, top = '') {
-  const head = `<div class="st-lhead" style="display:flex;align-items:center;gap:12px;flex:none"><a class="nav3d" href="#/start" style="height:36px;padding:0 12px 0 8px;border-radius:12px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</a><b style="font-size:20px">${title}</b><span class="k">${summary}</span>${demo ? '<span class="k" style="opacity:.7">· Beispieldaten</span>' : ''}${bulk}</div>`;
-  return `<main class="st-lmain" style="flex:1;display:flex;flex-direction:column;gap:12px;padding:14px;min-height:0">${head}${top}<div class="st-lcols" style="flex:1 1 0;min-height:0;display:flex;gap:14px">${cols}</div></main>`;
+/** Kopfzeile fest, darunter die Karten der Seite im Layout-Raster (Seite "liste-<art>", im Layout-Editor änderbar). */
+function listShell(page, profile, title, summary, demo, bulk, parts) {
+  const phone = profile === 'phone';
+  const head = `<div class="st-lhead" style="display:flex;align-items:center;gap:12px;flex:none;min-height:36px"><a class="nav3d" href="#/start" style="height:36px;padding:0 12px 0 8px;border-radius:12px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</a><b style="font-size:20px">${title}</b><span class="k">${summary}</span>${demo ? '<span class="k" style="opacity:.7">· Beispieldaten</span>' : ''}${bulk}</div>`;
+  const grid = gridHtml(profile, layoutFor(profile, page), (id) => parts[id] || '', { inner: true });
+  return `<main class="st-lmain" style="flex:${phone ? '0 0 auto' : '1'};display:flex;flex-direction:column;gap:${phone ? 12 : 14}px;padding:${phone ? 12 : 14}px;min-height:0">${head}${grid}</main>`;
 }
 
 /** Nur lesende Listen: Sicherheit (Fenster, Türen, Schlösser, Tore) und Batterien. */
-function listeInfoHtml(kind, S) {
+function listeInfoHtml(kind, S, profile) {
   const D = homeData(S);
   const roomName = (slug) => D.rooms.find((r) => r.slug === slug)?.name || slug;
   const byRoom = (a, b) => roomName(a.room).localeCompare(roomName(b.room), 'de') || a.name.localeCompare(b.name, 'de');
@@ -245,7 +248,7 @@ function listeInfoHtml(kind, S) {
       const pill = x.open ? 'background:rgba(245,183,59,.25);color:#F5B73B' : 'background:rgba(61,214,140,.18);color:#3DD68C';
       return `<div class="st-t${x.open ? ' on' : ''}"><span class="st-ti${x.open ? ' warn' : ''}">${ico(x.type === 'door' ? 'door' : x.type, 16)}</span><span class="st-tt"><b>${esc(x.name)}</b><span class="k">${esc(roomName(x.room))}</span></span><span class="pill" style="${pill}">${txt}</span></div>`;
     };
-    return listShell('Sicherheit', `${A.length} unsicher · ${B.length} sicher`, D.demo, '', listCol('Unsicher', A, 'rgba(245,183,59,.28)', tile) + listCol('Sicher', B, 'var(--tile)', tile));
+    return listShell('liste-sicherheit', profile, 'Sicherheit', `${A.length} unsicher · ${B.length} sicher`, D.demo, '', { unsicher: listCol('Unsicher', A, 'rgba(245,183,59,.28)', tile), sicher: listCol('Sicher', B, 'var(--tile)', tile) });
   }
   const low = D.battery_low ?? 20;
   const asc = (a, b) => a.pct - b.pct || byRoom(a, b);
@@ -255,12 +258,12 @@ function listeInfoHtml(kind, S) {
     const c = weak ? '#EF5350' : x.pct <= 40 ? '#F5B73B' : '#3DD68C';
     return `<div class="st-t${weak ? ' on' : ''}"><span class="st-ti${weak ? ' bad' : ''}">${ico('battery', 16)}</span><span class="st-tt"><b>${esc(x.name)}</b><span class="k">${esc(roomName(x.room))}</span></span><span class="st-bat"><b class="num" style="color:${c}">${x.pct} %</b><i style="--p:${x.pct}%;--c:${c}"></i></span></div>`;
   };
-  return listShell('Batterien', `${A.length} schwach (bis ${low} %) · ${B.length} ok`, D.demo, '', listCol('Schwach', A, 'rgba(239,83,80,.30)', tile) + listCol('Ok', B, 'var(--tile)', tile));
+  return listShell('liste-batterien', profile, 'Batterien', `${A.length} schwach (bis ${low} %) · ${B.length} ok`, D.demo, '', { schwach: listCol('Schwach', A, 'rgba(239,83,80,.30)', tile), ok: listCol('Ok', B, 'var(--tile)', tile) });
 }
 
 /** Seite mit allen Lichtern bzw. Rollos, getrennt nach An/Aus bzw. Offen/Geschlossen. */
-export function listeHtml(kind, S) {
-  if (kind === 'sicherheit' || kind === 'batterien') return listeInfoHtml(kind, S);
+export function listeHtml(kind, S, profile = 'tablet') {
+  if (kind === 'sicherheit' || kind === 'batterien') return listeInfoHtml(kind, S, profile);
   const D = homeData(S);
   const isL = kind !== 'rollos';
   const groups = isL ? [] : D.covers.filter((x) => x.group);
@@ -285,7 +288,8 @@ export function listeHtml(kind, S) {
     : `<button class="nav3d" data-act="lst:all" data-do="allclose" ${A.length ? '' : 'disabled'} style="height:36px;padding:0 14px;border-radius:12px;margin-left:auto">Alle schließen</button>`;
   const arrow = (d) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   const gtile = (g) => `<div class="st-t${g.pos > 0 ? ' on' : ''}" style="flex:1 1 220px;min-width:0"><span class="st-ti${g.pos > 0 ? ' on' : ''} cv">${ico('blind', 16)}</span><span class="st-tt"><b>${esc(g.name)}</b><span class="k">${g.members ? `${g.members} Rollos · ` : ''}${g.pos > 0 ? (g.pos < 100 ? `${g.pos} % offen` : 'offen') : 'geschlossen'}</span></span><span class="st-cb"><button class="nav3d" aria-label="Öffnen" data-act="lst:${g.id}" data-do="open" ${g.pos >= 100 ? 'disabled' : ''}>${arrow('M6 15l6-6 6 6')}</button><button class="nav3d" aria-label="Schließen" data-act="lst:${g.id}" data-do="close" ${g.pos <= 0 ? 'disabled' : ''}>${arrow('M6 9l6 6 6-6')}</button></span></div>`;
-  const top = groups.length ? `<div class="st-lgroups" style="flex:none;display:flex;flex-wrap:wrap;gap:10px">${groups.sort((a, b) => a.name.localeCompare(b.name, 'de')).map(gtile).join('')}</div>` : '';
-  return listShell(isL ? 'Lichter' : 'Rollos', `${A.length} ${lblA.toLowerCase()} · ${B.length} ${lblB.toLowerCase()}`, D.demo, bulk,
-    listCol(lblA, A, isL ? 'rgba(245,183,59,.28)' : 'rgba(90,169,255,.28)', tile) + listCol(lblB, B, 'var(--tile)', tile), top);
+  const top = groups.length ? `<section class="card st-lgroups" style="flex:1 1 0;min-height:0;overflow:auto;display:flex;flex-wrap:wrap;align-content:flex-start;gap:10px;padding:10px">${groups.sort((a, b) => a.name.localeCompare(b.name, 'de')).map(gtile).join('')}</section>` : '';
+  const colA = listCol(lblA, A, isL ? 'rgba(245,183,59,.28)' : 'rgba(90,169,255,.28)', tile), colB = listCol(lblB, B, 'var(--tile)', tile);
+  return listShell(isL ? 'liste-lichter' : 'liste-rollos', profile, isL ? 'Lichter' : 'Rollos', `${A.length} ${lblA.toLowerCase()} · ${B.length} ${lblB.toLowerCase()}`, D.demo, bulk,
+    isL ? { an: colA, aus: colB } : { gruppen: top, offen: colA, zu: colB });
 }

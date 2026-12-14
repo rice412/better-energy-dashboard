@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.19.3
+
+- **Unteransichten im Layout-Editor:** Die Seiten Lichter, Rollos, Sicherheit, Batterien und Kalender lassen sich jetzt wie alle anderen Seiten im Layout-Editor (Tablet und Smartphone) anordnen, vergrößern, tauschen und ausblenden. Bisher festes Layout, jetzt Standard wie vorher. Die Kopfzeile mit Zurück-Button bleibt fest. Bereits gespeicherte Layouts bleiben beim Update unverändert.
+
 ## 0.19.2
 
 - **Rollo-Gruppen auf der Rollos-Seite:** Cover-Gruppen wie „Alle Rollläden“ (auch ohne Raum) erscheinen oben als eigene Zeile mit Öffnen und Schließen. Gruppen zählen nicht doppelt in der Kachel „Rollos offen“ und nicht in „Alle schließen“.

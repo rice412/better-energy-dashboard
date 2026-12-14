@@ -119,9 +119,9 @@ function viewHtml(cur) {
   }
   if (cur === 'start') return startHtml(ui.S, ui.H, ui, phone ? 'phone' : 'tablet');
   if (cur === 'raum') return raumHtml(roomSlug(), ui.S);
-  if (cur === 'liste') return listeHtml(listKind(), ui.S);
+  if (cur === 'liste') return listeHtml(listKind(), ui.S, phone ? 'phone' : 'tablet');
   if (cur === 'karte') return kartePageHtml(karteId(), ui.S);
-  if (cur === 'kalender') return kalenderHtml(homeData(ui.S), ui);
+  if (cur === 'kalender') return kalenderHtml(homeData(ui.S), ui, phone ? 'phone' : 'tablet');
   if (cur === 'uebersicht') return overviewHtml(ui.S, ui.H, ui, phone ? 'phone' : 'tablet');
   if (cur === 'waermepumpe') return wpHtml(ui.S, ui, phone ? 'phone' : 'tablet');
   if (cur === 'auto') return autoHtml(ui.S, ui, phone ? 'phone' : 'tablet');
