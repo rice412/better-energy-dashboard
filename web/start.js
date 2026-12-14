@@ -56,7 +56,7 @@ const dayName = () => new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: '
 const timeNow = () => new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' }).format(new Date());
 
 function personen(D) {
-  const items = D.persons.map((p) => `<div class="st-p${p.home ? '' : ' away'}" style="--c:${p.color}"><span class="st-av">${esc(p.initials)}</span><span class="st-pt"><b>${esc(p.name)}</b><span class="k"><i class="st-dot"></i>${esc(p.state)}</span></span></div>`).join('');
+  const items = D.persons.map((p) => `<div class="st-p${p.home ? '' : ' away'}" style="--c:${p.color}"><span class="st-av">${esc(p.initials)}</span><span class="st-pt"><b>${esc(String(p.name).split(' ')[0])}</b><span class="k"><i class="st-dot"></i>${esc(p.state)}</span></span></div>`).join('');
   return card('st-persons', items);
 }
 

@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.17.2
+
+- **Karten laden wieder:** OpenStreetMap sperrte die Kacheln im Browser hinter dem HA-Ingress („Access blocked“), CARTO verlangt einen Schlüssel. Der Server holt die Kacheln jetzt selbst (mit erkennbarem User-Agent, zwischengespeichert) und reicht sie weiter. In dunklen Themes sind sie abgedunkelt. Eigener Kartenanbieter weiter über `home.map_tiles`.
+- **Spritpreise:** Diesel und Super kommen aus deinen Sensoren, Einstellung unter `home.fuel` (`diesel`, `super`, `place`).
+- **Personen:** Auf der Startseite steht nur der Vorname, damit nichts abgeschnitten wird.
+- Der Ortsname bei einer Person steht nicht mehr doppelt da.
+
 ## 0.17.0
 
 - **Raumstrategie mit echten Daten:** Die Startseite zeigt jetzt deine Bereiche aus Home Assistant als Raum-Badges (Temperatur und Licht-an-Anzeige), dazu echte Lichter, Rollos, Fenster/Türen/Schlösser/Tore und Batterien. Eine Entität gehört zum Bereich der Entität, sonst zu dem ihres Geräts.
