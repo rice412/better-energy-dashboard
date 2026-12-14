@@ -32,6 +32,8 @@ DEFAULTS: dict[str, Any] = {
         # Eigene Anordnung der Elemente innerhalb einer Karte: {"auto.laden": [{id, x, y, w, h}], ...}, Raster 24 x 24.
         "inner": {},
     },
+    # Startseite: je Person Kürzel und Farbe ({person.xyz: {initials, color}}), Schwelle für "Batterie schwach".
+    "home": {"persons": {}, "battery_low": 20, "school": {}},
     "system": {
         "pv_kwp": 11.1,
         # false = die App zeigt nur an und schaltet nichts
@@ -428,6 +430,43 @@ def validate(patch: Any) -> dict:
                     if not isinstance(val, bool):
                         raise ValueError("animations: true oder false")
                     clean[key] = val
+            elif section == "home":
+                if key == "battery_low":
+                    clean[key] = int(_num(val, 1, 60, "battery_low"))
+                elif key == "school":
+                    # Vertretungsplan: Sensor mit Attribut vertretungen, optional Änderungs-Hinweis und Quittier-Skript
+                    if not isinstance(val, dict) or set(val) - {"who", "entity", "changed", "ack_script"}:
+                        raise ValueError("home.school: who, entity, changed, ack_script erwartet")
+                    school: dict[str, str] = {}
+                    for k, v in val.items():
+                        if k == "who":
+                            if not isinstance(v, str) or len(v) > 40:
+                                raise ValueError("home.school.who: Text bis 40 Zeichen")
+                        elif not isinstance(v, str) or not (v == "" or _ENTITY_RE.match(v)):
+                            raise ValueError(f"home.school.{k}: ungültige Entity-ID")
+                        elif k == "ack_script" and v and not v.startswith("script."):
+                            raise ValueError("home.school.ack_script: script.<name> erwartet")
+                        school[k] = v
+                    clean[key] = school
+                elif key == "persons":
+                    if not isinstance(val, dict) or len(val) > 20:
+                        raise ValueError("home.persons: Objekt erwartet")
+                    persons: dict[str, Any] = {}
+                    for pid, mine in val.items():
+                        if not isinstance(pid, str) or not re.match(r"^person\.[a-z0-9_]+$", pid) or not isinstance(mine, dict):
+                            raise ValueError("home.persons: person.<name> mit Kürzel und Farbe erwartet")
+                        entry: dict[str, str] = {}
+                        ini, col = mine.get("initials"), mine.get("color")
+                        if ini is not None:
+                            if not isinstance(ini, str) or not 1 <= len(ini) <= 4:
+                                raise ValueError("home.persons.initials: 1 bis 4 Zeichen")
+                            entry["initials"] = ini
+                        if col is not None:
+                            if not isinstance(col, str) or not _COLOR_RE.match(col):
+                                raise ValueError("home.persons.color: Farbe wie #3DD68C")
+                            entry["color"] = col
+                        persons[pid] = entry
+                    clean[key] = persons
             elif section == "system":
                 if key == "pv_kwp":
                     clean[key] = _num(val, 0, 1000, key)
