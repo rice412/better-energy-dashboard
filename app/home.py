@@ -239,6 +239,11 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
             on = state == "on"
             lights.append({"id": eid, "room": room, "name": _name(st, aname), "on": on})
             rooms[aid]["lights"] += int(on)
+        elif domain == "cover" and state != "unavailable" and isinstance(attrs.get("entity_id"), list):
+            # Gruppen (z. B. „Alle Rollläden“, auch ohne Raum): eigene Zeile, zählen nicht doppelt in der Statistik
+            pos = _num(attrs.get("current_position"))
+            pos = pos if pos is not None else (0 if state == "closed" else 100)
+            covers.append({"id": eid, "room": room or "", "name": str(attrs.get("friendly_name") or eid), "pos": int(pos), "group": True, "members": len(attrs["entity_id"])})
         elif domain == "cover" and room and state != "unavailable":
             if dc in COVER_SKIP:
                 contacts.append({"id": eid, "room": room, "name": _name(st, aname), "type": "garage", "open": state != "closed"})
@@ -285,7 +290,7 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
         "map_tiles": (cfg.get("home") or {}).get("map_tiles") or "",
         "counts": {
             "lights": sum(1 for x in lights if x["on"]),
-            "covers": sum(1 for x in covers if x["pos"] > 0),
+            "covers": sum(1 for x in covers if x["pos"] > 0 and not x.get("group")),
             "unsafe": sum(1 for x in contacts if x["open"]),
             "batteries": sum(1 for x in batteries if x["pct"] <= low),
         },

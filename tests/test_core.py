@@ -623,6 +623,7 @@ def _home_fixture():
     states = {s["entity_id"]: s for s in [
         st("light.decke", "on", friendly_name="Wohnzimmer Decke"), st("light.versteckt", "on"), st("light.geraet_versteckt", "on"),
         st("light.ohne_raum", "on"), st("cover.fenster", "open", current_position=60, friendly_name="Fenster"),
+        st("cover.zz_alle", "open", friendly_name="Alle Rollläden", entity_id=["cover.fenster"]),
         st("binary_sensor.fenster_kontakt", "on", device_class="window"), st("sensor.bat", "12", device_class="battery"),
         st("sensor.temp", "21.5", device_class="temperature", unit_of_measurement="°C"), st("switch.steckdose", "on"),
         st("person.anna", "home", friendly_name="Anna", latitude=53.1, longitude=11.2),
@@ -638,7 +639,9 @@ def test_home_raeume_und_ausschluss():
     assert [x["id"] for x in h["lights"]] == ["light.decke"]          # no-dboard (Entität und Gerät) und ohne Raum fehlen
     assert h["lights"][0]["name"] == "Decke"                           # Raumname vorne abgeschnitten
     assert h["covers"][0]["pos"] == 60 and h["covers"][0]["room"] == "gaeste-bad"
-    assert h["counts"] == {"lights": 1, "covers": 1, "unsafe": 1, "batteries": 1}
+    assert h["counts"] == {"lights": 1, "covers": 1, "unsafe": 1, "batteries": 1}  # die Gruppe zählt nicht mit
+    grp = next(x for x in h["covers"] if x["id"] == "cover.zz_alle")       # Gruppe ohne Raum wird trotzdem geliefert
+    assert grp["group"] is True and grp["name"] == "Alle Rollläden" and grp["members"] == 1 and grp["room"] == ""
     assert next(r for r in h["rooms"] if r["slug"] == "wohnzimmer")["temp"] == 21.5
     assert h["persons"][0]["initials"] == "AB" and h["persons"][0]["home"] is True
 
