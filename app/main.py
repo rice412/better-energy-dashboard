@@ -131,6 +131,18 @@ async def post_home_action(payload: dict = Body(...)) -> dict:
     return result
 
 
+@app.post("/api/home/school/ack")
+async def post_school_ack() -> dict:
+    if not ha.connected:
+        raise HTTPException(503, "Home Assistant nicht verbunden")
+    try:
+        result = await home.ack_school(ha, settings.get())
+    except home.HomeError as exc:
+        raise HTTPException(exc.status, exc.message) from exc
+    ha.changed.set()
+    return result
+
+
 @app.get("/api/hp/day")
 async def hp_day() -> dict:
     if not ha.connected:

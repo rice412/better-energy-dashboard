@@ -88,11 +88,12 @@ DEMO_HOME.batteries = [
 // Schule (Kind): Vertretungen heute und morgen, dazu Meldungen der Schule. Echte Daten liefert später der Vertretungsplan-Abruf.
 DEMO_HOME.school = {
   who: 'Mia',
-  today: [],
-  tomorrow: [
+  days: [{ label: 'Morgen', list: [
     { lesson: '3', subject: 'Mathematik', text: 'Vertretung Hr. Meyer · Raum 204' },
     { lesson: '5', subject: 'Sport', text: 'entfällt' },
-  ],
+  ] }],
+  changed: true,
+  can_ack: true,
   messages: [
     { date: '12.12.', title: 'Weihnachtsfeier', text: 'Am Freitag, 19.12., endet der Unterricht um 11:30 Uhr.' },
     { date: '10.12.', title: 'Elternsprechtag', text: 'Der Termin wird auf den 21.01. verschoben, die Einladung folgt.' },

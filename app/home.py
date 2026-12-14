@@ -10,6 +10,7 @@ import asyncio
 import logging
 import re
 import unicodedata
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from .ha import HAClient
@@ -148,6 +149,63 @@ def _persons(states: dict[str, dict], cfg: dict) -> list[dict]:
     return out
 
 
+_MONTHS = {m: i + 1 for i, m in enumerate(("januar", "februar", "märz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember"))}
+_WEEKDAYS = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+
+
+def _today() -> date:
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("Europe/Berlin")).date()
+    except Exception:  # noqa: BLE001  (keine Zeitzonendaten im Container)
+        return datetime.now().date()
+
+
+def _plan_date(text: Any) -> date | None:
+    """'Montag · 14. Dezember 2026' -> date(2026, 12, 14)."""
+    m = re.search(r"(\d{1,2})\.\s*([A-Za-zÄÖÜäöü]+)\s+(\d{4})", str(text or ""))
+    if not m or m.group(2).lower() not in _MONTHS:
+        return None
+    try:
+        return date(int(m.group(3)), _MONTHS[m.group(2).lower()], int(m.group(1)))
+    except ValueError:
+        return None
+
+
+def _school(states: dict[str, dict], cfg: dict) -> dict | None:
+    conf = (cfg.get("home") or {}).get("school") or {}
+    st = states.get(conf.get("entity") or "")
+    if not st:
+        return None
+    attrs = st.get("attributes") or {}
+    items = attrs.get("vertretungen")
+    items = items if isinstance(items, list) else []
+    lst = []
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        room = str(it.get("raum") or "").strip()
+        info = str(it.get("info") or "").strip()
+        lst.append({"lesson": str(it.get("stunde") or "").strip(), "subject": str(it.get("fach") or "").strip() or "–",
+                    "text": " · ".join(x for x in (info, f"Raum {room}" if room else "") if x)})
+    d = _plan_date(attrs.get("plan_date"))
+    today = _today()
+    if d is None:
+        label = "Plan"
+    elif d == today:
+        label = "Heute"
+    elif d == today + timedelta(days=1):
+        label = "Morgen"
+    else:
+        label = f"{_WEEKDAYS[d.weekday()]}, {d.day}.{d.month}."
+    ch = states.get(conf.get("changed") or "")
+    return {
+        "who": conf.get("who") or "", "days": [{"label": label, "list": lst, "stale": bool(d and d < today)}],
+        "messages": [], "changed": bool(ch and ch.get("state") == "on"),
+        "can_ack": bool(conf.get("ack_script")), "updated": attrs.get("last_update"),
+    }
+
+
 def build(states: dict[str, dict], reg: Registry, cfg: dict) -> dict | None:
     """Nutzdaten für die Startseite. None, solange die Registry noch nicht geladen ist."""
     if not reg.ready:
@@ -214,6 +272,7 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict) -> dict | None:
         "rooms": out_rooms,
         "lights": lights, "covers": covers, "contacts": contacts, "batteries": batteries,
         "battery_low": low,
+        "school": _school(states, cfg),
         "counts": {
             "lights": sum(1 for x in lights if x["on"]),
             "covers": sum(1 for x in covers if x["pos"] > 0),
@@ -221,6 +280,21 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict) -> dict | None:
             "batteries": sum(1 for x in batteries if x["pct"] <= low),
         },
     }
+
+
+async def ack_school(ha: HAClient, cfg: dict) -> dict:
+    """Änderungs-Hinweis der Schule quittieren: startet genau das eingestellte Skript, sonst nichts."""
+    if not cfg["system"].get("control_enabled", True):
+        raise HomeError(403, "Steuerung ist in den Einstellungen ausgeschaltet")
+    script = ((cfg.get("home") or {}).get("school") or {}).get("ack_script") or ""
+    if not script.startswith("script."):
+        raise HomeError(403, "Kein Quittier-Skript eingestellt")
+    log.info("Schule: Änderung quittiert (%s)", script)
+    try:
+        await ha.call_service("script", "turn_on", {"entity_id": script})
+    except Exception as exc:  # noqa: BLE001
+        raise HomeError(502, "Home Assistant hat den Befehl nicht angenommen") from exc
+    return {"ok": True}
 
 
 class HomeError(Exception):

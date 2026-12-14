@@ -190,6 +190,9 @@ for _s in (
     _st("binary_sensor.ku_fenster", "on", friendly_name="Küche Fenster Kontakt", device_class="window"),
     _st("sensor.gb_batt", "14", "%", friendly_name="Gäste Bad Thermostat Batterie", device_class="battery"),
     _st("sensor.wz_temp", "21.4", "°C", friendly_name="Wohnzimmer Temperatur", device_class="temperature"),
+    _st("sensor.fake_vertretung", "2", friendly_name="Vertretungsplan", plan_date="Dienstag · 15. Dezember 2026", last_update="x", vertretungen=[
+        {"stunde": "3-4", "fach": "Ge", "raum": "R 234", "info": "für Ge, Vertretung, Aufgaben erteilt"}, {"stunde": "7-8", "fach": "---", "raum": "", "info": "Sp fällt aus"}]),
+    _st("binary_sensor.fake_schule_neu", "on", friendly_name="Schule Änderung offen"),
     _st("person.anna", "home", friendly_name="Anna", latitude=53.8921, longitude=11.4647),
     _st("person.jonas", "not_home", friendly_name="Jonas", latitude=53.8996, longitude=11.4572),
 ):

@@ -60,18 +60,20 @@ function personen(D) {
   return card('st-persons', items);
 }
 
-/** Vertretungsplan mit Meldungen der Schule. */
+/** Vertretungsplan mit Meldungen der Schule. Der Server liefert einen Plan (days), Meldungen nur, wenn eine Quelle da ist. */
 function vertretung(D) {
   const V = D.school;
   if (!V) return '';
-  const pill = (label, list) => `<span class="st-vp ${list.length ? 'warn' : 'ok'}">${label}: ${list.length ? `${list.length} ${list.length === 1 ? 'Vertretung' : 'Vertretungen'}` : 'keine'}</span>`;
-  const sub = (list) => list.map((e) => `<div class="st-vr"><span class="st-vl">${esc(e.lesson)}.</span><span class="st-tt"><b>${esc(e.subject)}</b><span class="k">${esc(e.text)}</span></span></div>`).join('');
-  const day = (label, list) => (list.length ? `<div class="st-vh">${label}</div>${sub(list)}` : '');
-  const msgs = V.messages.map((m) => `<div class="st-vm"><span class="st-mi">${ico('bell', 14)}</span><span class="st-tt"><b>${esc(m.title)}</b><span class="k">${esc(m.text)}</span></span><span class="k st-vd">${esc(m.date)}</span></div>`).join('');
-  const none = !V.today.length && !V.tomorrow.length ? '<div class="st-vr"><span class="st-mi ok">' + ico('check', 14) + '</span><span class="st-tt"><b>Keine Vertretungen</b><span class="k">heute und morgen läuft der Unterricht planmäßig</span></span></div>' : '';
+  const days = V.days || [];
+  const pill = (d) => `<span class="st-vp ${d.list.length ? 'warn' : 'ok'}">${esc(d.label)}: ${d.list.length ? `${d.list.length} ${d.list.length === 1 ? 'Vertretung' : 'Vertretungen'}` : 'keine'}</span>`;
+  const sub = (list) => list.map((e) => `<div class="st-vr"><span class="st-vl">${esc(e.lesson)}${e.lesson ? '.' : ''}</span><span class="st-tt"><b>${esc(e.subject)}</b><span class="k">${esc(e.text)}</span></span></div>`).join('');
+  const day = (d) => (d.list.length ? `<div class="st-vh">${esc(d.label)}${d.stale ? ' · älterer Plan' : ''}</div>${sub(d.list)}` : '');
+  const msgs = (V.messages || []).map((m) => `<div class="st-vm"><span class="st-mi">${ico('bell', 14)}</span><span class="st-tt"><b>${esc(m.title)}</b><span class="k">${esc(m.text)}</span></span><span class="k st-vd">${esc(m.date)}</span></div>`).join('');
+  const none = days.every((d) => !d.list.length) ? `<div class="st-vr"><span class="st-mi ok">${ico('check', 14)}</span><span class="st-tt"><b>Keine Vertretungen</b><span class="k">${days.length ? `${esc(days[0].label)}: Unterricht läuft planmäßig` : 'Kein Plan vorhanden'}</span></span></div>` : '';
+  const isNew = V.changed ? (V.can_ack !== false ? `<button class="st-vp warn st-vnew" data-act="sch:ack" aria-label="Änderung quittieren">Neu · quittieren</button>` : '<span class="st-vp warn">Neu</span>') : '';
   return card('st-vert',
-    `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="lbl">Vertretungsplan · ${esc(V.who)}</span><span style="margin-left:auto;display:flex;gap:6px">${pill('Heute', V.today)}${pill('Morgen', V.tomorrow)}</span></div>
-<div class="st-vgrid"><div class="st-vbody">${day('Heute', V.today)}${day('Morgen', V.tomorrow)}${none}</div><div class="st-vbody">${msgs ? `<div class="st-vh">Meldungen</div>${msgs}` : '<div class="st-vh">Meldungen</div><span class="k">Keine neuen Meldungen</span>'}</div></div>`,
+    `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="lbl">Vertretungsplan${V.who ? ` · ${esc(V.who)}` : ''}</span>${isNew}<span style="margin-left:auto;display:flex;gap:6px">${days.map(pill).join('')}</span></div>
+<div class="st-vgrid"><div class="st-vbody">${days.map(day).join('')}${none}</div><div class="st-vbody"><div class="st-vh">Meldungen</div>${msgs || '<span class="k">Keine neuen Meldungen</span>'}</div></div>`,
     'display:flex;flex-direction:column;gap:8px;padding:10px 14px');
 }
 
@@ -185,6 +187,13 @@ export function listAction(ui, S, id, ds) {
     if (c && op === 'open') c.pos = 100;
     if (c && op === 'close') c.pos = 0;
   }
+}
+
+/** Änderungs-Hinweis quittieren (Demo: nur ausblenden). */
+export async function schoolAck(ui, S) {
+  const D = homeData(S);
+  if (D.demo) { D.school.changed = false; return; }
+  try { await fetch(ui.api('api/home/school/ack'), { method: 'POST' }); } catch (e) { console.warn('Quittieren nicht möglich', e); }
 }
 
 /** Echte Daten: der Server schaltet nur freigegebene Lichter und Rollos, der neue Stand kommt über die Verbindung zurück. */
