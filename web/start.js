@@ -1,0 +1,252 @@
+import { esc, fmt } from './util.js';
+import { layoutFor, gridHtml } from './layout.js';
+import { flowGridHtml, flowNodes, priceLevel } from './flow.js';
+import { priceChartCard } from './pricechart.js';
+import { DEMO_HOME } from './homedemo.js';
+
+// Startseite: Personen, Räume, Energiefluss, Preis, Status, Termine, Standorte.
+// Daten aus S.home (Server), solange es die noch nicht gibt, Beispieldaten (DEMO_HOME).
+
+const ICONS = {
+  sofa: 'M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3M2 15v-2a2 2 0 0 1 4 0v2h12v-2a2 2 0 0 1 4 0v2M4 15v3M20 15v3',
+  kitchen: 'M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-2 6 0 8v10',
+  hanger: 'M12 8a2 2 0 1 0-2-2M12 8v2L3 17h18l-9-7z',
+  tools: 'M14 6a4 4 0 0 0 5 5l-9 9a2.1 2.1 0 0 1-3-3l9-9a4 4 0 0 0-2-2z',
+  desk: 'M3 5h18v11H3zM8 20h8M12 16v4',
+  door: 'M6 21V4h12v17M4 21h16M14 12h.01',
+  car: 'M3 16v-3l2-5h14l2 5v3M3 16h18M7 19v-3M17 19v-3',
+  tree: 'M12 21v-6M12 3a5 5 0 0 0-4 8 4 4 0 0 0 4 5 4 4 0 0 0 4-5 5 5 0 0 0-4-8z',
+  bath: 'M4 12h16v3a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM6 12V6a2 2 0 0 1 4 0M7 19l-1 2M17 19l1 2',
+  washer: 'M6 3h12v18H6zM6 7h12M12 17a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  star: 'M12 3l2.6 5.6 6 .8-4.4 4.2 1.1 6L12 16.8 6.7 19.6l1.1-6L3.4 9.4l6-.8z',
+  bed: 'M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5M7 11h.01',
+  house: 'M3 11l9-7 9 7M5 10v10h14V10',
+  server: 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',
+  bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
+  flame: 'M12 3c3 4 6 6 6 10a6 6 0 0 1-12 0c0-4 3-6 6-10z',
+  window: 'M4 4h16v16H4zM12 4v16M4 12h16',
+  lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',
+  garage: 'M3 21V9l9-6 9 6v12M7 21v-8h10v8',
+  bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9zM10 21a2 2 0 0 0 4 0',
+  bulb: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z',
+  blind: 'M4 4h16M4 8h16M4 12h16M12 12v6M10 18h4',
+  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+  battery: 'M3 8h16v8H3zM21 11v2M7 11v2',
+  check: 'M5 12l4 4 10-10',
+  fuel: 'M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M5 12h10M15 8h2a2 2 0 0 1 2 2v7a1.5 1.5 0 0 0 3 0V9l-3-3',
+  cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  pin: 'M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+};
+const ico = (name, size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name] || ICONS.house}"/></svg>`;
+
+// Beispieldaten sind veränderbar, damit sich die Vorschau bedienen lässt (Schalter, Zähler).
+const demo = JSON.parse(JSON.stringify(DEMO_HOME));
+export function homeData(S) {
+  if (S.home) return S.home;
+  demo.counts.lights = demo.lights.filter((l) => l.on).length;
+  demo.counts.covers = demo.covers.filter((c) => c.pos > 0).length;
+  demo.counts.unsafe = demo.contacts.filter((c) => c.open).length;
+  demo.counts.batteries = demo.batteries.filter((b) => b.pct <= demo.battery_low).length;
+  demo.rooms.forEach((r) => { r.lights = demo.lights.filter((l) => l.room === r.slug && l.on).length; });
+  return demo;
+}
+
+const card = (cls, inner, extra = '') => `<section class="card ${cls}" style="flex:1 1 0;min-width:0;${extra}">${inner}</section>`;
+const dayName = () => new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+const timeNow = () => new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' }).format(new Date());
+
+function personen(D) {
+  const items = D.persons.map((p) => `<div class="st-p${p.home ? '' : ' away'}" style="--c:${p.color}"><span class="st-av">${esc(p.initials)}</span><span class="st-pt"><b>${esc(p.name)}</b><span class="k"><i class="st-dot"></i>${esc(p.state)}</span></span></div>`).join('');
+  return card('st-persons', items);
+}
+
+/** Vertretungsplan mit Meldungen der Schule. */
+function vertretung(D) {
+  const V = D.school;
+  if (!V) return '';
+  const pill = (label, list) => `<span class="st-vp ${list.length ? 'warn' : 'ok'}">${label}: ${list.length ? `${list.length} ${list.length === 1 ? 'Vertretung' : 'Vertretungen'}` : 'keine'}</span>`;
+  const sub = (list) => list.map((e) => `<div class="st-vr"><span class="st-vl">${esc(e.lesson)}.</span><span class="st-tt"><b>${esc(e.subject)}</b><span class="k">${esc(e.text)}</span></span></div>`).join('');
+  const day = (label, list) => (list.length ? `<div class="st-vh">${label}</div>${sub(list)}` : '');
+  const msgs = V.messages.map((m) => `<div class="st-vm"><span class="st-mi">${ico('bell', 14)}</span><span class="st-tt"><b>${esc(m.title)}</b><span class="k">${esc(m.text)}</span></span><span class="k st-vd">${esc(m.date)}</span></div>`).join('');
+  const none = !V.today.length && !V.tomorrow.length ? '<div class="st-vr"><span class="st-mi ok">' + ico('check', 14) + '</span><span class="st-tt"><b>Keine Vertretungen</b><span class="k">heute und morgen läuft der Unterricht planmäßig</span></span></div>' : '';
+  return card('st-vert',
+    `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="lbl">Vertretungsplan · ${esc(V.who)}</span><span style="margin-left:auto;display:flex;gap:6px">${pill('Heute', V.today)}${pill('Morgen', V.tomorrow)}</span></div>
+<div class="st-vgrid"><div class="st-vbody">${day('Heute', V.today)}${day('Morgen', V.tomorrow)}${none}</div><div class="st-vbody">${msgs ? `<div class="st-vh">Meldungen</div>${msgs}` : '<div class="st-vh">Meldungen</div><span class="k">Keine neuen Meldungen</span>'}</div></div>`,
+    'display:flex;flex-direction:column;gap:8px;padding:10px 14px');
+}
+
+function uhr(D) {
+  const i = D.info || {};
+  const f = (v) => (v == null ? '–' : `${fmt(v, 2)} €`);
+  return card('st-clock', `<span class="st-ct"><b class="num st-time">${timeNow()}</b><span class="st-date">${esc(dayName())}</span></span><span class="st-fuel"><span>${ico('fuel', 12)}Diesel <b class="num">${f(i.diesel)}</b></span><span>${ico('fuel', 12)}Super <b class="num">${f(i.super)}</b></span></span>`);
+}
+
+/** Raumleiste: Badges im Stil des Hauptmenüs. cur = Slug des geöffneten Raums (oder null). */
+export function roomBar(D, cur = null) {
+  const rooms = D.rooms.map((r) => ({ ...r, href: `#/raum/${r.slug}` }));
+  const extra = [
+    { name: 'Energie', icon: 'bolt', href: '#/uebersicht', sp: true },
+    { name: 'Heizung', icon: 'flame', href: '#/waermepumpe', sp: true },
+    { name: 'Tavascan', icon: 'car', href: '#/auto', sp: true },
+  ];
+  const badge = (r) => `<a class="nav3d st-b${r.lights ? ' lit' : ''}${r.sp ? ' sp' : ''}" href="${r.href}" aria-current="${r.slug && r.slug === cur ? 'page' : 'false'}"${r.lights ? ` title="${r.lights} Licht${r.lights === 1 ? '' : 'er'} an"` : ''}><span class="st-bi">${ico(r.icon, 15)}</span>${esc(r.name)}</a>`;
+  return `<div class="st-bar">${rooms.concat(extra).map(badge).join('')}</div>`;
+}
+
+function raeume(D) {
+  return roomBar(D);
+}
+
+function fluss(S, ctx) {
+  const lvl = priceLevel(S);
+  const pill = S.price?.now != null ? `<span class="pill" style="background:${lvl.bg};color:${lvl.color}">${fmt(S.price.now, 1)} ct</span>` : '';
+  const head = `<div style="display:flex;align-items:center;gap:8px"><span class="lbl">Energiefluss · jetzt</span>${pill}</div>`;
+  const W = Math.max(160, ctx.w - 24), H = Math.max(100, ctx.h - 20 - 22 - 6);
+  return card('st-flow', `${head}<div style="flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center"><div style="width:${W}px;height:${H}px;position:relative">${flowGridHtml(S, W, H, flowNodes(W, H))}</div></div>`, 'display:flex;flex-direction:column;gap:6px;padding:10px 12px');
+}
+
+function status(D) {
+  const c = D.counts;
+  const t = (icon, n, label, color, warn, href = '#/start') => `<a class="st-stat${warn ? ' warn' : ''}" href="${href}" style="--c:${color}"><span class="st-sico">${ico(icon, 18)}</span><span class="st-st"><b class="num">${n}</b><span class="k">${label}</span></span></a>`;
+  return card('st-status',
+    `${t('bulb', c.lights, c.lights === 1 ? 'Licht an' : 'Lichter an', '#F5B73B', false, '#/liste/lichter')}${t('blind', c.covers, c.covers === 1 ? 'Rollo offen' : 'Rollos offen', '#5AA9FF', false, '#/liste/rollos')}${t('shield', c.unsafe, 'unsicher', '#F5B73B', c.unsafe > 0, '#/liste/sicherheit')}${t('battery', c.batteries, 'Batterien schwach', '#EF5350', c.batteries > 0, '#/liste/batterien')}`);
+}
+
+function kalender(D, ctx) {
+  const n = Math.max(1, Math.floor((ctx.h - 54) / 37));
+  const rows = D.calendar.slice(0, n).map((e) => `<div class="st-ev"><span class="st-evd">${esc(e.day)}</span><span class="st-evt"><b>${esc(e.title)}</b><span class="k">${esc(e.time)}</span></span></div>`).join('');
+  return card('st-cal', `<span class="lbl">Termine</span><div class="st-evs">${rows || '<span class="k">Keine Termine</span>'}</div>`, 'display:flex;flex-direction:column;gap:6px;padding:10px 14px');
+}
+
+/** Kleine Karte der Person. Ein Klick öffnet die Vollbildkarte. */
+function karte(D, idx) {
+  const p = D.persons[idx];
+  if (!p) return '';
+  return card('st-map',
+    `<div class="st-mapbox st-mapmini" data-keep data-map="mini:${esc(p.id)}"></div>
+<a class="st-maplink" href="#/karte/${esc(p.id)}" aria-label="Karte von ${esc(p.name)} vergrößern"></a>
+<span class="st-maplbl"><b>${esc(p.name)}</b><span class="k">${ico('pin', 11)} ${esc(p.state)}${p.home ? '' : ` · ${esc(p.place || '')}`}</span></span>`,
+    'position:relative;overflow:hidden;padding:0');
+}
+
+/** Vollbildkarte: verschieben und zoomen mit Finger, Maus oder den Knöpfen. */
+export function kartePageHtml(id, S) {
+  const D = homeData(S);
+  const cur = D.persons.find((x) => x.id === id) || D.persons[0];
+  const chips = D.persons.map((q) => `<a class="nav3d st-kc" href="#/karte/${esc(q.id)}" aria-current="${q.id === cur.id ? 'page' : 'false'}" style="--c:${esc(q.color)}"><i class="st-kd"></i>${esc(q.name)}<span class="st-ks">${esc(q.state)}</span></a>`).join('');
+  const btn = (act, label, svg) => `<button class="nav3d" data-act="map:${act}" aria-label="${label}">${svg}</button>`;
+  const sv = (d) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  return `<main class="st-kmain"><div class="st-fullmap" data-keep data-map="full" data-focus="${esc(cur.id)}"></div>
+<div class="st-kui"><a class="nav3d st-kback" href="#/start"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</a>
+<div class="st-kchips">${chips}</div>
+<div class="st-kzoom">${btn('in', 'Vergrößern', sv('M12 5v14M5 12h14'))}${btn('out', 'Verkleinern', sv('M5 12h14'))}${btn('home', 'Auf Person zentrieren', sv('M12 3v3M12 18v3M3 12h3M18 12h3M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'))}${btn('all', 'Alle zeigen', sv('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'))}</div></div></main>`;
+}
+
+const CARDS = {
+  personen: (S, D, H, U, ctx) => personen(D),
+  vertretung: (S, D) => vertretung(D),
+  uhr: (S, D) => uhr(D),
+  raeume: (S, D) => raeume(D),
+  fluss: (S, D, H, U, ctx) => fluss(S, ctx),
+  status: (S, D) => status(D),
+  preis: (S, D, H, U, ctx) => priceChartCard(S, H, U, { ...ctx, compact: true }),
+  kalender: (S, D, H, U, ctx) => kalender(D, ctx),
+  'karte-1': (S, D) => karte(D, 0),
+  'karte-2': (S, D) => karte(D, 1),
+  'karte-3': (S, D) => karte(D, 2),
+};
+
+export function startHtml(S, H, U, profile = 'tablet') {
+  const D = homeData(S);
+  const cards = layoutFor(profile, 'start');
+  const grid = gridHtml(profile, cards, (id, ctx) => (CARDS[id] ? CARDS[id](S, D, H, U, ctx) : ''));
+  const badge = D.demo ? '<div class="st-demo">Vorschau mit Beispieldaten für Personen, Räume, Status, Termine und Karten</div>' : '';
+  return badge + grid;
+}
+
+/** Platzhalter für die Raumseiten, bis die Raum-Strategie gebaut ist. */
+export function raumHtml(slug, S) {
+  const D = homeData(S);
+  const r = D.rooms.find((x) => x.slug === slug);
+  return `<main style="flex:1;display:flex;flex-direction:column;padding:14px;gap:14px;min-height:0"><div style="flex:none">${roomBar(D, slug)}</div><div style="flex:1;display:flex;align-items:center;justify-content:center"><section class="card" style="width:520px;display:flex;flex-direction:column;gap:10px;text-align:center;padding:28px;align-items:center"><span class="lbl">Raum</span><b style="font-size:22px">${esc(r?.name || slug)}</b><span style="font-size:14px;color:var(--soft);line-height:1.5">Die Raumseite mit allen Geräten dieses Raums kommt im nächsten Schritt. Sie füllt sich automatisch aus den Bereichen in Home Assistant.</span><a class="nav3d" href="#/start" style="height:40px;padding:0 16px;border-radius:12px">Zurück zur Startseite</a></section></div></main>`;
+}
+
+/** Schalten in der Listenseite. Mit Beispieldaten ändert sich nur die Vorschau, echte Steuerung folgt mit der Raum-Strategie. */
+export function listAction(ui, S, id, ds) {
+  const D = homeData(S);
+  if (!D.demo) return;
+  const op = ds.do;
+  if (op === 'alloff') D.lights.forEach((l) => { l.on = false; });
+  else if (op === 'allclose') D.covers.forEach((c) => { c.pos = 0; });
+  else {
+    const l = D.lights.find((x) => x.id === id);
+    const c = D.covers.find((x) => x.id === id);
+    if (l && op === 'toggle') l.on = !l.on;
+    if (c && op === 'open') c.pos = 100;
+    if (c && op === 'close') c.pos = 0;
+  }
+}
+
+
+function listCol(label, list, tone, tile) {
+  return `<section class="card st-lcol" style="flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px"><div style="display:flex;align-items:center;gap:8px"><span class="lbl">${label}</span><span class="pill" style="background:${tone};color:var(--text)">${list.length}</span></div><div class="st-tiles">${list.map(tile).join('') || '<span class="k">Keine</span>'}</div></section>`;
+}
+
+function listShell(title, summary, demo, bulk, cols) {
+  const head = `<div class="st-lhead" style="display:flex;align-items:center;gap:12px;flex:none"><a class="nav3d" href="#/start" style="height:36px;padding:0 12px 0 8px;border-radius:12px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</a><b style="font-size:20px">${title}</b><span class="k">${summary}</span>${demo ? '<span class="k" style="opacity:.7">· Beispieldaten</span>' : ''}${bulk}</div>`;
+  return `<main class="st-lmain" style="flex:1;display:flex;flex-direction:column;gap:12px;padding:14px;min-height:0">${head}<div class="st-lcols" style="flex:1 1 0;min-height:0;display:flex;gap:14px">${cols}</div></main>`;
+}
+
+/** Nur lesende Listen: Sicherheit (Fenster, Türen, Schlösser, Tore) und Batterien. */
+function listeInfoHtml(kind, S) {
+  const D = homeData(S);
+  const roomName = (slug) => D.rooms.find((r) => r.slug === slug)?.name || slug;
+  const byRoom = (a, b) => roomName(a.room).localeCompare(roomName(b.room), 'de') || a.name.localeCompare(b.name, 'de');
+  if (kind === 'sicherheit') {
+    const A = D.contacts.filter((x) => x.open).sort(byRoom), B = D.contacts.filter((x) => !x.open).sort(byRoom);
+    const tile = (x) => {
+      const lock = x.type === 'lock';
+      const txt = x.open ? (lock ? 'Entriegelt' : 'Offen') : (lock ? 'Verriegelt' : 'Zu');
+      const pill = x.open ? 'background:rgba(245,183,59,.25);color:#F5B73B' : 'background:rgba(61,214,140,.18);color:#3DD68C';
+      return `<div class="st-t${x.open ? ' on' : ''}"><span class="st-ti${x.open ? ' warn' : ''}">${ico(x.type === 'door' ? 'door' : x.type, 16)}</span><span class="st-tt"><b>${esc(x.name)}</b><span class="k">${esc(roomName(x.room))}</span></span><span class="pill" style="${pill}">${txt}</span></div>`;
+    };
+    return listShell('Sicherheit', `${A.length} unsicher · ${B.length} sicher`, D.demo, '', listCol('Unsicher', A, 'rgba(245,183,59,.28)', tile) + listCol('Sicher', B, 'var(--tile)', tile));
+  }
+  const low = D.battery_low ?? 20;
+  const asc = (a, b) => a.pct - b.pct || byRoom(a, b);
+  const A = D.batteries.filter((x) => x.pct <= low).sort(asc), B = D.batteries.filter((x) => x.pct > low).sort(asc);
+  const tile = (x) => {
+    const weak = x.pct <= low;
+    const c = weak ? '#EF5350' : x.pct <= 40 ? '#F5B73B' : '#3DD68C';
+    return `<div class="st-t${weak ? ' on' : ''}"><span class="st-ti${weak ? ' bad' : ''}">${ico('battery', 16)}</span><span class="st-tt"><b>${esc(x.name)}</b><span class="k">${esc(roomName(x.room))}</span></span><span class="st-bat"><b class="num" style="color:${c}">${x.pct} %</b><i style="--p:${x.pct}%;--c:${c}"></i></span></div>`;
+  };
+  return listShell('Batterien', `${A.length} schwach (bis ${low} %) · ${B.length} ok`, D.demo, '', listCol('Schwach', A, 'rgba(239,83,80,.30)', tile) + listCol('Ok', B, 'var(--tile)', tile));
+}
+
+/** Seite mit allen Lichtern bzw. Rollos, getrennt nach An/Aus bzw. Offen/Geschlossen. */
+export function listeHtml(kind, S) {
+  if (kind === 'sicherheit' || kind === 'batterien') return listeInfoHtml(kind, S);
+  const D = homeData(S);
+  const isL = kind !== 'rollos';
+  const items = isL ? D.lights : D.covers;
+  const roomName = (slug) => D.rooms.find((r) => r.slug === slug)?.name || slug;
+  const isOn = (x) => (isL ? x.on : x.pos > 0);
+  const sort = (a, b) => roomName(a.room).localeCompare(roomName(b.room), 'de') || a.name.localeCompare(b.name, 'de');
+  const A = items.filter(isOn).sort(sort);
+  const B = items.filter((x) => !isOn(x)).sort(sort);
+  const lblA = isL ? 'An' : 'Offen', lblB = isL ? 'Aus' : 'Geschlossen';
+  const tile = (x) => {
+    const on = isOn(x);
+    const sub = `${esc(roomName(x.room))}${!isL && on && x.pos < 100 ? ` · ${x.pos} %` : ''}`;
+    const head = `<span class="st-ti${on ? ' on' : ''}${isL ? '' : ' cv'}">${ico(isL ? 'bulb' : 'blind', 16)}</span><span class="st-tt"><b>${esc(x.name)}</b><span class="k">${sub}</span></span>`;
+    const ctl = isL
+      ? `<button class="st-sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(x.name)}" data-act="lst:${x.id}" data-do="toggle"></button>`
+      : `<span class="st-cb"><button class="nav3d" aria-label="Öffnen" data-act="lst:${x.id}" data-do="open" ${x.pos >= 100 ? 'disabled' : ''}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button><button class="nav3d" aria-label="Schließen" data-act="lst:${x.id}" data-do="close" ${x.pos <= 0 ? 'disabled' : ''}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></span>`;
+    return `<div class="st-t${on ? ' on' : ''}">${head}${ctl}</div>`;
+  };
+  const bulk = isL
+    ? `<button class="nav3d" data-act="lst:all" data-do="alloff" ${A.length ? '' : 'disabled'} style="height:36px;padding:0 14px;border-radius:12px;margin-left:auto">Alle ausschalten</button>`
+    : `<button class="nav3d" data-act="lst:all" data-do="allclose" ${A.length ? '' : 'disabled'} style="height:36px;padding:0 14px;border-radius:12px;margin-left:auto">Alle schließen</button>`;
+  return listShell(isL ? 'Lichter' : 'Rollos', `${A.length} ${lblA.toLowerCase()} · ${B.length} ${lblB.toLowerCase()}`, D.demo, bulk,
+    listCol(lblA, A, isL ? 'rgba(245,183,59,.28)' : 'rgba(90,169,255,.28)', tile) + listCol(lblB, B, 'var(--tile)', tile));
+}

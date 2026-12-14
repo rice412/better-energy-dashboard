@@ -1,0 +1,81 @@
+import { esc } from './util.js';
+
+// Karten mit Leaflet (lokal unter vendor/leaflet). Die Karten bleiben bestehen, auch wenn die Seite neu gezeichnet wird:
+// Die Oberfläche setzt nur einen Platzhalter (data-map), die Karte wird hineingehängt (siehe syncMaps).
+// Kacheln kommen von CARTO (OpenStreetMap-Daten). Eingezeichnet wird alles lokal, Positionen verlassen die App nicht.
+
+const TILE = {
+  dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  light: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+};
+const ATTR = '© OpenStreetMap-Mitwirkende · © CARTO';
+const reg = {};
+
+const pinIcon = (p, big) => {
+  const d = big ? 46 : 38;
+  return window.L.divIcon({ className: 'st-leafpin', html: `<span class="st-pin${big ? ' big' : ''}" style="--c:${esc(p.color)}">${esc(p.initials)}</span>`, iconSize: [d, d], iconAnchor: [d / 2, d / 2] });
+};
+const pos = (p) => (p && Number.isFinite(p.lat) && Number.isFinite(p.lon) ? [p.lat, p.lon] : null);
+
+function create(key, ph) {
+  const L = window.L;
+  const el = document.createElement('div');
+  el.className = 'st-leaf';
+  ph.appendChild(el);
+  const full = key === 'full';
+  const map = L.map(el, full
+    ? { zoomControl: false, zoomSnap: 0.5, minZoom: 3, maxZoom: 19 }
+    : { zoomControl: false, attributionControl: false, dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, tap: false, zoomSnap: 0.5 });
+  const light = document.documentElement.dataset.theme === 'hell';
+  L.tileLayer(light ? TILE.light : TILE.dark, { subdomains: 'abcd', maxZoom: 19, attribution: ATTR }).addTo(map);
+  if (full) map.attributionControl.setPrefix(false);
+  map.setView([53.89, 11.46], full ? 15 : 14); // vorläufig, setzt update() gleich neu
+  return { key, el, map, markers: {}, focus: null, last: {} };
+}
+
+function update(rec, D, ph) {
+  const L = window.L;
+  const full = rec.key === 'full';
+  const mine = full ? D.persons : D.persons.filter((p) => `mini:${p.id}` === rec.key);
+  mine.forEach((p) => {
+    const ll = pos(p);
+    if (!ll) return;
+    const m = rec.markers[p.id];
+    if (!m) rec.markers[p.id] = L.marker(ll, { icon: pinIcon(p, full && p.id === ph.dataset.focus), interactive: false, keyboard: false }).addTo(rec.map);
+    else { m.setLatLng(ll); m.setIcon(pinIcon(p, full && p.id === ph.dataset.focus)); }
+    if (!full && (rec.last[p.id] || []).join() !== ll.join()) { rec.last[p.id] = ll; rec.map.setView(ll, 14, { animate: false }); }
+  });
+  if (full && rec.focus !== ph.dataset.focus) {
+    const first = rec.focus === null;
+    rec.focus = ph.dataset.focus;
+    const ll = pos(D.persons.find((p) => p.id === rec.focus));
+    if (ll) rec.map.setView(ll, 15, { animate: !first });
+  }
+}
+
+/** Nach jedem Zeichnen aufrufen: hängt die bestehenden Karten in ihre Platzhalter. */
+export function syncMaps(D) {
+  if (!window.L || !D?.persons) return;
+  document.querySelectorAll('[data-map]').forEach((ph) => {
+    const key = ph.dataset.map;
+    const rec = reg[key] || (reg[key] = create(key, ph));
+    [...ph.children].forEach((c) => { if (c !== rec.el) c.remove(); });
+    if (rec.el.parentNode !== ph) { ph.appendChild(rec.el); }
+    rec.map.invalidateSize();
+    update(rec, D, ph);
+  });
+}
+
+/** Knöpfe der Vollbildkarte. */
+export function mapAction(act) {
+  const rec = reg.full;
+  if (!rec) return;
+  const m = rec.map;
+  if (act === 'in') m.zoomIn();
+  else if (act === 'out') m.zoomOut();
+  else if (act === 'home' || act === 'all') {
+    const pts = Object.values(rec.markers).map((x) => x.getLatLng());
+    if (act === 'all' && pts.length > 1) m.fitBounds(window.L.latLngBounds(pts), { padding: [80, 80], maxZoom: 16 });
+    else if (rec.markers[rec.focus]) m.setView(rec.markers[rec.focus].getLatLng(), 15);
+  }
+}

@@ -451,12 +451,13 @@ function nodeBox(r, info, id) {
   const lab = clamp(val * 0.42, 9, 13);
   const icSize = clamp(rowMode ? r.h * 0.55 : r.h * 0.34, 16, 50);
   const showSub = r.h >= 46;
+  const tight = r.w < 150; // schmales Element: Beschriftung ohne Großschreibung und Sperrung, damit sie nicht abgeschnitten wird
   const text = `<span style="line-height:1.2;min-width:0;${rowMode ? '' : 'text-align:center;'}display:flex;flex-direction:column;${rowMode ? '' : 'align-items:center;'}">`
-    + `<span style="font-size:${lab.toFixed(1)}px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mute2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">${esc(info.label)}</span>`
+    + `<span style="font-size:${lab.toFixed(1)}px;font-weight:600;letter-spacing:${tight ? '0' : '.05em'};text-transform:${tight ? 'none' : 'uppercase'};color:var(--mute2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">${esc(info.label)}</span>`
     + `<span><b class="num" style="font-size:${val.toFixed(1)}px">${kw(info.w)}</b> <span style="font-size:${lab.toFixed(1)}px;color:var(--mute2)">kW</span></span>`
     + (showSub ? `<span style="font-size:${(lab * 0.92).toFixed(1)}px;color:var(--mute2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">${info.sub}</span>` : '')
     + '</span>';
-  return `<div data-fn="${id}" style="position:absolute;left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;box-sizing:border-box;padding:4px 10px;display:flex;flex-direction:${rowMode ? 'row' : 'column'};align-items:center;justify-content:center;gap:${rowMode ? 10 : 2}px;border-radius:${clamp(r.h * 0.16, 8, 18).toFixed(0)}px;background:linear-gradient(135deg,rgba(${info.rgb},.16),rgba(255,255,255,.03));border:1px solid rgba(${info.rgb},.42);overflow:hidden">${icon(info.ic, icSize)}${text}</div>`;
+  return `<div data-fn="${id}" style="position:absolute;left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;box-sizing:border-box;padding:4px ${tight ? 6 : 10}px;display:flex;flex-direction:${rowMode ? 'row' : 'column'};align-items:center;justify-content:center;gap:${rowMode ? (tight ? 6 : 10) : 2}px;border-radius:${clamp(r.h * 0.16, 8, 18).toFixed(0)}px;background:linear-gradient(135deg,rgba(${info.rgb},.16),rgba(255,255,255,.03));border:1px solid rgba(${info.rgb},.42);overflow:hidden">${icon(info.ic, icSize)}${text}</div>`;
 }
 
 function houseBox(r, f, id) {

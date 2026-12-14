@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import os
 import re
+import shutil
 import tempfile
 import threading
 from pathlib import Path
@@ -186,6 +187,7 @@ def _merge(base: dict, patch: dict) -> dict:
 
 # Karten je Seite und Zeilen (Tablet) der Seite. Muss zu web/layout.js passen.
 LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
+    "start": (8, ("personen", "vertretung", "uhr", "raeume", "fluss", "status", "preis", "kalender", "karte-1", "karte-2", "karte-3")),
     "uebersicht": (8, ("kpi-netz", "kpi-haus", "kpi-pv", "kpi-kosten", "fluss", "preis")),
     "auto": (8, ("fahrzeug", "laden", "vorschau")),
     "wp-live": (12, ("status", "verlauf")),
@@ -471,6 +473,46 @@ def validate(patch: Any) -> dict:
     return out
 
 
+def validate_lenient(raw: Any) -> dict:
+    """Wie validate, aber ein ungültiger Teil verwirft nur sich selbst, nicht die ganze Datei.
+
+    Nach einem Update kann ein gespeicherter Wert nicht mehr passen (Karte umbenannt, Feld entfernt).
+    Dann fällt nur dieser eine Wert auf den Standard zurück, alle anderen eigenen Einstellungen bleiben.
+    """
+    out: dict[str, Any] = {}
+    if not isinstance(raw, dict):
+        return out
+
+    def take(section: str, key: str, val: Any, path: str) -> None:
+        try:
+            got = validate({section: {key: val}})
+        except ValueError as exc:
+            print(f"[settings] {path} wird ignoriert (Standard gilt): {exc}", flush=True)
+            return
+        out.setdefault(section, {}).update(got.get(section, {}))
+
+    for section, values in raw.items():
+        if section not in DEFAULTS or not isinstance(values, dict):
+            print(f"[settings] Bereich {str(section)[:30]} wird ignoriert", flush=True)
+            continue
+        for key, val in values.items():
+            if key not in DEFAULTS[section]:
+                continue  # Feld aus älterer Version
+            if section == "display" and key == "layout" and isinstance(val, dict):
+                # Seite für Seite prüfen: eine veraltete Seite lässt die anderen Layouts unberührt
+                for prof, pages in val.items():
+                    for page, cards in (pages.items() if isinstance(pages, dict) else []):
+                        try:
+                            got = _layout({prof: {page: cards}})
+                        except ValueError as exc:
+                            print(f"[settings] layout.{prof}.{page} wird ignoriert (Standard gilt): {exc}", flush=True)
+                            continue
+                        out.setdefault("display", {}).setdefault("layout", {}).setdefault(prof, {}).update(got.get(prof, {}))
+            else:
+                take(section, key, val, f"{section}.{key}")
+    return out
+
+
 class Settings:
     def __init__(self, directory: Path):
         self.path = Path(directory) / "settings.yaml"
@@ -478,6 +520,7 @@ class Settings:
         self._data: dict = copy.deepcopy(DEFAULTS)
         self._mtime = 0.0
         self._load(first=True)
+        self._backup_on_update()
 
     def _load(self, first: bool = False) -> None:
         try:
@@ -498,7 +541,7 @@ class Settings:
             for key, old in _MOVED.items():
                 if ents.get(key) == old:
                     ents.pop(key)
-            data = _merge(DEFAULTS, validate(raw))
+            data = _merge(DEFAULTS, validate_lenient(raw))
         except (OSError, yaml.YAMLError, ValueError) as exc:
             # Kaputte Datei: weiter mit den letzten guten Werten.
             print(f"[settings] {self.path} nicht lesbar: {exc}", flush=True)
@@ -506,6 +549,22 @@ class Settings:
             return
         self._data = data
         self._mtime = mtime
+
+    def _backup_on_update(self) -> None:
+        """Bei neuer App-Version einmal eine Kopie der Einstellungen ablegen (settings.backup-<alt>.yaml, die letzten 5)."""
+        try:
+            version = os.environ.get("BED_VERSION", "dev")
+            marker = self.path.parent / ".bed-version"
+            old = marker.read_text(encoding="utf-8").strip() if marker.exists() else ""
+            if old and old != version and self.path.exists():
+                safe = re.sub(r"[^0-9A-Za-z._-]", "_", old)[:30]
+                shutil.copy2(self.path, self.path.parent / f"settings.backup-{safe}.yaml")
+                for extra in sorted(self.path.parent.glob("settings.backup-*.yaml"), key=lambda f: f.stat().st_mtime)[:-5]:
+                    extra.unlink()
+            if old != version:
+                marker.write_text(version, encoding="utf-8")
+        except OSError as exc:
+            print(f"[settings] Sicherung nicht möglich: {exc}", flush=True)
 
     def _write(self, data: dict) -> None:
         try:
