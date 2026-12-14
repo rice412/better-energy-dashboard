@@ -126,6 +126,7 @@ const COARSE_LAYOUT = {
       { id: 'klima', x: 1, y: 1, w: 7, h: 2 }, { id: 'lichter', x: 1, y: 3, w: 3, h: 6 }, { id: 'rollos', x: 4, y: 3, w: 4, h: 6 },
       { id: 'kamin', x: 8, y: 1, w: 5, h: 8 },
     ],
+    'raum-ohne-kamin': [{ id: 'klima', x: 1, y: 1, w: 12, h: 2 }, { id: 'lichter', x: 1, y: 3, w: 6, h: 6 }, { id: 'rollos', x: 7, y: 3, w: 6, h: 6 }],
     'liste-lichter': [{ id: 'an', x: 1, y: 1, w: 6, h: 8 }, { id: 'aus', x: 7, y: 1, w: 6, h: 8 }],
     'liste-rollos': [{ id: 'gruppen', x: 1, y: 1, w: 12, h: 1 }, { id: 'offen', x: 1, y: 2, w: 6, h: 7 }, { id: 'zu', x: 7, y: 2, w: 6, h: 7 }],
     'liste-sicherheit': [{ id: 'unsicher', x: 1, y: 1, w: 6, h: 8 }, { id: 'sicher', x: 7, y: 1, w: 6, h: 8 }],
@@ -193,6 +194,7 @@ const COARSE_LAYOUT = {
       { id: 'klima', x: 1, y: 1, w: 4, h: 2 }, { id: 'kamin', x: 1, y: 3, w: 4, h: 14 },
       { id: 'lichter', x: 1, y: 17, w: 4, h: 5 }, { id: 'rollos', x: 1, y: 22, w: 4, h: 5 },
     ],
+    'raum-ohne-kamin': [{ id: 'klima', x: 1, y: 1, w: 4, h: 2 }, { id: 'lichter', x: 1, y: 3, w: 4, h: 5 }, { id: 'rollos', x: 1, y: 8, w: 4, h: 5 }],
     'liste-lichter': [{ id: 'an', x: 1, y: 1, w: 4, h: 6 }, { id: 'aus', x: 1, y: 7, w: 4, h: 6 }],
     'liste-rollos': [{ id: 'gruppen', x: 1, y: 1, w: 4, h: 2 }, { id: 'offen', x: 1, y: 3, w: 4, h: 6 }, { id: 'zu', x: 1, y: 9, w: 4, h: 5 }],
     'liste-sicherheit': [{ id: 'unsicher', x: 1, y: 1, w: 4, h: 5 }, { id: 'sicher', x: 1, y: 6, w: 4, h: 6 }],
@@ -215,10 +217,31 @@ export const DEFAULT_LAYOUT = Object.fromEntries(Object.entries(COARSE_LAYOUT).m
 let custom = {};
 export function setCustomLayout(v) { custom = v && typeof v === 'object' ? v : {}; }
 
+// Jeder Raum hat eine eigene Seite "raum-<slug>". Nur der Raum mit dem Kamin bekommt dessen Karte im Standardlayout.
+export const isRoomPage = (page) => /^raum-[a-z0-9-]+$/.test(String(page));
+let fireRoom = null;
+export function setFireplaceRoom(slug) { fireRoom = slug || null; }
+export const ROOM_CARDS = { klima: 'Klima', lichter: 'Lichter', rollos: 'Rollos', kamin: 'Kamin mit Kaminsteuerung' };
+/** Seiten für Räume im Layout-Editor: [id, Name, Karten]. */
+export const roomPages = (rooms) => (rooms || []).map((r) => {
+  const cards = { ...ROOM_CARDS };
+  if (!fireRoom || fireRoom !== r.slug) delete cards.kamin;
+  return [`raum-${r.slug}`, r.name, cards];
+});
+
+/** Standardlayout einer Seite. */
+export function defaultFor(profile, page) {
+  if (isRoomPage(page)) {
+    const slug = String(page).slice(5);
+    return DEFAULT_LAYOUT[profile][slug === fireRoom ? 'raum' : 'raum-ohne-kamin'];
+  }
+  return DEFAULT_LAYOUT[profile][page];
+}
+
 /** Karten einer Seite: eigenes Layout, falls gespeichert (nicht leer), sonst Standard. */
 export function layoutFor(profile, page) {
   const own = custom?.[profile]?.[page];
-  return Array.isArray(own) && own.length ? own : DEFAULT_LAYOUT[profile][page];
+  return Array.isArray(own) && own.length ? own : defaultFor(profile, page);
 }
 export const hasCustom = (profile, page) => { const o = custom?.[profile]?.[page]; return Array.isArray(o) && o.length > 0; };
 
@@ -233,7 +256,6 @@ export const LAYOUT_PAGES = [
   ['wp-modi', 'WP · WW-Modi', { modus: 'Status', m0: 'Komfort', m1: 'Eco', m2: 'Eco+', m3: 'Sonstiges', m4: 'Hysterese' }],
   ['wp-ctl', 'WP · Steuerung', { g0: 'Warmwasser', g1: 'Heizen', g2: 'Silentmodus', g3: 'Zusatzheizer' }],
   ['einst-themes', 'Einstellungen · Themes', { design: 'Design' }],
-  ['raum', 'Raum', { klima: 'Klima', lichter: 'Lichter', rollos: 'Rollos', kamin: 'Kamin mit Kaminsteuerung' }],
   ['liste-lichter', 'Liste · Lichter', { an: 'Lichter an', aus: 'Lichter aus' }],
   ['liste-rollos', 'Liste · Rollos', { gruppen: 'Gruppen (z. B. Alle Rollläden)', offen: 'Offen', zu: 'Geschlossen' }],
   ['liste-sicherheit', 'Liste · Sicherheit', { unsicher: 'Unsicher', sicher: 'Sicher' }],

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.20.2
+
+- **Jeder Raum im Layout-Editor:** Unter „Räume“ gibt es für jeden Raum eine eigene Seite (Wohnzimmer, Küche, …), die einzeln angeordnet, vergrößert, getauscht und ausgeblendet werden kann, für Tablet und Smartphone. Neue Räume aus Home Assistant erscheinen dort automatisch. Räume ohne Kamin haben ein eigenes Standardlayout ohne Lücke. Gespeicherte Layouts bleiben beim Update erhalten.
+
 ## 0.20.1
 
 - **Raumseite:** Kaminlicht steht jetzt bei den Lichtern. Die Kaminsteuerung ist in die Kamin-Karte gewandert (spart Platz), die Kamin-Karte liegt ganz rechts. Die Layout-Karte „Kaminsteuerung“ entfällt, die Raumseite hat jetzt vier Karten.
