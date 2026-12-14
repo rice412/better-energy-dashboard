@@ -33,7 +33,7 @@ DEFAULTS: dict[str, Any] = {
         "inner": {},
     },
     # Startseite: je Person Kürzel und Farbe ({person.xyz: {initials, color}}), Schwelle für "Batterie schwach".
-    "home": {"persons": {}, "battery_low": 20, "school": {}},
+    "home": {"persons": {}, "battery_low": 20, "school": {}, "map_tiles": ""},
     "system": {
         "pv_kwp": 11.1,
         # false = die App zeigt nur an und schaltet nichts
@@ -433,6 +433,10 @@ def validate(patch: Any) -> dict:
             elif section == "home":
                 if key == "battery_low":
                     clean[key] = int(_num(val, 1, 60, "battery_low"))
+                elif key == "map_tiles":
+                    if not isinstance(val, str) or (val and not (val.startswith("https://") and all(t in val for t in ("{z}", "{x}", "{y}")) and len(val) <= 300)):
+                        raise ValueError("map_tiles: https-Adresse mit {z}, {x} und {y} oder leer")
+                    clean[key] = val
                 elif key == "school":
                     # Vertretungsplan: Sensor mit Attribut vertretungen, optional Änderungs-Hinweis und Quittier-Skript
                     if not isinstance(val, dict) or set(val) - {"who", "entity", "changed", "ack_script"}:
