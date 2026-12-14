@@ -840,3 +840,71 @@ def test_layout_seiten_listen_und_kalender():
             assert re.search(rf"\b{cid}:", js), (page, cid)
     ok = {"tablet": {"liste-rollos": [{"id": "gruppen", "x": 1, "y": 1, "w": 48, "h": 4}, {"id": "offen", "x": 1, "y": 5, "w": 24, "h": 27}]}}
     assert validate({"display": {"layout": ok}})["display"]["layout"]["tablet"]["liste-rollos"][1]["id"] == "offen"
+
+
+def _kamin_states():
+    def st(eid, state, **a):
+        return {"entity_id": eid, "state": state, "attributes": a}
+    return {s["entity_id"]: s for s in [
+        st("switch.aduro_h3_power", "off"), st("sensor.aduro_h3_state", "Aus"),
+        st("number.aduro_h3_heat_level", "2", min=1, max=3, step=1), st("number.aduro_h3_target_temperature", "22.0", min=5, max=35, step=1),
+        st("sensor.aduro_h3_pellet_percentage", "64.0"), st("sensor.aduro_h3_boiler_temp", "20.4"),
+        st("automation.wohnzimmer_kaminsteuerung", "on"),
+        st("input_datetime.kamin_start", "05:00:00"), st("input_datetime.kamin_ende", "21:30:00"),
+        st("input_number.kamin_temp_ein", "22.0", min=10, max=30, step=0.5), st("input_number.kamin_temp_aus", "23.5", min=10, max=30, step=0.5),
+        st("light.fremd", "off"),
+    ]}
+
+
+def test_kamin_daten_und_schalten():
+    import asyncio
+    import pytest
+    from app import home
+
+    class FakeHA:
+        def __init__(self, states):
+            self.states, self.calls = states, []
+
+        async def call_service(self, domain, service, data=None):
+            self.calls.append((domain, service, data))
+
+    states = _kamin_states()
+    f = home._fireplace(states, {"home": {}})
+    assert f["on"] is False and f["state"] == "Aus" and f["temp"] == 20.4 and f["start"] == "05:00" and f["end"] == "21:30"
+    assert f["level"] == {"v": 2.0, "min": 1.0, "max": 3.0, "step": 1.0} and f["temp_on"]["step"] == 0.5 and f["light"] is None
+    assert home._fireplace({}, {"home": {}}) is None                    # ohne Ofen keine Karte
+    ha, cfg = FakeHA(states), {"system": {"control_enabled": True}, "home": {}}
+    run = lambda k, v: asyncio.run(home.fireplace_act(ha, cfg, k, v))  # noqa: E731
+    run("power", True)
+    run("level", 3)
+    run("target", 23)
+    run("temp_on", 23.0)
+    run("start", "06:30")
+    assert ha.calls == [
+        ("switch", "turn_on", {"entity_id": "switch.aduro_h3_power"}),
+        ("number", "set_value", {"entity_id": "number.aduro_h3_heat_level", "value": 3}),
+        ("number", "set_value", {"entity_id": "number.aduro_h3_target_temperature", "value": 23}),
+        ("input_number", "set_value", {"entity_id": "input_number.kamin_temp_ein", "value": 23.0}),
+        ("input_datetime", "set_datetime", {"entity_id": "input_datetime.kamin_start", "time": "06:30:00"}),
+    ]
+    n = len(ha.calls)
+    bad = [("level", 4), ("level", True), ("target", 99), ("temp_on", 24.0), ("temp_off", 21.0), ("start", "25:00"), ("start", "6:30"),
+           ("power", "on"), ("light", True), ("sensor", 1), ("state", True), ("../x", 1)]
+    for k, v in bad:
+        with pytest.raises(home.HomeError):
+            run(k, v)
+    assert len(ha.calls) == n                                           # nichts davon wurde ausgeführt
+    cfg["system"]["control_enabled"] = False
+    with pytest.raises(home.HomeError):
+        run("power", False)
+
+
+def test_kamin_einstellungen_pruefen():
+    from app.settings import validate
+    assert validate({"home": {"fireplace": {"power": "switch.ofen", "light": ""}}})["home"]["fireplace"]["power"] == "switch.ofen"
+    for bad in ({"power": "kein-entity"}, {"unbekannt": "switch.x"}, {"name": "x" * 50}):
+        try:
+            validate({"home": {"fireplace": bad}})
+        except ValueError:
+            continue
+        raise AssertionError(bad)

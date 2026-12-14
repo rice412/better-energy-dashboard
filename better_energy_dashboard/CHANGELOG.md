@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.20.0
+
+- **Raumseite Wohnzimmer:** Neue Ansicht mit Klima (Temperatur, Luftfeuchte, Fenster, Lichter), Lichter und Rollos des Raums zum Schalten und der **Kamin-Karte** (Pelletofen) mit Ein/Aus, Heizstufe, Solltemperatur, Raum-, Rauchgas- und Leistungswerten, Pelletstand und Kaminlicht.
+- **Kaminsteuerung:** eigene Karte für Automatik an/aus, Zeitfenster (Start/Ende), Einschalten unter und Ausschalten über Temperatur, mit 24-Stunden-Leiste und Temperaturleiste. Schreibt in deine vorhandenen Helfer, die Automation bleibt wie sie ist.
+- Die Raumseite ist im Layout-Editor änderbar (Seite „Raum“, Tablet und Smartphone). Die Kamin-Karten erscheinen nur im Raum des Kamins.
+- Sicherheit: Schalten nur für die eingestellten Kamin-Entitäten, Zahlen nur innerhalb der Grenzen aus Home Assistant, Einschalttemperatur muss unter der Ausschalttemperatur liegen.
+- Einstellung `home.fireplace` in settings.yaml (optional): Standard sind die Entitäten des Aduro H3 und der Kaminsteuerung (`room`, `name`, `power`, `state`, `level`, `target`, `temp`, `sensor`, `pellets`, `smoke`, `power_kw`, `light`, `auto`, `start`, `end`, `temp_on`, `temp_off`). Leer gelassene Einträge blenden den Teil aus.
+
 ## 0.19.3
 
 - **Unteransichten im Layout-Editor:** Die Seiten Lichter, Rollos, Sicherheit, Batterien und Kalender lassen sich jetzt wie alle anderen Seiten im Layout-Editor (Tablet und Smartphone) anordnen, vergrößern, tauschen und ausblenden. Bisher festes Layout, jetzt Standard wie vorher. Die Kopfzeile mit Zurück-Button bleibt fest. Bereits gespeicherte Layouts bleiben beim Update unverändert.

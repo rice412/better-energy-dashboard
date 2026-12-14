@@ -38,7 +38,7 @@ DEFAULTS: dict[str, Any] = {
         "grid_v": 2,
     },
     # Startseite: je Person Kürzel und Farbe ({person.xyz: {initials, color}}), Schwelle für "Batterie schwach".
-    "home": {"persons": {}, "battery_low": 20, "school": {}, "fuel": {}, "calendars": [], "map_tiles": ""},
+    "home": {"persons": {}, "battery_low": 20, "school": {}, "fuel": {}, "calendars": [], "map_tiles": "", "fireplace": {}},
     "system": {
         "pv_kwp": 11.1,
         # false = die App zeigt nur an und schaltet nichts
@@ -203,6 +203,7 @@ LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
     "wp-modi": (12, ("modus", "m0", "m1", "m2", "m3", "m4")),
     "wp-ctl": (12, ("g0", "g1", "g2", "g3")),
     "einst-themes": (8, ("design",)),
+    "raum": (8, ("klima", "lichter", "rollos", "kamin", "kamin-auto")),
     "liste-lichter": (8, ("an", "aus")),
     "liste-rollos": (8, ("gruppen", "offen", "zu")),
     "liste-sicherheit": (8, ("unsicher", "sicher")),
@@ -512,6 +513,20 @@ def validate(patch: Any) -> dict:
                             raise ValueError(f"home.fuel.{k}: ungültige Entity-ID")
                         fuel[k] = v
                     clean[key] = fuel
+                elif key == "fireplace":
+                    # Kamin: Entitäten des Pelletofens und der Kaminsteuerung, leer blendet den Teil aus
+                    from .home import FIREPLACE_DEFAULTS
+                    if not isinstance(val, dict) or set(val) - set(FIREPLACE_DEFAULTS):
+                        raise ValueError("home.fireplace: unbekannter Schlüssel")
+                    fp: dict[str, str] = {}
+                    for k, v in val.items():
+                        if k in ("room", "name"):
+                            if not isinstance(v, str) or len(v) > 40:
+                                raise ValueError(f"home.fireplace.{k}: Text bis 40 Zeichen")
+                        elif not isinstance(v, str) or not (v == "" or _ENTITY_RE.match(v)):
+                            raise ValueError(f"home.fireplace.{k}: ungültige Entity-ID")
+                        fp[k] = v
+                    clean[key] = fp
                 elif key == "calendars":
                     if not isinstance(val, list) or len(val) > 8 or not all(isinstance(i, str) and re.match(r"^calendar\.[a-z0-9_]+$", i) for i in val):
                         raise ValueError("home.calendars: Liste mit bis zu 8 Kalendern (calendar.<name>)")
