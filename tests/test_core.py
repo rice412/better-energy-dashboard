@@ -720,3 +720,15 @@ def test_settings_school_pruefung():
         except ValueError:
             continue
         raise AssertionError(bad)
+
+
+def test_settings_map_tiles():
+    from app.settings import validate
+    assert validate({"home": {"map_tiles": "https://t.example.com/{z}/{x}/{y}.png"}})["home"]["map_tiles"].startswith("https://")
+    assert validate({"home": {"map_tiles": ""}})["home"]["map_tiles"] == ""
+    for bad in ("http://t.example.com/{z}/{x}/{y}.png", "https://t.example.com/tiles.png", 5):
+        try:
+            validate({"home": {"map_tiles": bad}})
+        except ValueError:
+            continue
+        raise AssertionError(bad)
