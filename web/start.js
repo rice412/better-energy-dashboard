@@ -37,9 +37,16 @@ const ICONS = {
   check: 'M5 12l4 4 10-10',
   fuel: 'M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M5 12h10M15 8h2a2 2 0 0 1 2 2v7a1.5 1.5 0 0 0 3 0V9l-3-3',
   cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  fireplace: 'M3 21h18M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M12 18c2.4 0 3.8-1.6 3.8-3.6 0-1.8-1.3-2.7-2.2-4.2-.4 1.1-1 1.6-1.7 1.9-.3-1.3-1-2.3-1.2-3.8-1.6 1.5-2.5 3.6-2.5 6.1 0 2 1.4 3.6 3.8 3.6z',
+  thermo: 'M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z',
+  drop: 'M12 3c3.5 4.2 6 7.2 6 10.5a6 6 0 0 1-12 0C6 10.2 8.5 7.2 12 3z',
+  clock: 'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
+  power: 'M12 3v9M6.3 6.8a8 8 0 1 0 11.4 0',
+  hopper: 'M4 5h16l-5 7v7h-6v-7z',
+  gauge: 'M4 16a8 8 0 1 1 16 0M12 16l4-5',
   pin: 'M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
 };
-const ico = (name, size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name] || ICONS.house}"/></svg>`;
+export const ico = (name, size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name] || ICONS.house}"/></svg>`;
 
 // Beispieldaten sind veränderbar, damit sich die Vorschau bedienen lässt (Schalter, Zähler).
 const demo = JSON.parse(JSON.stringify(DEMO_HOME));
@@ -53,7 +60,7 @@ export function homeData(S) {
   return demo;
 }
 
-const card = (cls, inner, extra = '') => `<section class="card ${cls}" style="flex:1 1 0;min-width:0;${extra}">${inner}</section>`;
+export const card = (cls, inner, extra = '') => `<section class="card ${cls}" style="flex:1 1 0;min-width:0;${extra}">${inner}</section>`;
 const dayName = () => new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 const timeNow = () => new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' }).format(new Date());
 
@@ -181,19 +188,13 @@ export function startHtml(S, H, U, profile = 'tablet') {
   return badge + grid;
 }
 
-/** Platzhalter für die Raumseiten, bis die Raum-Strategie gebaut ist. */
-export function raumHtml(slug, S) {
-  const D = homeData(S);
-  const r = D.rooms.find((x) => x.slug === slug);
-  return `<main style="flex:1;display:flex;flex-direction:column;padding:14px;gap:14px;min-height:0"><div style="flex:none">${roomBar(D, slug)}</div><div style="flex:1;display:flex;align-items:center;justify-content:center"><section class="card" style="width:520px;display:flex;flex-direction:column;gap:10px;text-align:center;padding:28px;align-items:center"><span class="lbl">Raum</span><b style="font-size:22px">${esc(r?.name || slug)}</b><span style="font-size:14px;color:var(--soft);line-height:1.5">Die Raumseite mit allen Geräten dieses Raums kommt im nächsten Schritt. Sie füllt sich automatisch aus den Bereichen in Home Assistant.</span><a class="nav3d" href="#/start" style="height:40px;padding:0 16px;border-radius:12px">Zurück zur Startseite</a></section></div></main>`;
-}
-
 /** Schalten in der Listenseite. Mit Beispieldaten ändert sich nur die Vorschau, echte Steuerung folgt mit der Raum-Strategie. */
 export function listAction(ui, S, id, ds) {
   const D = homeData(S);
   const op = ds.do;
-  if (!D.demo) { sendAction(ui, D, id, op); return; }
+  if (!D.demo) { sendAction(ui, D, id, op, ds.room); return; }
   if (op === 'alloff') D.lights.forEach((l) => { l.on = false; });
+  else if (op === 'roomoff') D.lights.filter((l) => l.room === ds.room).forEach((l) => { l.on = false; });
   else if (op === 'allclose') D.covers.forEach((c) => { c.pos = 0; });
   else {
     const l = D.lights.find((x) => x.id === id);
@@ -212,8 +213,9 @@ export async function schoolAck(ui, S) {
 }
 
 /** Echte Daten: der Server schaltet nur freigegebene Lichter und Rollos, der neue Stand kommt über die Verbindung zurück. */
-async function sendAction(ui, D, id, op) {
+async function sendAction(ui, D, id, op, room = '') {
   const body = op === 'alloff' ? { do: 'off', ids: D.lights.filter((l) => l.on).map((l) => l.id) }
+    : op === 'roomoff' ? { do: 'off', ids: D.lights.filter((l) => l.on && l.room === room).map((l) => l.id) }
     : op === 'allclose' ? { do: 'close', ids: D.covers.filter((c) => c.pos > 0 && !c.group).map((c) => c.id) }
       : { do: op, ids: [id] };
   if (!body.ids.length) return;

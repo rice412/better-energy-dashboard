@@ -219,7 +219,7 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
     area_names = {aid: a.get("name") or aid for aid, a in reg.areas.items()}
     slugs = {aid: slugify(n) or slugify(aid) for aid, n in area_names.items()}
     low = int((cfg.get("home") or {}).get("battery_low", BATTERY_LOW))
-    rooms: dict[str, dict] = {aid: {"slug": slugs[aid], "name": area_names[aid], "icon": room_icon(area_names[aid]), "temps": [], "lights": 0} for aid in reg.areas}
+    rooms: dict[str, dict] = {aid: {"slug": slugs[aid], "name": area_names[aid], "icon": room_icon(area_names[aid]), "temps": [], "hums": [], "lights": 0} for aid in reg.areas}
     lights, covers, contacts, batteries = [], [], [], []
 
     for eid, st in sorted(states.items()):
@@ -266,6 +266,10 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
             t = _num(state)
             if t is not None and -40 < t < 60 and attrs.get("unit_of_measurement") in ("°C", None):
                 rooms[aid]["temps"].append(t)
+        elif domain == "sensor" and dc == "humidity" and aid:
+            h = _num(state)
+            if h is not None and 0 <= h <= 100:
+                rooms[aid]["hums"].append(h)
         elif domain == "climate" and aid:
             t = _num(attrs.get("current_temperature"))
             if t is not None:
@@ -275,6 +279,8 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
     for aid, r in rooms.items():
         temps = r.pop("temps")
         r["temp"] = round(sum(temps) / len(temps), 1) if temps else None
+        hums = r.pop("hums")
+        r["hum"] = round(sum(hums) / len(hums)) if hums else None
         out_rooms.append(r)
     out_rooms.sort(key=lambda r: r["name"].lower())
     return {
@@ -288,6 +294,7 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
         "calendar": events or [],
         "calendar_names": [str((states.get(c) or {}).get("attributes", {}).get("friendly_name") or c) for c in ((cfg.get("home") or {}).get("calendars") or [])],
         "map_tiles": (cfg.get("home") or {}).get("map_tiles") or "",
+        "fireplace": _fireplace(states, cfg),
         "counts": {
             "lights": sum(1 for x in lights if x["on"]),
             "covers": sum(1 for x in covers if x["pos"] > 0 and not x.get("group")),
@@ -310,6 +317,63 @@ async def ack_school(ha: HAClient, cfg: dict) -> dict:
     except Exception as exc:  # noqa: BLE001
         raise HomeError(502, "Home Assistant hat den Befehl nicht angenommen") from exc
     return {"ok": True}
+
+
+# --- Kamin (Pelletofen) im Wohnzimmer ---------------------------------------------------------
+# Standardwerte für den Aduro H3 und die vorhandene Kaminsteuerung. In settings.yaml unter home.fireplace änderbar,
+# ein leerer Eintrag blendet den jeweiligen Teil aus.
+FIREPLACE_DEFAULTS: dict[str, str] = {
+    "room": "wohnzimmer", "name": "Kamin",
+    "power": "switch.aduro_h3_power", "state": "sensor.aduro_h3_state", "level": "number.aduro_h3_heat_level",
+    "target": "number.aduro_h3_target_temperature", "temp": "sensor.aduro_h3_boiler_temp", "pellets": "sensor.aduro_h3_pellet_percentage",
+    "smoke": "sensor.aduro_h3_smoke_temp", "power_kw": "sensor.aduro_h3_power_kw", "light": "light.wohnzimmer_dimmer_kaminlicht",
+    "auto": "automation.wohnzimmer_kaminsteuerung", "start": "input_datetime.kamin_start", "end": "input_datetime.kamin_ende",
+    "temp_on": "input_number.kamin_temp_ein", "temp_off": "input_number.kamin_temp_aus", "sensor": "sensor.wohnzimmer_blu_ht_temperature",
+}
+FIREPLACE_KEYS = frozenset(FIREPLACE_DEFAULTS)
+
+
+def fireplace_cfg(cfg: dict) -> dict[str, str]:
+    return {**FIREPLACE_DEFAULTS, **{k: v for k, v in ((cfg.get("home") or {}).get("fireplace") or {}).items() if k in FIREPLACE_KEYS}}
+
+
+def _spec(st: dict | None) -> dict | None:
+    """Wert und Grenzen eines number/input_number."""
+    if not st:
+        return None
+    a = st.get("attributes") or {}
+    v = _num(st.get("state"))
+    if v is None:
+        return None
+    return {"v": v, "min": _num(a.get("min")) if _num(a.get("min")) is not None else 0, "max": _num(a.get("max")) if _num(a.get("max")) is not None else 100,
+            "step": _num(a.get("step")) or 1}
+
+
+def _fireplace(states: dict[str, dict], cfg: dict) -> dict | None:
+    fp = fireplace_cfg(cfg)
+    power = states.get(fp["power"])
+    if not fp["power"] or power is None:
+        return None
+    g = lambda k: states.get(fp[k]) if fp[k] else None  # noqa: E731
+    val = lambda k: _num((g(k) or {}).get("state"))  # noqa: E731
+    st = g("state")
+    ok = lambda x: x is not None and str(x.get("state")) not in ("unavailable", "unknown")  # noqa: E731
+    clock = lambda k: str((g(k) or {}).get("state") or "")[:5] if ok(g(k)) else None  # noqa: E731
+    temp = val("sensor") if val("sensor") is not None else val("temp")
+    light = g("light")
+    auto = g("auto")
+    return {
+        "room": fp["room"], "name": fp["name"] or "Kamin",
+        "available": str(power.get("state")) != "unavailable",
+        "on": str(power.get("state")) == "on",
+        "state": (str(st.get("state")) if ok(st) else ""),
+        "level": _spec(g("level")), "target": _spec(g("target")),
+        "temp": temp, "pellets": val("pellets"), "smoke": val("smoke"), "power_kw": val("power_kw"),
+        "light": ({"id": fp["light"], "on": str(light.get("state")) == "on"} if ok(light) else None),
+        "auto": ({"on": str(auto.get("state")) == "on"} if ok(auto) else None),
+        "start": clock("start"), "end": clock("end"),
+        "temp_on": _spec(g("temp_on")), "temp_off": _spec(g("temp_off")),
+    }
 
 
 class HomeError(Exception):
@@ -348,3 +412,49 @@ async def act(ha: HAClient, reg: Registry, cfg: dict, op: str, ids: Any) -> dict
             log.warning("Schalten fehlgeschlagen: %s", exc)
             raise HomeError(502, "Home Assistant hat den Befehl nicht angenommen") from exc
     return {"ok": True, "count": sum(len(v) for v in calls.values())}
+
+
+_CLOCK_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+async def fireplace_act(ha: HAClient, cfg: dict, key: str, value: Any) -> dict:
+    """Kamin schalten und einstellen. Erlaubt sind nur die eingestellten Entitäten des Kamins, Zahlen nur innerhalb der Grenzen aus Home Assistant."""
+    if not cfg["system"].get("control_enabled", True):
+        raise HomeError(403, "Steuerung ist in den Einstellungen ausgeschaltet")
+    fp = fireplace_cfg(cfg)
+    eid = fp.get(key) if key in ("power", "auto", "light", "level", "target", "temp_on", "temp_off", "start", "end") else None
+    if not eid:
+        raise HomeError(403, "Diese Einstellung ist nicht freigegeben")
+    st = ha.states.get(eid)
+    if st is None or str(st.get("state")) == "unavailable":
+        raise HomeError(409, "In Home Assistant gerade nicht verfügbar")
+    domain = eid.split(".", 1)[0]
+    if key in ("power", "auto", "light"):
+        if not isinstance(value, bool):
+            raise HomeError(422, "true oder false erwartet")
+        service, data = ("turn_on" if value else "turn_off"), {"entity_id": eid}
+    elif key in ("level", "target", "temp_on", "temp_off"):
+        spec = _spec(st)
+        if spec is None or domain not in ("number", "input_number"):
+            raise HomeError(409, "Wert ist gerade nicht lesbar")
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value or abs(value) == float("inf"):
+            raise HomeError(422, "Zahl erwartet")
+        if not spec["min"] <= value <= spec["max"]:
+            raise HomeError(422, f"Wert außerhalb von {spec['min']:g} bis {spec['max']:g}")
+        value = round(round(value / spec["step"]) * spec["step"], 3)
+        if key in ("temp_on", "temp_off"):
+            other = _spec(ha.states.get(fp["temp_off" if key == "temp_on" else "temp_on"] or ""))
+            if other and ((key == "temp_on" and value > other["v"]) or (key == "temp_off" and value < other["v"])):
+                raise HomeError(422, "Einschalttemperatur muss unter der Ausschalttemperatur liegen")
+        service, data = "set_value", {"entity_id": eid, "value": value}
+    else:
+        if domain != "input_datetime" or not isinstance(value, str) or not _CLOCK_RE.match(value):
+            raise HomeError(422, "Uhrzeit HH:MM erwartet")
+        service, data = "set_datetime", {"entity_id": eid, "time": f"{value}:00"}
+    log.info("Kamin: %s %s -> %s", key, eid, value)
+    try:
+        await ha.call_service(domain, service, data)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Kamin schalten fehlgeschlagen: %s", exc)
+        raise HomeError(502, "Home Assistant hat den Befehl nicht angenommen") from exc
+    return {"ok": True}
