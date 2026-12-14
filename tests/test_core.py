@@ -471,7 +471,7 @@ def test_wblimit_lernt_nach_wartezeit(tmp_path):
 
 def test_layout_validierung():
     ok = {"display": {"layout": {"tablet": {"auto": [
-        {"id": "fahrzeug", "x": 1, "y": 1, "w": 6, "h": 4}, {"id": "laden", "x": 7, "y": 1, "w": 6, "h": 4}]}}}}
+        {"id": "fahrzeug", "x": 1, "y": 1, "w": 24, "h": 16}, {"id": "laden", "x": 25, "y": 1, "w": 24, "h": 16}]}}}}
     assert validate(ok) == ok
     assert validate({"display": {"layout": {"phone": {"auto": []}}}})["display"]["layout"]["phone"]["auto"] == []
 
@@ -479,13 +479,15 @@ def test_layout_validierung():
         with pytest.raises(ValueError):
             validate({"display": {"layout": {profile: {page: cards}}}})
     c = lambda i, x, y, w, h: {"id": i, "x": x, "y": y, "w": w, "h": h}  # noqa: E731
-    bad([c("fahrzeug", 1, 1, 6, 4), c("laden", 6, 1, 4, 4)])           # überlappt
-    bad([c("fahrzeug", 10, 1, 4, 4)])                                   # zu breit
-    bad([c("fahrzeug", 1, 6, 4, 4)])                                    # zu tief (8 Zeilen)
+    bad([c("fahrzeug", 1, 1, 24, 16), c("laden", 20, 1, 16, 16)])       # überlappt
+    bad([c("fahrzeug", 40, 1, 16, 4)])                                  # zu breit (48 feine Spalten)
+    bad([c("fahrzeug", 1, 30, 4, 4)])                                   # zu tief (32 feine Zeilen)
     bad([c("fahrzeug", 1, 1, 4, 4), c("fahrzeug", 5, 1, 4, 4)])         # doppelt
     bad([c("gibtsnicht", 1, 1, 2, 2)])
     bad([c("fahrzeug", 1, 1, 2.5, 2)])
-    bad([c("fahrzeug", 1, 1, 5, 2)], profile="phone")                   # Handy hat 4 Spalten
+    bad([c("fahrzeug", 1, 1, 17, 2)], profile="phone")                  # Handy hat 16 feine Spalten
+    # feines Raster erlaubt Schritte unterhalb der früheren Zelle
+    assert validate({"display": {"layout": {"tablet": {"auto": [c("fahrzeug", 3, 2, 7, 5)]}}}})["display"]["layout"]["tablet"]["auto"][0]["x"] == 3
     bad([], page="seite-x")
     bad([c("fahrzeug", 1, 1, 2, 2)], profile="desktop")
 
@@ -496,8 +498,8 @@ def test_flow_validierung():
     assert validate({"display": {"flow": []}}) == {"display": {"flow": []}}
     for bad in ([c("pv", 1, 1, 3, 3)],                                   # Haus fehlt
                 [c("haus", 1, 1, 4, 4), c("pv", 4, 4, 3, 3)],             # überlappt
-                [c("haus", 22, 1, 4, 4)],                                 # zu breit
-                [c("haus", 1, 1, 4, 25)],                                 # zu hoch
+                [c("haus", 46, 1, 4, 4)],                                 # zu breit
+                [c("haus", 1, 1, 4, 49)],                                 # zu hoch
                 [c("haus", 1, 1, 4, 4), c("haus", 5, 1, 4, 4)],           # doppelt
                 [c("haus", 1, 1, 4, 4), c("kuehlschrank", 5, 1, 2, 2)],
                 [c("haus", 1, 1, 1.5, 2)], "pv"):
@@ -522,7 +524,7 @@ def test_flow_via_validation():
     h = {"id": "haus", "x": 1, "y": 1, "w": 4, "h": 4}
     out = _flow([h, {"id": "pv", "x": 6, "y": 1, "w": 3, "h": 3, "via": [[5.2, 10], [12, 10.5]]}])
     assert out[1]["via"] == [[5, 10], [12, 10.5]]
-    for bad in ([[1]], [[1, 30]], [["a", 1]], [[0, 0]] * 9, "x"):
+    for bad in ([[1]], [[1, 50]], [["a", 1]], [[0, 0]] * 9, "x"):
         with pytest.raises(ValueError):
             _flow([h, {"id": "pv", "x": 6, "y": 1, "w": 3, "h": 3, "via": bad}])
     assert validate({"display": {"flow_grid": 24}}) == {"display": {"flow_grid": 24}}
@@ -538,7 +540,7 @@ def test_inner_validation():
     bad = [
         {"x.y": []},
         {"auto.laden": [{"id": "zzz", "x": 1, "y": 1, "w": 2, "h": 2}]},
-        {"auto.laden": [{"id": "kopf", "x": 1, "y": 1, "w": 25, "h": 2}]},
+        {"auto.laden": [{"id": "kopf", "x": 1, "y": 1, "w": 49, "h": 2}]},
         {"auto.laden": [{"id": "kopf", "x": 1, "y": 1, "w": 4, "h": 4}, {"id": "t0", "x": 3, "y": 3, "w": 4, "h": 4}]},
         {"auto.laden": [{"id": "kopf", "x": 1.5, "y": 1, "w": 4, "h": 4}]},
         {"auto.laden": [{"id": "kopf", "x": 1, "y": 1, "w": 4, "h": 4}, {"id": "kopf", "x": 9, "y": 1, "w": 4, "h": 4}]},
@@ -584,7 +586,7 @@ def test_settings_veralteter_teil_verwirft_nicht_alles(tmp_path):
     cfg = Settings(tmp_path).get()
     assert cfg["display"]["theme"] == "jarvis"
     assert cfg["system"]["pv_kwp"] == 9.5
-    assert cfg["display"]["layout"]["tablet"]["uebersicht"][0]["w"] == 6
+    assert cfg["display"]["layout"]["tablet"]["uebersicht"][0]["w"] == 24  # altes grobes Raster, auf 4 x fein umgerechnet
     assert "start" not in cfg["display"]["layout"].get("tablet", {})
 
 
@@ -796,3 +798,28 @@ def test_flow_start_eigene_anordnung_getrennt():
         pass
     else:
         raise AssertionError
+
+
+def test_raster_umrechnung_alt_nach_fein(tmp_path):
+    """Gespeicherte Layouts aus dem groben Raster werden beim Laden ins feine umgerechnet, einmalig und ohne Verlust."""
+    import yaml
+    from app.settings import Settings, upgrade_grid
+    raw = {"display": {
+        "layout": {"tablet": {"auto": [{"id": "fahrzeug", "x": 2, "y": 1, "w": 5, "h": 4}]}},
+        "flow": [{"id": "haus", "x": 3, "y": 2, "w": 4, "h": 4, "via": [[2.5, 3]]}], "flow_grid": 12,
+        "flow_start": [{"id": "haus", "x": 1, "y": 1, "w": 8, "h": 8}],
+        "inner": {"auto.laden": [{"id": "kopf", "x": 1, "y": 1, "w": 24, "h": 3}]},
+    }}
+    (tmp_path / "settings.yaml").write_text(yaml.safe_dump(raw), encoding="utf-8")
+    d = Settings(tmp_path).get()["display"]
+    assert d["layout"]["tablet"]["auto"][0] == {"id": "fahrzeug", "x": 5, "y": 1, "w": 20, "h": 16}
+    assert d["flow"][0] == {"id": "haus", "x": 9, "y": 5, "w": 16, "h": 16, "via": [[10.0, 12]]}
+    assert d["flow_start"][0]["w"] == 16 and d["inner"]["auto.laden"][0]["w"] == 48
+    assert d["grid_v"] == 2 and d["flow_grid"] == 48
+    once = upgrade_grid(raw)
+    assert upgrade_grid(once) == once  # zweimal ändert nichts
+    # Speichern einer anderen Seite schreibt die umgerechneten Werte samt Kennzeichen
+    Settings(tmp_path).update({"display": {"theme": "hell"}})
+    saved = yaml.safe_load((tmp_path / "settings.yaml").read_text(encoding="utf-8"))["display"]
+    assert saved["grid_v"] == 2 and saved["layout"]["tablet"]["auto"][0]["w"] == 20
+    assert Settings(tmp_path).get()["display"]["layout"]["tablet"]["auto"][0]["w"] == 20

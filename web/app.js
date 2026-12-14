@@ -291,7 +291,7 @@ async function loadSettings() {
     ui.theme = d.theme || 'nachtblau';
     setCustomLayout(d.layout);
     setCustomFlow(d.flow, d.flow_grid);
-    setCustomFlow(d.flow_start, 24, 'start');
+    setCustomFlow(d.flow_start, 48, 'start');
     setCustomInner(d.inner);
     document.documentElement.dataset.theme = ui.theme;
     document.documentElement.style.setProperty('--accent', d.accent || '');

@@ -155,7 +155,8 @@ export function priceChartCard(S, H, U, ctx = {}) {
   if (ctx.compact) {
     // Kleine Fassung (Startseite): nur Überschrift und Diagramm
     const cHead = `<div style="display:flex;align-items:center;gap:8px"><span class="lbl">Strompreis · PV · Verbrauch</span><span class="k" style="margin-left:auto">${avgTxt}</span></div>`;
-    return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:4px;padding:10px 14px 8px">${cHead}${chartHtml}</section>`;
+    const ownS = innerGrid('start.preis', { kopf: cHead, diagramm: `<div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column">${chartHtml}</div>` }, ctx);
+    return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:4px;padding:10px 14px 8px">${ownS || `${cHead}${chartHtml}`}</section>`;
   }
   const own = innerGrid('uebersicht.preis', parts, ctx);
   return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px">${own || `${parts.kopf}

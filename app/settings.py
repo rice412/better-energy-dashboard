@@ -26,13 +26,16 @@ DEFAULTS: dict[str, Any] = {
         "animations": True,
         # Eigene Kartenanordnung: {tablet|phone: {seite: [{id, x, y, w, h}]}}. Leere Liste oder fehlend = Standard.
         "layout": {},
-        # Eigene Anordnung der Elemente im Energiefluss: [{id, x, y, w, h, side?, via?}] im Raster flow_grid (12 alt, 24 neu).
+        # Eigene Anordnung der Elemente im Energiefluss: [{id, x, y, w, h, side?, via?}] im Raster flow_grid (Raster 48).
         "flow": [],
-        "flow_grid": 12,
-        # Eigene Anordnung des Energieflusses auf der Startseite (immer Raster 24), unabhängig von der Energie-Seite.
+        "flow_grid": 48,
+        # Eigene Anordnung des Energieflusses auf der Startseite (Raster 48), unabhängig von der Energie-Seite.
         "flow_start": [],
-        # Eigene Anordnung der Elemente innerhalb einer Karte: {"auto.laden": [{id, x, y, w, h}], ...}, Raster 24 x 24.
+        # Eigene Anordnung der Elemente innerhalb einer Karte: {"auto.laden": [{id, x, y, w, h}], ...}, Raster 48 x 48.
         "inner": {},
+        # Rasterversion: 2 = einheitlich feines Raster (Karten 4x, Elemente und Fluss 48 x 48). Fehlt der Wert in der Datei,
+        # stammen die Layouts aus dem groben Raster und werden beim Laden umgerechnet.
+        "grid_v": 2,
     },
     # Startseite: je Person Kürzel und Farbe ({person.xyz: {initials, color}}), Schwelle für "Batterie schwach".
     "home": {"persons": {}, "battery_low": 20, "school": {}, "fuel": {}, "calendars": [], "map_tiles": ""},
@@ -201,8 +204,8 @@ LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
     "wp-ctl": (12, ("g0", "g1", "g2", "g3")),
     "einst-themes": (8, ("design",)),
 }
-# Elemente innerhalb einer Karte (Tablet, freies Raster INNER_GRID x INNER_GRID). Muss zu web/inner.js passen.
-INNER_GRID = 24
+# Elemente innerhalb einer Karte (Tablet, freies Raster 48 x 48). Muss zu web/inner.js passen.
+INNER_GRID = 48
 INNER_PARTS: dict[str, tuple[str, ...]] = {
     "auto.fahrzeug": ("bild", "akku", "reichweite", "sitzung", "gesamt"),
     "auto.laden": ("kopf", "sw-aktiv", "sw-sofort", "t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7"),
@@ -236,6 +239,12 @@ INNER_PARTS: dict[str, tuple[str, ...]] = {
     "wp-ctl.g0": ("kopf", "z0", "z1", "z2", "z3", "z4"),
     "wp-ctl.g1": ("kopf", "z0", "z1", "z2"),
     "wp-ctl.g2": ("kopf", "z0", "z1", "z2", "z3"),
+    "start.personen": ("p0", "p1", "p2", "p3"),
+    "start.status": ("s0", "s1", "s2", "s3"),
+    "start.uhr": ("zeit", "sprit"),
+    "start.vertretung": ("kopf", "plan", "meldungen"),
+    "start.kalender": ("kopf", "liste"),
+    "start.preis": ("kopf", "diagramm"),
     "wp-ctl.g3": ("kopf", "z0", "z1", "z2", "z3", "z4", "weitere"),
 }
 
@@ -275,8 +284,10 @@ def _inner(val: Any) -> dict:
     return out
 
 
-LAYOUT_COLS = {"tablet": 12, "phone": 4}
-LAYOUT_PHONE_ROWS = 60
+# Einheitlich feines Raster: jede frühere Zelle ist in 4 x 4 Teile geteilt
+LAYOUT_SUB = 4
+LAYOUT_COLS = {"tablet": 12 * LAYOUT_SUB, "phone": 4 * LAYOUT_SUB}
+LAYOUT_PHONE_ROWS = 60 * LAYOUT_SUB
 
 
 def _layout(val: Any) -> dict:
@@ -295,7 +306,7 @@ def _layout(val: Any) -> dict:
             if not isinstance(cards, list) or len(cards) > len(ids):
                 raise ValueError(f"layout.{page}: Liste von Karten erwartet")
             cols = LAYOUT_COLS[profile]
-            rows = rows_t if profile == "tablet" else LAYOUT_PHONE_ROWS
+            rows = rows_t * LAYOUT_SUB if profile == "tablet" else LAYOUT_PHONE_ROWS
             seen: set[str] = set()
             taken: set[tuple[int, int]] = set()
             clean = []
@@ -320,8 +331,50 @@ def _layout(val: Any) -> dict:
     return out
 
 
+def _scale_list(items: Any, kx: int, ky: int | None = None, via: bool = False) -> Any:
+    """Karten/Elemente {id,x,y,w,h} aus dem groben ins feine Raster: Zelle (x-1)*k+1, Breite w*k."""
+    ky = ky or kx
+    if not isinstance(items, list):
+        return items
+    out = []
+    for c in items:
+        if not isinstance(c, dict) or not all(isinstance(c.get(k), int) and not isinstance(c.get(k), bool) for k in ("x", "y", "w", "h")):
+            out.append(c)
+            continue
+        n = dict(c, x=(c["x"] - 1) * kx + 1, y=(c["y"] - 1) * ky + 1, w=c["w"] * kx, h=c["h"] * ky)
+        if via and isinstance(c.get("via"), list):
+            n["via"] = [[p[0] * kx, p[1] * ky] if isinstance(p, (list, tuple)) and len(p) == 2 else p for p in c["via"]]
+        out.append(n)
+    return out
+
+
+def upgrade_grid(raw: Any) -> Any:
+    """Rechnet gespeicherte Layouts aus dem groben Raster (ohne display.grid_v) ins feine um. Idempotent."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("display"), dict):
+        return raw
+    d = raw["display"]
+    if d.get("grid_v") == 2:
+        return raw
+    d = dict(d)
+    lay = d.get("layout")
+    if isinstance(lay, dict):
+        d["layout"] = {prof: {pg: _scale_list(cards, LAYOUT_SUB) for pg, cards in pages.items()} if isinstance(pages, dict) else pages for prof, pages in lay.items()}
+    inner = d.get("inner")
+    if isinstance(inner, dict):
+        d["inner"] = {k: _scale_list(v, 2) for k, v in inner.items()}
+    fg = d.get("flow_grid")
+    if d.get("flow"):
+        # flow_grid fehlt = alter Standard 12
+        d["flow"] = _scale_list(d["flow"], {12: 4, 24: 2, 48: 1}.get(fg if fg is not None else 12, 2), via=True)
+    if d.get("flow_start"):
+        d["flow_start"] = _scale_list(d["flow_start"], 2, via=True)
+    d["flow_grid"] = 48
+    d["grid_v"] = 2
+    return dict(raw, display=d)
+
+
 FLOW_IDS = ("pv", "netz", "haus", "wp", "bat", "auto", "rest")
-FLOW_GRID = 24
+FLOW_GRID = 48
 
 
 def _flow(val: Any) -> list:
@@ -427,8 +480,12 @@ def validate(patch: Any) -> dict:
                 elif key == "flow_start":
                     clean[key] = _flow(val)
                 elif key == "flow_grid":
-                    if val not in (12, 24) or isinstance(val, bool):
-                        raise ValueError("flow_grid: 12 oder 24")
+                    if val not in (12, 24, 48) or isinstance(val, bool):
+                        raise ValueError("flow_grid: 12, 24 oder 48")
+                    clean[key] = val
+                elif key == "grid_v":
+                    if val != 2 or isinstance(val, bool):
+                        raise ValueError("grid_v: 2")
                     clean[key] = val
                 elif key == "animations":
                     if not isinstance(val, bool):
@@ -598,7 +655,7 @@ class Settings:
         if mtime == self._mtime:
             return
         try:
-            raw = yaml.safe_load(self.path.read_text(encoding="utf-8")) or {}
+            raw = upgrade_grid(yaml.safe_load(self.path.read_text(encoding="utf-8")) or {})
             ents = raw.get("entities") or {}
             for gone in _OBSOLETE:  # Felder aus älteren Versionen ignorieren
                 ents.pop(gone, None)
@@ -658,7 +715,7 @@ class Settings:
             # In die Datei kommt nur, was schon dort stand oder jetzt geändert wurde. So bleiben
             # neue Standardwerte (z. B. weitere freigegebene Regler) nach einem Update wirksam.
             try:
-                raw = yaml.safe_load(self.path.read_text(encoding="utf-8")) or {}
+                raw = upgrade_grid(yaml.safe_load(self.path.read_text(encoding="utf-8")) or {})
             except (OSError, yaml.YAMLError):
                 raw = copy.deepcopy(DEFAULTS)
             self._write(_merge(raw if isinstance(raw, dict) else {}, clean))
