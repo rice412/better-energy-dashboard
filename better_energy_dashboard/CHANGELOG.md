@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.19.0
+
+- **Ein einheitliches, viermal feineres Raster überall:** Karten auf allen Seiten (Tablet und Smartphone) lassen sich in Schritten von einem Viertel der früheren Zelle verschieben und in der Größe ändern. Die Elemente innerhalb einer Karte und das Energiefluss-Diagramm nutzen jetzt ebenfalls ein feines 48 x 48 Raster. Deine bisher gespeicherten Layouts werden beim Start automatisch umgerechnet und sehen danach genauso aus wie vorher; die alte Datei bleibt in der Sicherung `settings.backup-<Version>.yaml` erhalten.
+- **Tauschen statt Tetris:** Zieht man eine Karte oder ein Element ruhig über eine andere und hält kurz, tauschen beide ihre Plätze (Position und Größe). Beim Loslassen über einer markierten Karte geschieht es sofort. Passt etwas nicht, gleitet es an der Kante entlang statt hängenzubleiben.
+- **Größe ändern von der rechten Kante, der unteren Kante oder der Ecke.** Der Editor zeigt die Seite maßstabsgetreu, auch die Fläche der Elemente in einer Karte entspricht genau dem, was später angezeigt wird.
+- **„Elemente anordnen“ jetzt auch für die Karten der Startseite:** Personen, Status, Uhr und Spritpreise, Vertretungsplan, Termine und Strompreis.
+- Deine Einstellungen bleiben bei Updates erhalten.
+
 ## 0.18.2
 
 - **Haus-Ring moderner:** Der Ring um den Hausverbrauch ist jetzt deutlich dünner, mit kleinen Lücken zwischen den Anteilen (PV, Batterie, Netz) und etwas Luft zum Innenkreis. Gilt für Start- und Energie-Seite.

@@ -1,12 +1,12 @@
 // Layout-Editor: Karten je Seite und Gerät verschieben, in der Größe ändern, ausblenden und wieder einblenden.
 // Gespeichert wird in settings.yaml (display.layout). Der Server prüft alles noch einmal.
 import { esc } from './util.js';
-import { DEFAULT_LAYOUT, LAYOUT_PAGES, TABLET, PHONE, cardPx, hasCustom, layoutFor, pageRows, setCustomLayout } from './layout.js';
-import { INNER, INNER_COLS, INNER_ROWS, hasCustomInner, innerKeyFor, innerLayout, setCustomInner } from './inner.js';
+import { DEFAULT_LAYOUT, LAYOUT_PAGES, SUB, cardPx, fineGeom, hasCustom, layoutFor, setCustomLayout } from './layout.js';
+import { INNER, INNER_COLS, INNER_ROWS, hasCustomInner, innerArea, innerKeyFor, innerLayout, setCustomInner } from './inner.js';
 import { FLOW_COLS, FLOW_DEFAULT, FLOW_NODES, FLOW_ROWS, flowGridHtml, flowPaths, flowNodes, flowShape, hasCustomFlow, setCustomFlow } from './flow.js';
 
-const GAP = 6;
-const PHONE_MAX_ROWS = 60;
+const PHONE_MAX_ROWS = 60 * SUB;
+const SWAP_MS = 380; // so lange ruhig über einer anderen Karte halten, dann tauschen beide die Plätze
 
 const pageInfo = (id) => LAYOUT_PAGES.find((p) => p[0] === id) || LAYOUT_PAGES[0];
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -19,20 +19,30 @@ function state(ui) {
 }
 
 function geom(le, phoneView) {
-  const cols = le.profile === 'phone' ? PHONE.cols : TABLET.cols;
-  const avail = phoneView ? window.innerWidth - 24 - 28 : le.profile === 'phone' ? 300 : 900;
-  const cw = Math.max(14, Math.min(le.profile === 'phone' ? 70 : 80, Math.floor((avail - GAP * (cols - 1)) / cols)));
-  let rows;
-  let ch;
+  const f = fineGeom(le.profile, le.page);
+  const avail = phoneView ? window.innerWidth - 24 - 28 : le.profile === 'phone' ? 340 : 940;
+  // Passt in die Breite und (Tablet) in etwa 430 px Höhe, damit nichts abgeschnitten wird
+  const k = Math.min(1.5, avail / f.W0, f.H0 ? 430 / f.H0 : 9);
+  let rows = f.rows;
   if (le.profile === 'phone') {
     const bottom = Math.max(0, ...le.draft.map((c) => c.y + c.h - 1));
-    rows = Math.min(PHONE_MAX_ROWS, Math.max(10, bottom + 3));
-    ch = Math.round(cw * 0.55);
-  } else {
-    rows = pageRows(le.page);
-    ch = Math.floor((380 - GAP * (rows - 1)) / rows);
+    rows = Math.min(PHONE_MAX_ROWS, Math.max(10 * SUB, bottom + 3 * SUB));
   }
-  return { cols, rows, cw, ch };
+  return { cols: f.cols, rows, cw: f.px * k, ch: f.py * k, k };
+}
+
+/** Feines Raster als Hintergrund: dünne Linien je feiner Zelle, kräftigere je grober Zelle. */
+function gridBg(cw, ch) {
+  const fineC = 'color-mix(in srgb,var(--line) 40%,transparent)';
+  return `background-image:linear-gradient(to right,var(--line) 1px,transparent 1px),linear-gradient(to bottom,var(--line) 1px,transparent 1px),linear-gradient(to right,${fineC} 1px,transparent 1px),linear-gradient(to bottom,${fineC} 1px,transparent 1px);background-size:${cw * SUB}px ${ch * SUB}px,${cw * SUB}px ${ch * SUB}px,${cw}px ${ch}px,${cw}px ${ch}px`;
+}
+
+/** Anfasser zum Ändern der Größe: rechte Kante, untere Kante und Ecke. attr = Name des data-Attributs mit der ID. */
+function handles(attr, id) {
+  const base = 'position:absolute;touch-action:none;z-index:2;';
+  return `<span data-${attr}="${id}" data-rz="r" style="${base}right:-3px;top:14px;bottom:14px;width:10px;cursor:ew-resize"></span>`
+    + `<span data-${attr}="${id}" data-rz="b" style="${base}bottom:-3px;left:14px;right:14px;height:10px;cursor:ns-resize"></span>`
+    + `<span data-${attr}="${id}" data-rz="c" style="${base}right:0;bottom:0;width:22px;height:22px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 55%,var(--accent) 55%);border-bottom-right-radius:6px"></span>`;
 }
 
 function fits(le, g, c, ignoreId) {
@@ -60,15 +70,16 @@ export function layoutEditorHtml(ui, phoneView) {
   const g = geom(le, phoneView);
   const labels = pageInfo(le.page)[2];
   const seg = (items, cur, kind) => items.map(([id, label]) => `<button type="button" class="nav3d" data-act="le:${kind}" data-v="${id}" aria-pressed="${id === cur}" style="justify-content:center;height:34px;padding:0 12px;border-radius:10px;font-size:13px;${id === cur ? 'outline:2px solid var(--accent)' : ''}">${esc(label)}</button>`).join('');
-  const W = g.cols * g.cw + (g.cols - 1) * GAP;
-  const H = g.rows * g.ch + (g.rows - 1) * GAP;
-  const grid = `background-image:linear-gradient(to right,var(--line) 1px,transparent 1px),linear-gradient(to bottom,var(--line) 1px,transparent 1px);background-size:${g.cw + GAP}px ${g.ch + GAP}px`;
+  const W = g.cols * g.cw;
+  const H = g.rows * g.ch;
+  const grid = gridBg(g.cw, g.ch);
   const cards = le.draft.map((c) => {
     const act = le.drag && le.drag.id === c.id;
-    return `<div data-lec="${c.id}" style="position:absolute;left:${(c.x - 1) * (g.cw + GAP)}px;top:${(c.y - 1) * (g.ch + GAP)}px;width:${c.w * g.cw + (c.w - 1) * GAP}px;height:${c.h * g.ch + (c.h - 1) * GAP}px;box-sizing:border-box;border-radius:8px;background:var(--tile);border:2px solid ${act ? 'var(--accent)' : 'var(--line)'};touch-action:none;cursor:grab;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;color:var(--text);padding:2px;user-select:none">
-<span style="pointer-events:none;line-height:1.15">${esc(labels[c.id] || c.id)}</span>${le.profile === 'tablet' && c.id === 'fluss' ? `<button type="button" class="nav3d" data-act="le:flow" style="position:absolute;left:6px;bottom:6px;height:26px;padding:0 10px;border-radius:8px;font-size:11px">Elemente anordnen ▸</button>` : le.profile === 'tablet' && innerKeyFor(le.page, c.id) ? `<button type="button" class="nav3d" data-act="le:inner" data-v="${innerKeyFor(le.page, c.id)}" style="position:absolute;left:6px;bottom:6px;height:26px;padding:0 10px;border-radius:8px;font-size:11px">Elemente anordnen ▸</button>` : ''}
+    const sw = le.swapId === c.id;
+    return `<div data-lec="${c.id}" style="position:absolute;left:${(c.x - 1) * g.cw}px;top:${(c.y - 1) * g.ch}px;width:${c.w * g.cw}px;height:${c.h * g.ch}px;box-sizing:border-box;border-radius:8px;background:${sw ? 'color-mix(in srgb,var(--accent) 22%,var(--tile))' : 'var(--tile)'};border:2px solid ${act || sw ? 'var(--accent)' : 'var(--line)'};${act ? 'z-index:3;box-shadow:0 8px 22px rgba(0,0,0,.35);' : ''}touch-action:none;cursor:grab;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;color:var(--text);padding:2px;user-select:none">
+<span style="pointer-events:none;line-height:1.15">${sw ? '⇄ Tauschen' : esc(labels[c.id] || c.id)}</span>${le.profile === 'tablet' && c.id === 'fluss' ? `<button type="button" class="nav3d" data-act="le:flow" style="position:absolute;left:6px;bottom:6px;height:26px;padding:0 10px;border-radius:8px;font-size:11px">Elemente anordnen ▸</button>` : le.profile === 'tablet' && innerKeyFor(le.page, c.id) ? `<button type="button" class="nav3d" data-act="le:inner" data-v="${innerKeyFor(le.page, c.id)}" style="position:absolute;left:6px;bottom:6px;height:26px;padding:0 10px;border-radius:8px;font-size:11px">Elemente anordnen ▸</button>` : ''}
 <button type="button" data-act="le:rm" data-v="${c.id}" aria-label="Karte ausblenden" style="position:absolute;right:2px;top:2px;width:18px;height:18px;border-radius:9px;border:0;background:rgba(0,0,0,.35);color:#fff;font-size:11px;line-height:1;padding:0;cursor:pointer">✕</button>
-<span data-lers="${c.id}" style="position:absolute;right:0;bottom:0;width:20px;height:20px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 55%,var(--accent) 55%);border-bottom-right-radius:6px"></span></div>`;
+${handles('lers', c.id)}</div>`;
   }).join('');
   const used = new Set(le.draft.map((c) => c.id));
   const hidden = Object.entries(labels).filter(([id]) => !used.has(id));
@@ -83,7 +94,7 @@ export function layoutEditorHtml(ui, phoneView) {
 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="k">Seite</span>${seg(LAYOUT_PAGES.map((p) => [p[0], p[1]]), le.page, 'page')}</div>
 <div style="flex:1;min-height:0;overflow:auto"><div data-lecanvas style="position:relative;width:${W}px;height:${H}px;${grid};border-radius:6px">${cards}</div></div>
 ${hiddenHtml}
-<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:save" style="height:38px;padding:0 18px;border-radius:11px;${le.dirty ? 'outline:2px solid var(--accent)' : ''}">Speichern</button><button type="button" class="nav3d" data-act="le:reset" style="height:38px;padding:0 18px;border-radius:11px">Auf Standard zurücksetzen</button><span class="k">Karten ziehen, Ecke unten rechts ändert die Größe, ✕ blendet aus.</span></div>
+<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:save" style="height:38px;padding:0 18px;border-radius:11px;${le.dirty ? 'outline:2px solid var(--accent)' : ''}">Speichern</button><button type="button" class="nav3d" data-act="le:reset" style="height:38px;padding:0 18px;border-radius:11px">Auf Standard zurücksetzen</button><span class="k">Karten ziehen; Rand rechts, unten oder die Ecke ändert die Größe. Über einer anderen Karte kurz halten, dann tauschen beide den Platz. ✕ blendet aus. Das Raster ist fein (je grobe Zelle 4 x 4).</span></div>
 </section>`;
 }
 
@@ -92,9 +103,10 @@ ${hiddenHtml}
 function innerGeom(le, phoneView) {
   const I = INNER[le.ikey];
   const px = cardPx('tablet', I.page, I.card) || { w: 500, h: 300 };
-  const W0 = Math.max(200, px.w), H0 = Math.max(120, px.h);
+  // genau die Fläche, die das Raster in der Karte bekommt (ohne Kartenrand)
+  const { W0, H0 } = innerArea(le.ikey, px.w, px.h);
   const avail = phoneView ? window.innerWidth - 24 - 28 : 880;
-  const k = Math.min(1, avail / W0, 460 / H0);
+  const k = Math.min(2, avail / W0, 460 / H0);
   return { W0, H0, k, W: Math.round(W0 * k), H: Math.round(H0 * k) };
 }
 
@@ -108,13 +120,13 @@ function innerEditorHtml(ui, le, phoneView) {
   if (!le.idraft) le.idraft = clone(innerLayout(le.ikey));
   const g = innerGeom(le, phoneView);
   const cw = g.W0 / INNER_COLS, ch = g.H0 / INNER_ROWS;
-  const grid = `background-image:linear-gradient(to right,var(--line) 1px,transparent 1px),linear-gradient(to bottom,var(--line) 1px,transparent 1px);background-size:${cw}px ${ch}px`;
+  const grid = gridBg(cw, ch);
   const tiles = le.idraft.map((n) => {
-    const act = le.drag && le.drag.id === n.id;
+    const act = (le.drag && le.drag.id === n.id) || le.swapId === n.id;
     return `<div data-lin="${n.id}" style="position:absolute;left:${(n.x - 1) * cw}px;top:${(n.y - 1) * ch}px;width:${n.w * cw}px;height:${n.h * ch}px;box-sizing:border-box;border:2px solid ${act ? 'var(--accent)' : 'rgba(255,255,255,.28)'};border-radius:8px;background:var(--tile);touch-action:none;cursor:grab;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;color:var(--text);padding:2px;user-select:none">
-<span style="pointer-events:none;line-height:1.15">${esc(I.parts[n.id] || n.id)}</span>
+<span style="pointer-events:none;line-height:1.15">${le.swapId === n.id ? '⇄ Tauschen' : esc(I.parts[n.id] || n.id)}</span>
 <button type="button" data-act="le:inrm" data-v="${n.id}" aria-label="Element ausblenden" style="position:absolute;right:2px;top:2px;width:20px;height:20px;border-radius:10px;border:0;background:rgba(0,0,0,.4);color:#fff;font-size:11px;padding:0;cursor:pointer">✕</button>
-<span data-linr="${n.id}" style="position:absolute;right:0;bottom:0;width:22px;height:22px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 55%,var(--accent) 55%)"></span></div>`;
+${handles('linr', n.id)}</div>`;
   }).join('');
   const used = new Set(le.idraft.map((n) => n.id));
   const hidden = Object.entries(I.parts).filter(([id]) => !used.has(id));
@@ -124,7 +136,7 @@ function innerEditorHtml(ui, le, phoneView) {
 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:iback" style="height:32px;padding:0 12px;border-radius:10px;font-size:13px">‹ Zurück</button><span class="lbl">${esc(I.label)} · Elemente anordnen</span>${msg}<span class="k" style="margin-left:auto">${hasCustomInner(le.ikey) ? 'Eigene Anordnung aktiv' : 'Standardanordnung'}${le.idirty ? ' · nicht gespeichert' : ''}</span></div>
 <div style="flex:1;min-height:0;overflow:auto"><div style="width:${g.W}px;height:${g.H}px;position:relative;border-radius:10px;background:var(--bg-card, var(--tile));border:1px solid var(--line)"><div data-lincanvas style="position:absolute;left:0;top:0;width:${g.W0}px;height:${g.H0}px;transform:scale(${g.k.toFixed(4)});transform-origin:0 0;${grid}">${tiles}</div></div></div>
 ${hiddenHtml}
-<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:isave" style="height:38px;padding:0 18px;border-radius:11px;${le.idirty ? 'outline:2px solid var(--accent)' : ''}">Speichern</button><button type="button" class="nav3d" data-act="le:ireset" style="height:38px;padding:0 18px;border-radius:11px">Auf Standard zurücksetzen</button><span class="k">Elemente ziehen, Ecke unten rechts ändert die Größe, ✕ blendet aus. Gilt nur auf dem Tablet, auf dem Smartphone bleibt es wie bisher.</span></div>
+<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:isave" style="height:38px;padding:0 18px;border-radius:11px;${le.idirty ? 'outline:2px solid var(--accent)' : ''}">Speichern</button><button type="button" class="nav3d" data-act="le:ireset" style="height:38px;padding:0 18px;border-radius:11px">Auf Standard zurücksetzen</button><span class="k">Elemente ziehen; Rand rechts, unten oder die Ecke ändert die Größe. Über einem anderen Element kurz halten = Plätze tauschen. ✕ blendet aus. Gilt nur auf dem Tablet, auf dem Smartphone bleibt es wie bisher.</span></div>
 </section>`;
 }
 
@@ -154,14 +166,14 @@ function flowEditorHtml(ui, le, phoneView) {
   if (!le.fdraft) le.fdraft = clone(flowNodes(flowGeom(ui, phoneView).W0, flowGeom(ui, phoneView).H0, flowKey(ui)));
   const g = flowGeom(ui, phoneView);
   const cw = g.W0 / FLOW_COLS, ch = g.H0 / FLOW_ROWS;
-  const grid = `background-image:linear-gradient(to right,var(--line) 1px,transparent 1px),linear-gradient(to bottom,var(--line) 1px,transparent 1px);background-size:${cw}px ${ch}px`;
+  const grid = gridBg(cw, ch);
   const hit = le.fdraft.map((n) => {
-    const act = (le.drag && le.drag.id === n.id) || le.sel === n.id;
+    const act = (le.drag && le.drag.id === n.id) || le.sel === n.id || le.swapId === n.id;
     return `<div data-lfn="${n.id}" style="position:absolute;left:${(n.x - 1) * cw}px;top:${(n.y - 1) * ch}px;width:${n.w * cw}px;height:${n.h * ch}px;box-sizing:border-box;border:2px dashed ${act ? 'var(--accent)' : 'rgba(255,255,255,.28)'};border-radius:10px;background:rgba(0,0,0,.12);cursor:grab;touch-action:none;user-select:none">
-<span style="position:absolute;left:6px;top:4px;font-size:10px;font-weight:600;color:var(--text);background:rgba(0,0,0,.45);padding:1px 6px;border-radius:6px;pointer-events:none">${esc(FLOW_NODES[n.id])}</span>
+<span style="position:absolute;left:6px;top:4px;font-size:10px;font-weight:600;color:var(--text);background:rgba(0,0,0,.45);padding:1px 6px;border-radius:6px;pointer-events:none">${le.swapId === n.id ? '⇄ Tauschen' : esc(FLOW_NODES[n.id])}</span>
 <button type="button" data-act="le:fnrm" data-v="${n.id}" aria-label="Element ausblenden" style="position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:10px;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:11px;padding:0;cursor:pointer;${n.id === 'haus' ? 'display:none' : ''}">✕</button>
 ${[['t', 'left:50%;top:-7px;transform:translateX(-50%)'], ['b', 'left:50%;bottom:-7px;transform:translateX(-50%)'], ['l', 'left:-7px;top:50%;transform:translateY(-50%)'], ['r', 'right:-7px;top:50%;transform:translateY(-50%)']].map(([sd, pos]) => `<button type="button" data-act="le:fside" data-v="${n.id}:${sd}" aria-label="Anschluss ${sd}" title="Leitung hier anschließen" style="position:absolute;${pos};width:14px;height:14px;border-radius:7px;padding:0;cursor:pointer;border:2px solid ${n.side === sd ? 'var(--accent)' : 'rgba(255,255,255,.45)'};background:${n.side === sd ? 'var(--accent)' : 'rgba(20,24,34,.9)'}"></button>`).join('')}
-<span data-lfr="${n.id}" style="position:absolute;right:0;bottom:0;width:22px;height:22px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 55%,var(--accent) 55%)"></span></div>`;
+${handles('lfr', n.id)}</div>`;
   }).join('');
   const sel = le.fdraft.find((o) => o.id === le.sel && o.id !== 'haus');
   // Jede Leitung ist antippbar (breite, unsichtbare Fläche); die gewählte wird gestrichelt hervorgehoben
@@ -170,7 +182,7 @@ ${[['t', 'left:50%;top:-7px;transform:translateX(-50%)'], ['b', 'left:50%;bottom
     const d = `M${pts.map((q) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(' L')}`;
     return `${le.sel === id ? `<path d="${d}" stroke="var(--accent)" stroke-width="3" stroke-dasharray="6 5" opacity=".9" style="pointer-events:none"/>` : ''}<path d="${d}" data-act="le:fsel" data-v="${id}" stroke="rgba(0,0,0,0.001)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:stroke;cursor:pointer"><title>${esc(FLOW_NODES[id])}: Leitung wählen</title></path>`;
   }).join('')}</svg>`;
-  const handles = sel && sel.via ? sel.via.map((p, i) => `<div data-lvp="${sel.id}:${i}" style="position:absolute;left:${p[0] * cw - 9}px;top:${p[1] * ch - 9}px;width:18px;height:18px;border-radius:9px;box-sizing:border-box;border:2px solid #fff;background:${le.vsel === i ? 'var(--accent)' : '#3DD68C'};cursor:grab;touch-action:none;z-index:5"></div>`).join('') : '';
+  const viaHandles = sel && sel.via ? sel.via.map((p, i) => `<div data-lvp="${sel.id}:${i}" style="position:absolute;left:${p[0] * cw - 9}px;top:${p[1] * ch - 9}px;width:18px;height:18px;border-radius:9px;box-sizing:border-box;border:2px solid #fff;background:${le.vsel === i ? 'var(--accent)' : '#3DD68C'};cursor:grab;touch-action:none;z-index:5"></div>`).join('') : '';
   const lineBar = sel ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="k">Leitung ${esc(FLOW_NODES[sel.id])}:</span>${sel.via
     ? `<button type="button" class="nav3d" data-act="le:fpadd" style="height:30px;padding:0 10px;border-radius:9px;font-size:12px">+ Punkt</button><button type="button" class="nav3d" data-act="le:fpdel" style="height:30px;padding:0 10px;border-radius:9px;font-size:12px">Punkt entfernen</button><button type="button" class="nav3d" data-act="le:fvauto" style="height:30px;padding:0 10px;border-radius:9px;font-size:12px">Automatisch</button><span class="k">Grüne Punkte ziehen. Die Leitung läuft rechtwinklig durch alle Punkte.</span>`
     : `<button type="button" class="nav3d" data-act="le:fvia" style="height:30px;padding:0 10px;border-radius:9px;font-size:12px">Leitung selbst führen</button><span class="k">Automatisch geführt</span>`}</div>` : `<span class="k">Element oder Leitung antippen, um die Leitung selbst zu führen.</span>`;
@@ -181,10 +193,10 @@ ${[['t', 'left:50%;top:-7px;transform:translateX(-50%)'], ['b', 'left:50%;bottom
   const shape = flowShape(g.W0, g.H0);
   return `<section class="card" style="flex:${phoneView ? '0 0 auto' : '1'};min-height:0;display:flex;flex-direction:column;gap:10px">
 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:fback" style="height:32px;padding:0 12px;border-radius:10px;font-size:13px">‹ Zurück</button><span class="lbl">Energiefluss · Elemente anordnen${flowKey(ui) === 'start' ? ' (Startseite)' : ''}</span>${msg}<span class="k" style="margin-left:auto">${hasCustomFlow() ? 'Eigene Anordnung aktiv' : `Standard (${shape === 'wide' ? 'breit' : 'hoch'})`}${le.fdirty ? ' · nicht gespeichert' : ''}</span></div>
-<div style="flex:1;min-height:0;overflow:auto"><div style="width:${g.W}px;height:${g.H}px;position:relative;border-radius:6px;background:var(--tile)"><div data-lfcanvas style="position:absolute;left:0;top:0;width:${g.W0}px;height:${g.H0}px;transform:scale(${g.k.toFixed(4)});transform-origin:0 0;${grid}">${flowGridHtml(ui.S || {}, g.W0, g.H0, le.fdraft)}<div style="position:absolute;inset:0">${hit}</div>${lineHits}<div style="position:absolute;inset:0;pointer-events:none"><div style="pointer-events:auto">${handles}</div></div></div></div></div>
+<div style="flex:1;min-height:0;overflow:auto"><div style="width:${g.W}px;height:${g.H}px;position:relative;border-radius:6px;background:var(--tile)"><div data-lfcanvas style="position:absolute;left:0;top:0;width:${g.W0}px;height:${g.H0}px;transform:scale(${g.k.toFixed(4)});transform-origin:0 0;${grid}">${flowGridHtml(ui.S || {}, g.W0, g.H0, le.fdraft)}<div style="position:absolute;inset:0">${hit}</div>${lineHits}<div style="position:absolute;inset:0;pointer-events:none"><div style="pointer-events:auto">${viaHandles}</div></div></div></div></div>
 ${lineBar}
 ${hiddenHtml}
-<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:fsave" style="height:38px;padding:0 18px;border-radius:11px;${le.fdirty ? 'outline:2px solid var(--accent)' : ''}">Speichern</button><button type="button" class="nav3d" data-act="le:freset" style="height:38px;padding:0 18px;border-radius:11px">Auf Standard zurücksetzen</button><span class="k">Elemente ziehen, Ecke unten rechts ändert die Größe. Die Leitungen folgen automatisch; über die Punkte an den Kanten legst du fest, an welcher Seite ein Element angeschlossen wird (nochmal tippen = automatisch).</span></div>
+<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:fsave" style="height:38px;padding:0 18px;border-radius:11px;${le.fdirty ? 'outline:2px solid var(--accent)' : ''}">Speichern</button><button type="button" class="nav3d" data-act="le:freset" style="height:38px;padding:0 18px;border-radius:11px">Auf Standard zurücksetzen</button><span class="k">Elemente ziehen; Rand rechts, unten oder die Ecke ändert die Größe; über einem anderen Element kurz halten = Plätze tauschen. Die Leitungen folgen automatisch; über die Punkte an den Kanten legst du fest, an welcher Seite ein Element angeschlossen wird (nochmal tippen = automatisch).</span></div>
 </section>`;
 }
 
@@ -194,11 +206,11 @@ function flowFits(le, c, ignoreId) {
 }
 
 async function putFlow(list, key = 'uebersicht') {
-  const display = key === 'start' ? { flow_start: list } : { flow: list, flow_grid: 24 };
+  const display = key === 'start' ? { flow_start: list } : { flow: list, flow_grid: 48 };
   const r = await fetch(window.__bedApi('api/settings'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ display }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : `Fehler ${r.status}`);
-  if (key === 'start') setCustomFlow(j.display?.flow_start, 24, 'start');
+  if (key === 'start') setCustomFlow(j.display?.flow_start, 48, 'start');
   else setCustomFlow(j.display?.flow, j.display?.flow_grid);
 }
 
@@ -342,30 +354,15 @@ export function layoutPointer(ui, view, draw) {
       draw();
       return;
     }
+    // Karten, Elemente und Flusselemente laufen über denselben Ziehen-und-Tauschen-Ablauf (beginDrag)
+    const rz = e.target.closest('[data-rz]');
     const inn = e.target.closest('[data-lin]');
     if (inn && !e.target.closest('[data-act]')) {
       const le = state(ui);
-      const id = inn.dataset.lin;
-      const c = le.idraft?.find((o) => o.id === id);
       const canvas = inn.closest('[data-lincanvas]');
-      if (!c || !canvas) return;
-      const scale = canvas.getBoundingClientRect().width / canvas.offsetWidth || 1;
+      if (!canvas || !le.idraft) return;
       const ig = innerGeom(le, ui.phoneView);
-      const step = { x: (ig.W0 / INNER_COLS) * scale, y: (ig.H0 / INNER_ROWS) * scale };
-      const size = !!e.target.closest('[data-linr]');
-      e.preventDefault();
-      le.drag = { id };
-      const orig = { ...c };
-      const sx = e.clientX, sy = e.clientY;
-      const move = (ev) => {
-        const dx = Math.round((ev.clientX - sx) / step.x), dy = Math.round((ev.clientY - sy) / step.y);
-        const next = size ? { ...orig, w: orig.w + dx, h: orig.h + dy } : { ...orig, x: orig.x + dx, y: orig.y + dy };
-        const cur = le.idraft.find((o) => o.id === id);
-        if (cur && (next.x !== cur.x || next.y !== cur.y || next.w !== cur.w || next.h !== cur.h) && innerFits(le, next, id)) { Object.assign(cur, next); le.idirty = true; draw(); }
-      };
-      const up = () => { le.drag = null; window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); draw(); };
-      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
-      draw();
+      beginDrag(e, { le, draw, list: le.idraft, id: inn.dataset.lin, canvas, cols: INNER_COLS, rows: INNER_ROWS, cw: ig.W0 / INNER_COLS, ch: ig.H0 / INNER_ROWS, rz: rz?.dataset.rz, dirty: () => { le.idirty = true; } });
       return;
     }
     const fn = e.target.closest('[data-lfn]');
@@ -373,63 +370,98 @@ export function layoutPointer(ui, view, draw) {
       const le = state(ui);
       const id = fn.dataset.lfn;
       if (le.sel !== id) { le.sel = id; le.vsel = null; }
-      const c = le.fdraft?.find((o) => o.id === id);
       const canvas = fn.closest('[data-lfcanvas]');
-      if (!c || !canvas) return;
-      const scale = canvas.getBoundingClientRect().width / canvas.offsetWidth || 1;
+      if (!canvas || !le.fdraft) return;
       const fg = flowGeom(ui, ui.phoneView);
-      const step = { x: (fg.W0 / FLOW_COLS) * scale, y: (fg.H0 / FLOW_ROWS) * scale };
-      const size = !!e.target.closest('[data-lfr]');
-      e.preventDefault();
-      le.drag = { id };
-      const orig = { ...c };
-      const sx = e.clientX, sy = e.clientY;
-      const move = (ev) => {
-        const dx = Math.round((ev.clientX - sx) / step.x), dy = Math.round((ev.clientY - sy) / step.y);
-        const next = size ? { ...orig, w: orig.w + dx, h: orig.h + dy } : { ...orig, x: orig.x + dx, y: orig.y + dy };
-        const cur = le.fdraft.find((o) => o.id === id);
-        if (cur && (next.x !== cur.x || next.y !== cur.y || next.w !== cur.w || next.h !== cur.h) && flowFits(le, next, id)) { Object.assign(cur, next); le.fdirty = true; draw(); }
-      };
-      const up = () => { le.drag = null; window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); draw(); };
-      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
-      draw();
+      beginDrag(e, { le, draw, list: le.fdraft, id, canvas, cols: FLOW_COLS, rows: FLOW_ROWS, cw: fg.W0 / FLOW_COLS, ch: fg.H0 / FLOW_ROWS, rz: rz?.dataset.rz, dirty: () => { le.fdirty = true; } });
       return;
     }
-    const rs = e.target.closest('[data-lers]');
     const card = e.target.closest('[data-lec]');
     if (!card || e.target.closest('[data-act]')) return;
     const le = state(ui);
-    const id = card.dataset.lec;
-    const c = le.draft.find((o) => o.id === id);
-    if (!c) return;
     const canvas = card.closest('[data-lecanvas]');
-    const scale = canvas.getBoundingClientRect().width / canvas.offsetWidth || 1;
+    if (!canvas) return;
     const g = geom(le, ui.phoneView);
-    e.preventDefault();
-    le.drag = { id, mode: rs ? 'size' : 'move', px: e.clientX, py: e.clientY, orig: { ...c }, step: { x: (g.cw + GAP) * scale, y: (g.ch + GAP) * scale }, g };
-    const move = (ev) => {
-      const d = le.drag;
-      if (!d) return;
-      const dx = Math.round((ev.clientX - d.px) / d.step.x);
-      const dy = Math.round((ev.clientY - d.py) / d.step.y);
-      const next = d.mode === 'move'
-        ? { ...d.orig, x: d.orig.x + dx, y: d.orig.y + dy }
-        : { ...d.orig, w: d.orig.w + dx, h: d.orig.h + dy };
-      const cur = le.draft.find((o) => o.id === d.id);
-      if (cur && (next.x !== cur.x || next.y !== cur.y || next.w !== cur.w || next.h !== cur.h) && fits(le, d.g, next, d.id)) {
-        Object.assign(cur, next); le.dirty = true; draw();
-      }
-    };
-    const up = () => {
-      le.drag = null;
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
-      draw();
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
-    draw();
+    beginDrag(e, { le, draw, list: le.draft, id: card.dataset.lec, canvas, cols: g.cols, rows: g.rows, cw: g.cw, ch: g.ch, rz: rz?.dataset.rz, dirty: () => { le.dirty = true; } });
   });
+}
+
+const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/** Ziehen oder Größe ändern in einem Raster. o: {le, draw, list, id, canvas, cols, rows, cw, ch (px im Editor, ungedreht), rz ('r'|'b'|'c' = Größe), dirty}.
+ *  Passt die Karte nicht (andere im Weg), gleitet sie an der Kante entlang. Hält man den Zeiger kurz über einer anderen Karte,
+ *  tauschen beide ihre Plätze (Position und Größe); beim Loslassen über einer markierten Karte sofort. */
+function beginDrag(e, o) {
+  const { le, list } = o;
+  const c = list.find((x) => x.id === o.id);
+  if (!c) return;
+  e.preventDefault();
+  const rect0 = o.canvas.getBoundingClientRect();
+  const scale = rect0.width / o.canvas.offsetWidth || 1;
+  const sw = o.cw * scale, sh = o.ch * scale; // Zelle in Bildschirm-px
+  let orig = { x: c.x, y: c.y, w: c.w, h: c.h };
+  let sx = e.clientX, sy = e.clientY;
+  let slot = { ...orig };  // Platz, aus dem die Karte kam (für das Tauschen)
+  let target = null, timer = null;
+  const size = !!o.rz;
+  le.drag = { id: o.id };
+  le.swapId = null;
+  const inside = (r) => r.x >= 1 && r.y >= 1 && r.w >= 1 && r.h >= 1 && r.x + r.w - 1 <= o.cols && r.y + r.h - 1 <= o.rows;
+  const free = (r) => inside(r) && !list.some((q) => q.id !== o.id && overlap(r, q));
+  const stopTimer = () => { if (timer) { clearTimeout(timer); timer = null; } };
+  let still = { x: 0, y: 0 };
+  const arm = (x, y) => { stopTimer(); still = { x, y }; timer = setTimeout(() => { timer = null; doSwap(); }, SWAP_MS); };
+  const setTarget = (b, x, y) => {
+    if ((b?.id || null) === (target?.id || null)) {
+      // Nur "Halten" zählt: bewegt sich der Zeiger weiter, beginnt die Wartezeit von vorn (so löst Darüberziehen keinen Tausch aus)
+      if (b && Math.hypot(x - still.x, y - still.y) > 6) arm(x, y);
+      return;
+    }
+    stopTimer(); target = b; le.swapId = b ? b.id : null;
+    if (b) arm(x, y);
+    o.draw();
+  };
+  const doSwap = () => {
+    if (!target) return;
+    const cur = list.find((x) => x.id === o.id), b = list.find((x) => x.id === target.id);
+    if (!cur || !b) return;
+    const bRect = { x: b.x, y: b.y, w: b.w, h: b.h };
+    Object.assign(b, slot);
+    Object.assign(cur, bRect);
+    orig = { ...bRect }; slot = { ...bRect }; sx = lastX; sy = lastY;
+    target = null; le.swapId = null; stopTimer(); o.dirty(); o.draw();
+  };
+  let lastX = e.clientX, lastY = e.clientY;
+  const move = (ev) => {
+    lastX = ev.clientX; lastY = ev.clientY;
+    const cur = list.find((x) => x.id === o.id);
+    if (!cur) return;
+    const dx = Math.round((ev.clientX - sx) / sw), dy = Math.round((ev.clientY - sy) / sh);
+    let want;
+    if (size) {
+      want = { ...orig, w: o.rz === 'b' ? orig.w : Math.max(1, orig.w + dx), h: o.rz === 'r' ? orig.h : Math.max(1, orig.h + dy) };
+      // Größer geht nur so weit, wie Platz ist: schrittweise zurück zur Ausgangsgröße
+      while ((want.w !== orig.w || want.h !== orig.h) && !free(want)) {
+        if (want.w !== orig.w) want.w += want.w > orig.w ? -1 : 1;
+        if (want.h !== orig.h) want.h += want.h > orig.h ? -1 : 1;
+      }
+    } else {
+      const full = { ...orig, x: Math.max(1, Math.min(o.cols - orig.w + 1, orig.x + dx)), y: Math.max(1, Math.min(o.rows - orig.h + 1, orig.y + dy)) };
+      want = [full, { ...full, y: cur.y }, { ...full, x: cur.x }].find((r) => free(r)) || null;
+      if (!free(full)) {
+        const px = Math.floor((ev.clientX - o.canvas.getBoundingClientRect().left) / sw) + 1;
+        const py = Math.floor((ev.clientY - o.canvas.getBoundingClientRect().top) / sh) + 1;
+        const b = list.find((q) => q.id !== o.id && px >= q.x && px < q.x + q.w && py >= q.y && py < q.y + q.h);
+        setTarget(b || null, ev.clientX, ev.clientY);
+      } else setTarget(null, ev.clientX, ev.clientY);
+    }
+    if (want && (want.x !== cur.x || want.y !== cur.y || want.w !== cur.w || want.h !== cur.h)) { Object.assign(cur, want); o.dirty(); o.draw(); }
+  };
+  const up = () => {
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+    if (target && timer) { stopTimer(); doSwap(); }
+    stopTimer(); le.drag = null; le.swapId = null; o.draw();
+  };
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+  o.draw();
 }

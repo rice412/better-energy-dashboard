@@ -2,8 +2,12 @@
 // Es gibt zwei Profile. "tablet" ist die feste Bühne 1280 x 800 ohne Scrollen, "phone" ist einspaltig
 // breit (4 Spalten), die Seite scrollt senkrecht.
 
+// Einheitliches Raster für alle Ansichten und Editoren: jede grobe Zelle (12 Spalten, 8 oder 12 Zeilen, Handy 4 Spalten)
+// ist in SUB x SUB feine Zellen geteilt. Gespeichert wird immer im feinen Raster.
+export const SUB = 4;
 export const TABLET = { cols: 12, rows: 8, gap: 14, pad: 14, w: 1280, h: 800 - 52 };
 export const PHONE = { cols: 4, gap: 10, pad: 12 };
+export const FINE_COLS = { tablet: TABLET.cols * SUB, phone: PHONE.cols * SUB };
 
 /** Smartphone nur, wenn es wirklich eins ist: schmaler Touch-Bildschirm. Test oder Wunsch: localStorage bed.layout = phone | tablet. */
 export function isPhone() {
@@ -17,7 +21,10 @@ export function isPhone() {
 const TABBAR = 64; // Reiterleiste (50 px) plus Abstand auf den Seiten mit Unterreitern
 
 /** Zeilenzahl je Seite (Tablet). Seiten mit Unterreitern nutzen ein feineres Raster. */
+/** Grobe Zeilenzahl je Seite (Tablet). */
 export const pageRows = (page) => (String(page).startsWith('wp-') ? 12 : TABLET.rows);
+/** Feine Zeilenzahl je Seite (Tablet). */
+export const pageRowsFine = (page) => pageRows(page) * SUB;
 
 /** Größe einer Rasterzelle in px. inner = Raster innerhalb einer Seite mit Reiterleiste (ohne eigenen Rand). */
 function metrics(profile, rows, inner) {
@@ -35,29 +42,34 @@ function metrics(profile, rows, inner) {
 }
 
 /** Karten in ein Raster setzen. render(id, ctx) liefert den Inhalt, ctx = {w, h, phone} in px.
- *  opts.rows: Zeilen auf dem Tablet, opts.inner: Raster unter einer Reiterleiste, ohne eigenen Rand. */
+ *  opts.rows: grobe Zeilen auf dem Tablet, opts.inner: Raster unter einer Reiterleiste, ohne eigenen Rand.
+ *  Das Raster ist fein (SUB je grober Zelle) und hat keinen Abstand; der Abstand zwischen den Karten steckt als halber Rand in jeder Karte. */
 export function gridHtml(profile, cards, render, opts = {}) {
   const rowsN = opts.rows || TABLET.rows;
   const m = metrics(profile, rowsN, !!opts.inner);
   const phone = profile === 'phone';
+  const px = (m.col + m.gap) / SUB;   // Breite einer feinen Zelle
+  const py = (m.row + m.gap) / SUB;   // Höhe einer feinen Zelle
+  const half = m.gap / 2;
   const cells = cards.map((c) => {
-    const w = c.w * m.col + (c.w - 1) * m.gap;
-    const h = c.h * m.row + (c.h - 1) * m.gap;
+    const w = c.w * px - m.gap;
+    const h = c.h * py - m.gap;
     const inner = render(c.id, { w: Math.round(w), h: Math.round(h), phone });
     if (!inner) return '';
-    return `<div data-card="${c.id}" style="grid-column:${c.x} / span ${c.w};grid-row:${c.y} / span ${c.h};min-width:0;${phone ? '' : 'min-height:0;'}display:flex;flex-direction:column">${inner}</div>`;
+    return `<div data-card="${c.id}" style="grid-column:${c.x} / span ${c.w};grid-row:${c.y} / span ${c.h};min-width:0;${phone ? '' : 'min-height:0;'}display:flex;flex-direction:column;padding:${half}px;box-sizing:border-box">${inner}</div>`;
   }).join('');
-  const cols = `grid-template-columns:repeat(${m.cols},minmax(0,1fr))`;
+  const cols = `grid-template-columns:repeat(${m.cols * SUB},minmax(0,1fr))`;
   const rows = phone
-    ? `grid-auto-rows:minmax(${m.row.toFixed(1)}px,auto)`
-    : `grid-template-rows:repeat(${rowsN},minmax(0,1fr))`;
+    ? `grid-auto-rows:minmax(${py.toFixed(2)}px,auto)`
+    : `grid-template-rows:repeat(${rowsN * SUB},minmax(0,1fr))`;
   const tag = opts.inner ? 'div' : 'main';
-  const pad = opts.inner ? '' : `padding:${m.pad}px;box-sizing:border-box;`;
-  return `<${tag} style="flex:${phone ? '0 0 auto' : '1 1 0'};min-height:0;display:grid;${cols};${rows};gap:${m.gap}px;${pad}">${cells}</${tag}>`;
+  // Der halbe Abstand liegt in den Karten; der Rand wird um genau diesen Betrag verkleinert (bei Reiterleiste negativ ausgeglichen)
+  const pad = opts.inner ? `margin:${-half}px;` : `padding:${m.pad - half}px;box-sizing:border-box;`;
+  return `<${tag} style="flex:${phone ? '0 0 auto' : '1 1 0'};min-height:0;display:grid;${cols};${rows};gap:0;${pad}">${cells}</${tag}>`;
 }
 
 /** Standardlayouts je Seite und Profil. */
-export const DEFAULT_LAYOUT = {
+const COARSE_LAYOUT = {
   tablet: {
     start: [
       { id: 'raeume', x: 1, y: 1, w: 12, h: 1 },
@@ -176,6 +188,10 @@ export const DEFAULT_LAYOUT = {
   },
 };
 
+/** Standardlayouts sind grob (12 Spalten) beschrieben und werden hier aufs feine Raster umgerechnet. */
+const fine = (list) => list.map((c) => ({ id: c.id, x: (c.x - 1) * SUB + 1, y: (c.y - 1) * SUB + 1, w: c.w * SUB, h: c.h * SUB }));
+export const DEFAULT_LAYOUT = Object.fromEntries(Object.entries(COARSE_LAYOUT).map(([prof, pages]) => [prof, Object.fromEntries(Object.entries(pages).map(([pg, list]) => [pg, fine(list)]))]));
+
 // --- Eigene Layouts (aus settings.yaml, display.layout) -------------------------------------
 
 let custom = {};
@@ -206,5 +222,20 @@ export function cardPx(profile, page, id) {
   const c = layoutFor(profile, page).find((x) => x.id === id);
   if (!c) return null;
   const m = metrics(profile, pageRows(page), false);
-  return { w: Math.round(c.w * m.col + (c.w - 1) * m.gap), h: Math.round(c.h * (profile === 'phone' ? m.col : m.row) + (c.h - 1) * m.gap) };
+  const px = (m.col + m.gap) / SUB, py = ((profile === 'phone' ? m.col : m.row) + m.gap) / SUB;
+  return { w: Math.round(c.w * px - m.gap), h: Math.round(c.h * py - m.gap) };
+}
+
+const INNER_PAGES = (page) => String(page).startsWith('wp-') || page === 'einst-themes';
+/** Maße des feinen Rasters einer Seite in echten px (Bühne 1280 breit, Handy 390): Zellbreite px, Zellhöhe py, Spalten, Zeilen. */
+export function fineGeom(profile, page) {
+  if (profile === 'phone') {
+    const col = (390 - 2 * PHONE.pad - (PHONE.cols - 1) * PHONE.gap) / PHONE.cols;
+    const px = (col + PHONE.gap) / SUB;
+    return { cols: PHONE.cols * SUB, rows: 0, px, py: px, W0: PHONE.cols * SUB * px, H0: 0 };
+  }
+  const rows = pageRows(page);
+  const m = metrics('tablet', rows, INNER_PAGES(page));
+  const px = (m.col + m.gap) / SUB, py = (m.row + m.gap) / SUB;
+  return { cols: TABLET.cols * SUB, rows: rows * SUB, px, py, W0: TABLET.cols * SUB * px, H0: rows * SUB * py };
 }

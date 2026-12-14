@@ -1,6 +1,7 @@
 // Termine: kleine Karte für die Startseite und die Kalenderseite (Monatsansicht mit Tagesliste).
 // Die Termine liefert der Server als D.calendar: {title, start, end, all_day, cal, place}. Datum ohne Uhrzeit = ganztägig.
 import { esc } from './util.js';
+import { innerGrid } from './inner.js';
 
 const COLORS = ['#5AA9FF', '#F5B73B', '#3DD68C', '#E86AB5', '#9B7BFF', '#2EC4D6', '#FF8A5B', '#A3B1C6'];
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
@@ -58,7 +59,12 @@ export function kalenderCard(D, ctx, card) {
   const n = Math.max(1, Math.floor((ctx.h - 54) / 37));
   const { today, list } = upcoming(D);
   const rows = list.slice(0, n).map(({ ev, day }) => `<div class="st-ev"><span class="st-evd" style="--c:${color(ev)}">${esc(dayLabel(day, today))}</span><span class="st-evt"><b>${esc(ev.title)}</b><span class="k">${esc(timeText(ev))}</span></span></div>`).join('');
-  return card('st-cal', `<span class="lbl">Termine</span><div class="st-evs">${rows || '<span class="k">Keine Termine</span>'}</div><a class="st-maplink" href="#/kalender" aria-label="Kalender öffnen"></a>`,
+  const kopf = '<span class="lbl">Termine</span>';
+  const liste = `<div class="st-evs">${rows || '<span class="k">Keine Termine</span>'}</div>`;
+  const link = '<a class="st-maplink" href="#/kalender" aria-label="Kalender öffnen"></a>';
+  const own = innerGrid('start.kalender', { kopf, liste }, ctx);
+  if (own) return card('st-custom', `${own}${link}`, 'display:flex;flex-direction:column;padding:10px 14px;position:relative');
+  return card('st-cal', `${kopf}${liste}${link}`,
     'display:flex;flex-direction:column;gap:6px;padding:10px 14px;position:relative');
 }
 
