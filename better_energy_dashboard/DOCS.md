@@ -55,3 +55,12 @@ Die Seite **Auto** zeigt das Fahrzeug, den Zustand der Wallbox (KEBA über Modbu
 ## Zurück zum Home-Assistant-Dashboard
 
 Oben links zeigt die App den Button **Zurück**. Er führt zu `system.back_url` (Standard `/dashboard-strategy`). Ein leerer Wert blendet den Button aus. Es sind nur Pfade im selben Home Assistant erlaubt, keine fremden Adressen.
+
+
+## Eigene Einstellungen bleiben bei Updates erhalten
+
+Alles, was du in der Oberfläche änderst (Layout, Themes, Entitäten, Fluss-Elemente, Farben), steht in `settings.yaml` im Ordner `/addon_configs/`. Dieser Ordner wird bei einem Update nicht angefasst.
+
+- Neue Standardwerte einer Version überschreiben nie, was du selbst geändert hast. Gespeichert wird nur, was du geändert hast.
+- Passt ein gespeicherter Teil nach einem Update nicht mehr (z. B. eine Karte wurde umbenannt), gilt nur für diesen Teil wieder der Standard. Alles andere bleibt.
+- Bei jeder neuen Version legt die App einmal eine Kopie an: `settings.backup-<alte Version>.yaml` (die letzten 5 bleiben).

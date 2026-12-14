@@ -33,7 +33,12 @@ function patch(parent, ref) {
     if (!o) { parent.appendChild(n.cloneNode(true)); continue; }
     if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName) { parent.replaceChild(n.cloneNode(true), o); continue; }
     if (n.nodeType === 3) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; continue; }
-    if (n.nodeType === 1) { syncAttrs(o, n); patch(o, n); }
+    if (n.nodeType === 1) {
+      // data-keep: Inhalt gehört einem Skript (z. B. Karte) und bleibt beim Zeichnen unangetastet
+      const keep = o.hasAttribute('data-keep') && n.hasAttribute('data-keep');
+      syncAttrs(o, n);
+      if (!keep) patch(o, n);
+    }
   }
   while (parent.childNodes.length > want.length) parent.removeChild(parent.lastChild);
 }
