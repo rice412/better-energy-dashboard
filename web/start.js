@@ -1,5 +1,6 @@
 import { esc, fmt } from './util.js';
 import { layoutFor, gridHtml } from './layout.js';
+import { innerGrid } from './inner.js';
 import { flowGridHtml, flowNodes, priceLevel } from './flow.js';
 import { priceChartCard } from './pricechart.js';
 import { DEMO_HOME } from './homedemo.js';
@@ -56,13 +57,18 @@ const card = (cls, inner, extra = '') => `<section class="card ${cls}" style="fl
 const dayName = () => new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 const timeNow = () => new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' }).format(new Date());
 
-function personen(D) {
-  const items = D.persons.map((p) => `<div class="st-p${p.home ? '' : ' away'}" style="--c:${p.color}"><span class="st-av">${esc(p.initials)}</span><span class="st-pt"><b>${esc(String(p.name).split(' ')[0])}</b><span class="k"><i class="st-dot"></i>${esc(p.state)}</span></span></div>`).join('');
-  return card('st-persons', items);
+/** Teil einer Karte, vertikal mittig (für die frei anordenbaren Elemente der Startseite). */
+const mid = (h) => (h ? `<div style="flex:1 1 0;min-height:0;display:flex;align-items:center;min-width:0">${h}</div>` : '');
+
+function personen(D, ctx = {}) {
+  const items = D.persons.map((p) => `<div class="st-p${p.home ? '' : ' away'}" style="--c:${p.color}"><span class="st-av">${esc(p.initials)}</span><span class="st-pt"><b>${esc(String(p.name).split(' ')[0])}</b><span class="k"><i class="st-dot"></i>${esc(p.state)}</span></span></div>`);
+  const own = innerGrid('start.personen', Object.fromEntries(items.slice(0, 4).map((h, i) => [`p${i}`, mid(h)])), ctx);
+  if (own) return card('st-custom', own, 'display:flex;flex-direction:column;padding:6px 12px');
+  return card('st-persons', items.join(''));
 }
 
 /** Vertretungsplan mit Meldungen der Schule. Der Server liefert einen Plan (days), Meldungen nur, wenn eine Quelle da ist. */
-function vertretung(D) {
+function vertretung(D, ctx = {}) {
   const V = D.school;
   if (!V) return '';
   const days = V.days || [];
@@ -72,16 +78,23 @@ function vertretung(D) {
   const msgs = (V.messages || []).map((m) => `<div class="st-vm"><span class="st-mi">${ico('bell', 14)}</span><span class="st-tt"><b>${esc(m.title)}</b><span class="k">${esc(m.text)}</span></span><span class="k st-vd">${esc(m.date)}</span></div>`).join('');
   const none = days.every((d) => !d.list.length) ? `<div class="st-vr"><span class="st-mi ok">${ico('check', 14)}</span><span class="st-tt"><b>Keine Vertretungen</b><span class="k">${days.length ? `${esc(days[0].label)}: Unterricht läuft planmäßig` : 'Kein Plan vorhanden'}</span></span></div>` : '';
   const isNew = V.changed ? (V.can_ack !== false ? `<button class="st-vp warn st-vnew" data-act="sch:ack" aria-label="Änderung quittieren">Neu · quittieren</button>` : '<span class="st-vp warn">Neu</span>') : '';
-  return card('st-vert',
-    `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="lbl">Vertretungsplan${V.who ? ` · ${esc(V.who)}` : ''}</span>${isNew}<span style="margin-left:auto;display:flex;gap:6px">${days.map(pill).join('')}</span></div>
-<div class="st-vgrid"><div class="st-vbody">${days.map(day).join('')}${none}</div><div class="st-vbody"><div class="st-vh">Meldungen</div>${msgs || '<span class="k">Keine neuen Meldungen</span>'}</div></div>`,
+  const head = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="lbl">Vertretungsplan${V.who ? ` · ${esc(V.who)}` : ''}</span>${isNew}<span style="margin-left:auto;display:flex;gap:6px">${days.map(pill).join('')}</span></div>`;
+  const planHtml = `<div class="st-vbody">${days.map(day).join('')}${none}</div>`;
+  const msgHtml = `<div class="st-vbody"><div class="st-vh">Meldungen</div>${msgs || '<span class="k">Keine neuen Meldungen</span>'}</div>`;
+  const own = innerGrid('start.vertretung', { kopf: head, plan: planHtml, meldungen: msgHtml }, ctx);
+  if (own) return card('st-custom', own, 'display:flex;flex-direction:column;padding:10px 14px');
+  return card('st-vert', `${head}\n<div class="st-vgrid">${planHtml}${msgHtml}</div>`,
     'display:flex;flex-direction:column;gap:8px;padding:10px 14px');
 }
 
-function uhr(D) {
+function uhr(D, ctx = {}) {
   const i = D.info || {};
   const f = (v) => (v == null ? '–' : `${fmt(v, 2)} €`);
-  return card('st-clock', `<span class="st-ct"><b class="num st-time">${timeNow()}</b><span class="st-date">${esc(dayName())}</span></span><span class="st-fuel"><span>${ico('fuel', 12)}Diesel <b class="num">${f(i.diesel)}</b></span><span>${ico('fuel', 12)}Super <b class="num">${f(i.super)}</b></span></span>`);
+  const zeit = `<span class="st-ct"><b class="num st-time">${timeNow()}</b><span class="st-date">${esc(dayName())}</span></span>`;
+  const sprit = `<span class="st-fuel"><span>${ico('fuel', 12)}Diesel <b class="num">${f(i.diesel)}</b></span><span>${ico('fuel', 12)}Super <b class="num">${f(i.super)}</b></span></span>`;
+  const own = innerGrid('start.uhr', { zeit: mid(zeit), sprit: mid(sprit) }, ctx);
+  if (own) return card('st-custom', own, 'display:flex;flex-direction:column;padding:6px 14px');
+  return card('st-clock', `${zeit}${sprit}`);
 }
 
 /** Raumleiste: Badges im Stil des Hauptmenüs. cur = Slug des geöffneten Raums (oder null). */
@@ -108,11 +121,18 @@ function fluss(S, ctx) {
   return card('st-flow', `${head}<div style="flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center"><div style="width:${W}px;height:${H}px;position:relative">${flowGridHtml(S, W, H, flowNodes(W, H, 'start'))}</div></div>`, 'display:flex;flex-direction:column;gap:6px;padding:10px 12px');
 }
 
-function status(D) {
+function status(D, ctx = {}) {
   const c = D.counts;
-  const t = (icon, n, label, color, warn, href = '#/start') => `<a class="st-stat${warn ? ' warn' : ''}" href="${href}" style="--c:${color}"><span class="st-sico">${ico(icon, 18)}</span><span class="st-st"><b class="num">${n}</b><span class="k">${label}</span></span></a>`;
-  return card('st-status',
-    `${t('bulb', c.lights, c.lights === 1 ? 'Licht an' : 'Lichter an', '#F5B73B', false, '#/liste/lichter')}${t('blind', c.covers, c.covers === 1 ? 'Rollo offen' : 'Rollos offen', '#5AA9FF', false, '#/liste/rollos')}${t('shield', c.unsafe, 'unsicher', '#F5B73B', c.unsafe > 0, '#/liste/sicherheit')}${t('battery', c.batteries, 'Batterien schwach', '#EF5350', c.batteries > 0, '#/liste/batterien')}`);
+  const t = (icon, n, label, color, warn, href = '#/start') => `<a class="st-stat${warn ? ' warn' : ''}" href="${href}" style="--c:${color};flex:1 1 0;height:100%"><span class="st-sico">${ico(icon, 18)}</span><span class="st-st"><b class="num">${n}</b><span class="k">${label}</span></span></a>`;
+  const tiles = [
+    t('bulb', c.lights, c.lights === 1 ? 'Licht an' : 'Lichter an', '#F5B73B', false, '#/liste/lichter'),
+    t('blind', c.covers, c.covers === 1 ? 'Rollo offen' : 'Rollos offen', '#5AA9FF', false, '#/liste/rollos'),
+    t('shield', c.unsafe, 'unsicher', '#F5B73B', c.unsafe > 0, '#/liste/sicherheit'),
+    t('battery', c.batteries, 'Batterien schwach', '#EF5350', c.batteries > 0, '#/liste/batterien'),
+  ];
+  const own = innerGrid('start.status', Object.fromEntries(tiles.map((h, i) => [`s${i}`, h.replace('style="', 'style="min-height:0;')])), ctx);
+  if (own) return card('st-custom', own, 'display:flex;flex-direction:column;padding:8px');
+  return card('st-status', tiles.join('').replaceAll(';flex:1 1 0;height:100%', ''));
 }
 
 /** Kleine Karte der Person. Ein Klick öffnet die Vollbildkarte. */
@@ -140,12 +160,12 @@ export function kartePageHtml(id, S) {
 }
 
 const CARDS = {
-  personen: (S, D, H, U, ctx) => personen(D),
-  vertretung: (S, D) => vertretung(D),
-  uhr: (S, D) => uhr(D),
+  personen: (S, D, H, U, ctx) => personen(D, ctx),
+  vertretung: (S, D, H, U, ctx) => vertretung(D, ctx),
+  uhr: (S, D, H, U, ctx) => uhr(D, ctx),
   raeume: (S, D) => raeume(D),
   fluss: (S, D, H, U, ctx) => fluss(S, ctx),
-  status: (S, D) => status(D),
+  status: (S, D, H, U, ctx) => status(D, ctx),
   preis: (S, D, H, U, ctx) => priceChartCard(S, H, U, { ...ctx, compact: true }),
   kalender: (S, D, H, U, ctx) => kalenderCard(D, ctx, card),
   'karte-1': (S, D) => karte(D, 0),
