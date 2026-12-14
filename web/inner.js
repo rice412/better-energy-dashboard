@@ -1,11 +1,12 @@
-// Elemente innerhalb einer Karte frei anordnen (Tablet). Raster 24 x 24 je Karte, gespeichert in
+// Elemente innerhalb einer Karte frei anordnen (Tablet). Raster 48 x 48 je Karte (einheitlich fein), gespeichert in
 // settings.yaml (display.inner). Ohne eigene Anordnung bleibt die Karte unverändert. Muss zu
 // app/settings.py (INNER_PARTS) passen.
 
-export const INNER_COLS = 24;
-export const INNER_ROWS = 24;
+export const INNER_COLS = 48;
+export const INNER_ROWS = 48;
 
-const P = (id, x, y, w, h) => ({ id, x, y, w, h });
+// Standardanordnungen sind unten im groben 24er Raster beschrieben und werden aufs feine 48er Raster umgerechnet
+const P = (id, x, y, w, h) => ({ id, x: (x - 1) * 2 + 1, y: (y - 1) * 2 + 1, w: w * 2, h: h * 2 });
 
 /** key = Seite.Karte. parts = Elemente mit Namen, def = Standardanordnung (ähnlich dem bisherigen Aussehen). */
 export const INNER = {
@@ -56,6 +57,7 @@ export const INNER = {
 /** Kennzahlkarte: Beschriftung, Wert, Zusatz. */
 const kpiEntry = (page, card, label) => ({
   page, card, label,
+  pad: 4,
   parts: { label: 'Beschriftung', wert: 'Wert', sub: 'Zusatzzeile' },
   def: [P('label', 1, 1, 24, 7), P('wert', 1, 8, 15, 17), P('sub', 16, 8, 9, 17)],
 });
@@ -113,7 +115,7 @@ INNER['wp-ww.vorschau'] = {
   def: [P('kopf', 1, 1, 24, 3), P('zeile', 1, 4, 24, 3), P('diagramm', 1, 7, 24, 15), P('legende', 1, 22, 24, 3)],
 };
 INNER['wp-modi.modus'] = {
-  page: 'wp-modi', card: 'modus', label: 'WW-Modi Status',
+  page: 'wp-modi', card: 'modus', label: 'WW-Modi Status', pad: 4,
   parts: { komfort: 'Komfort-Modus', ziel: 'Aktuelles Ziel', speicher: 'Speicher', regler: 'Betriebsart Regler', banner: 'Hinweis Steuerung aus', hinweis: 'Erklärung' },
   def: [P('komfort', 1, 1, 8, 12), P('ziel', 9, 1, 6, 12), P('speicher', 15, 1, 5, 12), P('regler', 20, 1, 5, 12), P('banner', 1, 13, 24, 5), P('hinweis', 1, 18, 24, 7)],
 };
@@ -127,16 +129,34 @@ INNER['wp-ctl.g1'] = listEntry('wp-ctl', 'g1', 'Heizen', ['Heizbetrieb', 'Vorlau
 INNER['wp-ctl.g2'] = listEntry('wp-ctl', 'g2', 'Silentmodus und Betrieb', ['Silentmodus', 'Silentmodus von', 'Silentmodus bis', 'Pumpenmodus']);
 INNER['wp-ctl.g3'] = listEntry('wp-ctl', 'g3', 'Zusatzheizer', ['Zusatzheizer gesperrt', 'Zusatzheizer-Modus', 'Heizstab-Limit Heizen', 'Heizstab-Limit mit Kompressor', 'Heizstab-Limit Warmwasser'], { weitere: 'Weitere Regler' });
 
+// --- Startseite: Karten mit mehreren Teilen. inset = Rand der Karte (Polster plus Linie) in px, pad = Abstand des Rasters ---
+const startEntry = (card, label, inset, parts, def) => { INNER[`start.${card}`] = { page: 'start', card, label, inset, pad: 4, parts, def }; };
+startEntry('personen', 'Personen', [26, 14], { p0: 'Person 1', p1: 'Person 2', p2: 'Person 3', p3: 'Person 4' }, [P('p0', 1, 1, 8, 24), P('p1', 9, 1, 8, 24), P('p2', 17, 1, 8, 24)]); // vierte Person bei Bedarf über „Ausgeblendet“ dazunehmen
+startEntry('status', 'Status', [18, 18], { s0: 'Lichter', s1: 'Rollos', s2: 'Unsicher', s3: 'Batterien' }, [P('s0', 1, 1, 6, 24), P('s1', 7, 1, 6, 24), P('s2', 13, 1, 6, 24), P('s3', 19, 1, 6, 24)]);
+startEntry('uhr', 'Uhr und Spritpreise', [30, 14], { zeit: 'Uhrzeit und Datum', sprit: 'Spritpreise' }, [P('zeit', 1, 1, 14, 24), P('sprit', 15, 1, 10, 24)]);
+startEntry('vertretung', 'Vertretungsplan', [30, 22], { kopf: 'Titel und Status', plan: 'Vertretungen', meldungen: 'Meldungen' }, [P('kopf', 1, 1, 24, 4), P('plan', 1, 5, 12, 20), P('meldungen', 13, 5, 12, 20)]);
+startEntry('kalender', 'Termine', [30, 22], { kopf: 'Titel', liste: 'Terminliste' }, [P('kopf', 1, 1, 24, 3), P('liste', 1, 4, 24, 21)]);
+startEntry('preis', 'Strompreis', [30, 20], { kopf: 'Titel', diagramm: 'Diagramm' }, [P('kopf', 1, 1, 24, 3), P('diagramm', 1, 4, 24, 21)]);
+
 let custom = {};
 export function setCustomInner(v) { custom = v && typeof v === 'object' ? v : {}; }
 export const hasCustomInner = (key) => Array.isArray(custom[key]) && custom[key].length > 0;
 export const innerLayout = (key) => (hasCustomInner(key) ? custom[key] : INNER[key].def);
 export const innerKeyFor = (page, card) => Object.keys(INNER).find((k) => INNER[k].page === page && INNER[k].card === card) || null;
 
+/** Fläche (px), die das Raster einer Karte der Größe w x h tatsächlich bekommt. Der Editor zeichnet genau diese Fläche. */
+export function innerArea(key, w, h) {
+  const I = INNER[key] || {};
+  const inset = I.inset || [32, 28], pad = I.pad ?? 10;
+  return { W0: Math.max(60, w - inset[0] - 2 * pad), H0: Math.max(40, h - inset[1] - 2 * pad), pad };
+}
+
 /** Eigene Anordnung als Raster-HTML (nur Tablet). null = keine eigene Anordnung, die Karte nutzt ihr bisheriges Aussehen. */
-export function innerGrid(key, parts, ctx = {}, pad = 10) {
+export function innerGrid(key, parts, ctx = {}, padArg) {
   if (ctx.phone || !hasCustomInner(key)) return null;
-  const cw = ((ctx.w || 0) - 32 - 2 * pad) / INNER_COLS, ch = ((ctx.h || 0) - 32 - 2 * pad) / INNER_ROWS;
+  const { W0, H0, pad } = innerArea(key, ctx.w || 0, ctx.h || 0);
+  const pd = padArg ?? pad;
+  const cw = (W0 + 2 * pad - 2 * pd) / INNER_COLS, ch = (H0 + 2 * pad - 2 * pd) / INNER_ROWS;
   const cells = custom[key].map((c) => {
     const src = parts[c.id];
     // Elemente können als Funktion geliefert werden und bekommen ihre Größe in px (für Diagramme)
@@ -144,5 +164,5 @@ export function innerGrid(key, parts, ctx = {}, pad = 10) {
     if (!html) return '';
     return `<div data-part="${c.id}" style="grid-column:${c.x} / span ${c.w};grid-row:${c.y} / span ${c.h};min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:3px;box-sizing:border-box">${html}</div>`;
   }).join('');
-  return `<div style="flex:1 1 0;min-height:0;display:grid;grid-template-columns:repeat(${INNER_COLS},minmax(0,1fr));grid-template-rows:repeat(${INNER_ROWS},minmax(0,1fr));padding:${pad}px;box-sizing:border-box">${cells}</div>`;
+  return `<div style="flex:1 1 0;min-height:0;align-self:stretch;width:100%;display:grid;grid-template-columns:repeat(${INNER_COLS},minmax(0,1fr));grid-template-rows:repeat(${INNER_ROWS},minmax(0,1fr));padding:${pd}px;box-sizing:border-box">${cells}</div>`;
 }

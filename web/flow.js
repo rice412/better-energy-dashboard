@@ -161,11 +161,11 @@ export function flowListHtml(S) {
 // Jedes Element sitzt auf einem Raster aus 12 x 12 Zellen innerhalb der Karte. Die Leitungen zum Haus
 // werden aus den Positionen berechnet. Eigene Anordnung steht in settings.yaml (display.flow).
 
-export const FLOW_COLS = 24;
-export const FLOW_ROWS = 24;
+export const FLOW_COLS = 48;
+export const FLOW_ROWS = 48;
 export const FLOW_NODES = { pv: 'Photovoltaik', netz: 'Netz', haus: 'Haus', wp: 'Wärmepumpe', bat: 'Batterie', auto: 'Auto', rest: 'Restliches Haus' };
-// Standardanordnung ist in groben 12er Zellen gedacht und wird auf das feinere 24er Raster umgerechnet
-const N = (id, x, y, w, h) => ({ id, x: (x - 1) * 2 + 1, y: (y - 1) * 2 + 1, w: w * 2, h: h * 2 });
+// Standardanordnung ist in groben 12er Zellen gedacht und wird auf das einheitlich feine 48er Raster umgerechnet
+const N = (id, x, y, w, h) => ({ id, x: (x - 1) * 4 + 1, y: (y - 1) * 4 + 1, w: w * 4, h: h * 4 });
 export const FLOW_DEFAULT = {
   // breite, flache Karte: Quellen links, Haus in der Mitte, Verbraucher rechts
   wide: [N('pv', 1, 3, 3, 3), N('netz', 1, 7, 3, 3), N('haus', 5, 3, 4, 7), N('wp', 10, 1, 3, 3), N('bat', 10, 4, 3, 3), N('auto', 10, 7, 3, 3), N('rest', 10, 10, 3, 3)],
@@ -175,10 +175,11 @@ export const FLOW_DEFAULT = {
 
 // Eigene Anordnung je Seite: 'uebersicht' (Energie, display.flow) und 'start' (Startseite, display.flow_start).
 const customFlows = {};
-/** v: gespeicherte Liste, grid: Raster der Speicherung (12 = alt, wird auf 24 umgerechnet). */
-export function setCustomFlow(v, grid = 24, key = 'uebersicht') {
+/** v: gespeicherte Liste im 48er Raster (der Server rechnet ältere Raster beim Laden um). */
+export function setCustomFlow(v, grid = 48, key = 'uebersicht') {
   if (!Array.isArray(v) || !v.length) { customFlows[key] = null; return; }
-  customFlows[key] = grid === 12 ? v.map((n) => ({ ...n, x: (n.x - 1) * 2 + 1, y: (n.y - 1) * 2 + 1, w: n.w * 2, h: n.h * 2 })) : v;
+  const k = grid && grid < 48 ? 48 / grid : 1; // nur falls doch ein altes Raster ankommt
+  customFlows[key] = k === 1 ? v : v.map((n) => ({ ...n, x: (n.x - 1) * k + 1, y: (n.y - 1) * k + 1, w: n.w * k, h: n.h * k }));
 }
 export const hasCustomFlow = (key = 'uebersicht') => !!customFlows[key];
 /** Eigene Anordnung, sonst Standard passend zur Form der Karte (w, h in px). */
