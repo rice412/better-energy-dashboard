@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.17.1
+
+- **Karten zeigen wieder Kacheln:** CARTO verlangt jetzt einen Schlüssel, die Karten nutzen deshalb OpenStreetMap (in dunklen Themes abgedunkelt). Eigener Anbieter über `home.map_tiles`.
+- Der Ortsname bei einer Person steht nicht mehr doppelt da.
+
 ## 0.17.0
 
 - **Raumstrategie mit echten Daten:** Die Startseite zeigt jetzt deine Bereiche aus Home Assistant als Raum-Badges (Temperatur und Licht-an-Anzeige), dazu echte Lichter, Rollos, Fenster/Türen/Schlösser/Tore und Batterien. Eine Entität gehört zum Bereich der Entität, sonst zu dem ihres Geräts.
