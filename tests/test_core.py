@@ -871,7 +871,7 @@ def test_kamin_daten_und_schalten():
     states = _kamin_states()
     f = home._fireplace(states, {"home": {}})
     assert f["on"] is False and f["state"] == "Aus" and f["temp"] == 20.4 and f["start"] == "05:00" and f["end"] == "21:30"
-    assert f["level"] == {"v": 2.0, "min": 1.0, "max": 3.0, "step": 1.0} and f["temp_on"]["step"] == 0.5 and f["light"] is None
+    assert f["level"] == {"v": 2.0, "min": 1.0, "max": 3.0, "step": 1.0} and f["temp_on"]["step"] == 0.5
     assert home._fireplace({}, {"home": {}}) is None                    # ohne Ofen keine Karte
     ha, cfg = FakeHA(states), {"system": {"control_enabled": True}, "home": {}}
     run = lambda k, v: asyncio.run(home.fireplace_act(ha, cfg, k, v))  # noqa: E731
@@ -901,7 +901,7 @@ def test_kamin_daten_und_schalten():
 
 def test_kamin_einstellungen_pruefen():
     from app.settings import validate
-    assert validate({"home": {"fireplace": {"power": "switch.ofen", "light": ""}}})["home"]["fireplace"]["power"] == "switch.ofen"
+    assert validate({"home": {"fireplace": {"power": "switch.ofen", "auto": ""}}})["home"]["fireplace"]["power"] == "switch.ofen"
     for bad in ({"power": "kein-entity"}, {"unbekannt": "switch.x"}, {"name": "x" * 50}):
         try:
             validate({"home": {"fireplace": bad}})

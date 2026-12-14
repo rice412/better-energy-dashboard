@@ -203,7 +203,7 @@ LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
     "wp-modi": (12, ("modus", "m0", "m1", "m2", "m3", "m4")),
     "wp-ctl": (12, ("g0", "g1", "g2", "g3")),
     "einst-themes": (8, ("design",)),
-    "raum": (8, ("klima", "lichter", "rollos", "kamin", "kamin-auto")),
+    "raum": (8, ("klima", "lichter", "rollos", "kamin")),
     "liste-lichter": (8, ("an", "aus")),
     "liste-rollos": (8, ("gruppen", "offen", "zu")),
     "liste-sicherheit": (8, ("unsicher", "sicher")),

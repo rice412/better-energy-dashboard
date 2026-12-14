@@ -180,7 +180,7 @@ HOME_REG = {
         {"entity_id": "light.ku_decke", "area_id": "kueche", "labels": []}, {"entity_id": "light.ku_versteckt", "device_id": "d2", "labels": []},
         {"entity_id": "cover.wz_fenster", "area_id": "wohnzimmer", "labels": []}, {"entity_id": "cover.gb_fenster", "area_id": "gaste_bad", "labels": []},
         {"entity_id": "binary_sensor.ku_fenster", "area_id": "kueche", "labels": []}, {"entity_id": "sensor.gb_batt", "area_id": "gaste_bad", "labels": []},
-        {"entity_id": "sensor.wz_temp", "area_id": "wohnzimmer", "labels": []},
+        {"entity_id": "sensor.wz_temp", "area_id": "wohnzimmer", "labels": []}, {"entity_id": "light.wohnzimmer_dimmer_kaminlicht", "area_id": "wohnzimmer", "labels": []},
     ],
 }
 for _s in (

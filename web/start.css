@@ -178,9 +178,9 @@ html.phone .st-cd { min-height: 38px; }
 .rm-hint svg { flex: none; margin-top: 2px; }
 
 .rm-fphead { display: flex; align-items: center; gap: 14px; flex: none; }
-.rm-fire { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; background: var(--tile); border: 1px solid var(--line); color: var(--mute); flex: none; transition: color .3s, box-shadow .3s; }
+.rm-fire { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; background: var(--tile); border: 1px solid var(--line); color: var(--mute); flex: none; transition: color .3s, box-shadow .3s; }
 .rm-fire.burning { color: #FF8A3D; border-color: rgba(255,138,61,.55); box-shadow: 0 0 22px rgba(255,138,61,.35), inset 0 0 14px rgba(255,138,61,.18); animation: rm-glow 2.4s ease-in-out infinite; }
-.rm-fire svg { width: 40px; height: 40px; }
+.rm-fire svg { width: 36px; height: 36px; }
 .rm-state { display: block; font-size: 13px; opacity: .75; margin-top: 2px; }
 .rm-state.burning { color: #FF8A3D; opacity: 1; }
 .rm-pw.burning { border-color: rgba(255,138,61,.5); }
@@ -221,3 +221,6 @@ html.phone .rm-main { padding-bottom: 14px; }
 .rm-tbt b { position: absolute; top: -4px; width: 4px; height: 20px; margin-left: -2px; border-radius: 2px; background: var(--text); box-shadow: 0 0 6px rgba(0,0,0,.5); }
 .rm-tbl { display: flex; justify-content: space-between; font-size: 10.5px; opacity: .7; }
 .rm-tbm { font-size: 12.5px; font-weight: 600; text-align: center; margin-top: 2px; }
+.rm-sec { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 2px; flex: none; }
+.rm-sec .rm-auto { gap: 8px; }
+.rm-sec .rm-row { min-height: 40px; }
