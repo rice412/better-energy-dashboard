@@ -29,6 +29,8 @@ DEFAULTS: dict[str, Any] = {
         # Eigene Anordnung der Elemente im Energiefluss: [{id, x, y, w, h, side?, via?}] im Raster flow_grid (12 alt, 24 neu).
         "flow": [],
         "flow_grid": 12,
+        # Eigene Anordnung des Energieflusses auf der Startseite (immer Raster 24), unabhängig von der Energie-Seite.
+        "flow_start": [],
         # Eigene Anordnung der Elemente innerhalb einer Karte: {"auto.laden": [{id, x, y, w, h}], ...}, Raster 24 x 24.
         "inner": {},
     },
@@ -422,6 +424,8 @@ def validate(patch: Any) -> dict:
                     clean[key] = _flow(val)
                 elif key == "inner":
                     clean[key] = _inner(val)
+                elif key == "flow_start":
+                    clean[key] = _flow(val)
                 elif key == "flow_grid":
                     if val not in (12, 24) or isinstance(val, bool):
                         raise ValueError("flow_grid: 12 oder 24")

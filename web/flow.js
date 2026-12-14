@@ -178,16 +178,19 @@ export const FLOW_DEFAULT = {
   tall: [N('pv', 1, 1, 6, 3), N('netz', 7, 1, 6, 3), N('haus', 4, 5, 6, 4), N('wp', 1, 10, 3, 3), N('bat', 4, 10, 3, 3), N('auto', 7, 10, 3, 3), N('rest', 10, 10, 3, 3)],
 };
 
-let customFlow = null;
+// Eigene Anordnung je Seite: 'uebersicht' (Energie, display.flow) und 'start' (Startseite, display.flow_start).
+const customFlows = {};
 /** v: gespeicherte Liste, grid: Raster der Speicherung (12 = alt, wird auf 24 umgerechnet). */
-export function setCustomFlow(v, grid = 24) {
-  if (!Array.isArray(v) || !v.length) { customFlow = null; return; }
-  customFlow = grid === 12 ? v.map((n) => ({ ...n, x: (n.x - 1) * 2 + 1, y: (n.y - 1) * 2 + 1, w: n.w * 2, h: n.h * 2 })) : v;
+export function setCustomFlow(v, grid = 24, key = 'uebersicht') {
+  if (!Array.isArray(v) || !v.length) { customFlows[key] = null; return; }
+  customFlows[key] = grid === 12 ? v.map((n) => ({ ...n, x: (n.x - 1) * 2 + 1, y: (n.y - 1) * 2 + 1, w: n.w * 2, h: n.h * 2 })) : v;
 }
-export const hasCustomFlow = () => !!customFlow;
+export const hasCustomFlow = (key = 'uebersicht') => !!customFlows[key];
 /** Eigene Anordnung, sonst Standard passend zur Form der Karte (w, h in px). */
-export function flowNodes(w, h) {
-  if (customFlow) return customFlow;
+export function flowNodes(w, h, key = 'uebersicht') {
+  // Startseite ohne eigene Anordnung: wie bisher die der Energie-Seite, damit sich nichts unerwartet ändert
+  const own = customFlows[key] || (key === 'start' ? customFlows.uebersicht : null);
+  if (own) return own;
   return w / Math.max(1, h) >= 1.45 ? FLOW_DEFAULT.wide : FLOW_DEFAULT.tall;
 }
 export function flowShape(w, h) { return w / Math.max(1, h) >= 1.45 ? 'wide' : 'tall'; }
