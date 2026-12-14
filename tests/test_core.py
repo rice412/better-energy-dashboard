@@ -732,3 +732,28 @@ def test_settings_map_tiles():
         except ValueError:
             continue
         raise AssertionError(bad)
+
+
+def test_tiles_gueltige_adressen():
+    from app import tiles
+    assert tiles.valid(0, 0, 0) and tiles.valid(15, 17000, 10500)
+    for bad in ((20, 0, 0), (3, 8, 0), (3, 0, 8), (-1, 0, 0), (3, -1, 0)):
+        assert not tiles.valid(*bad)
+
+
+def test_home_spritpreise_und_einstellung():
+    from app.home import build
+    from app.settings import validate
+    reg, states = _home_fixture()
+    states["sensor.d"] = {"entity_id": "sensor.d", "state": "1.979", "attributes": {}}
+    states["sensor.s"] = {"entity_id": "sensor.s", "state": "unavailable", "attributes": {}}
+    info = build(states, reg, {"home": {"fuel": {"diesel": "sensor.d", "super": "sensor.s", "place": "HEM"}}})["info"]
+    assert info == {"diesel": 1.979, "super": None, "fuel_place": "HEM"}
+    assert build(states, reg, {"home": {}})["info"]["diesel"] is None
+    assert validate({"home": {"fuel": {"diesel": "sensor.d"}}})["home"]["fuel"] == {"diesel": "sensor.d"}
+    try:
+        validate({"home": {"fuel": {"diesel": "kein id"}}})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError

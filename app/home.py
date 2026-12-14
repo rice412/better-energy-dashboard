@@ -206,6 +206,12 @@ def _school(states: dict[str, dict], cfg: dict) -> dict | None:
     }
 
 
+def _fuel(states: dict[str, dict], cfg: dict) -> dict:
+    conf = (cfg.get("home") or {}).get("fuel") or {}
+    price = lambda eid: _num((states.get(eid or "") or {}).get("state"))  # noqa: E731
+    return {"diesel": price(conf.get("diesel")), "super": price(conf.get("super")), "fuel_place": conf.get("place") or ""}
+
+
 def build(states: dict[str, dict], reg: Registry, cfg: dict) -> dict | None:
     """Nutzdaten für die Startseite. None, solange die Registry noch nicht geladen ist."""
     if not reg.ready:
@@ -273,6 +279,7 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict) -> dict | None:
         "lights": lights, "covers": covers, "contacts": contacts, "batteries": batteries,
         "battery_low": low,
         "school": _school(states, cfg),
+        "info": _fuel(states, cfg),
         "map_tiles": (cfg.get("home") or {}).get("map_tiles") or "",
         "counts": {
             "lights": sum(1 for x in lights if x["on"]),
