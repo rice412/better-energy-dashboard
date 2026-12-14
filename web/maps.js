@@ -2,13 +2,11 @@ import { esc } from './util.js';
 
 // Karten mit Leaflet (lokal unter vendor/leaflet). Die Karten bleiben bestehen, auch wenn die Seite neu gezeichnet wird:
 // Die Oberfläche setzt nur einen Platzhalter (data-map), die Karte wird hineingehängt (siehe syncMaps).
-// Kacheln kommen von CARTO (OpenStreetMap-Daten). Eingezeichnet wird alles lokal, Positionen verlassen die App nicht.
-
-const TILE = {
-  dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-  light: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-};
-const ATTR = '© OpenStreetMap-Mitwirkende · © CARTO';
+// Kacheln: standardmäßig von OpenStreetMap (ohne Schlüssel, für den privaten Gebrauch erlaubt).
+// Wer lieber einen eigenen Anbieter nutzt, trägt in settings.yaml unter home.map_tiles eine URL mit {z}/{x}/{y} ein.
+// Eingezeichnet wird alles lokal, Positionen verlassen die App nicht.
+const OSM = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const ATTR = '© OpenStreetMap-Mitwirkende';
 const reg = {};
 
 const pinIcon = (p, big) => {
@@ -17,7 +15,7 @@ const pinIcon = (p, big) => {
 };
 const pos = (p) => (p && Number.isFinite(p.lat) && Number.isFinite(p.lon) ? [p.lat, p.lon] : null);
 
-function create(key, ph) {
+function create(key, ph, tiles) {
   const L = window.L;
   const el = document.createElement('div');
   el.className = 'st-leaf';
@@ -26,8 +24,9 @@ function create(key, ph) {
   const map = L.map(el, full
     ? { zoomControl: false, zoomSnap: 0.5, minZoom: 3, maxZoom: 19 }
     : { zoomControl: false, attributionControl: false, dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, tap: false, zoomSnap: 0.5 });
-  const light = document.documentElement.dataset.theme === 'hell';
-  L.tileLayer(light ? TILE.light : TILE.dark, { subdomains: 'abcd', maxZoom: 19, attribution: ATTR }).addTo(map);
+  // Standardkarte ist hell: in dunklen Themes per CSS abgedunkelt (.st-osm), eigene Kacheln bleiben unverändert
+  if (!tiles) el.classList.add('st-osm');
+  L.tileLayer(tiles || OSM, { maxZoom: 19, attribution: ATTR }).addTo(map);
   if (full) map.attributionControl.setPrefix(false);
   map.setView([53.89, 11.46], full ? 15 : 14); // vorläufig, setzt update() gleich neu
   return { key, el, map, markers: {}, focus: null, last: {} };
@@ -58,7 +57,7 @@ export function syncMaps(D) {
   if (!window.L || !D?.persons) return;
   document.querySelectorAll('[data-map]').forEach((ph) => {
     const key = ph.dataset.map;
-    const rec = reg[key] || (reg[key] = create(key, ph));
+    const rec = reg[key] || (reg[key] = create(key, ph, D.map_tiles || ''));
     [...ph.children].forEach((c) => { if (c !== rec.el) c.remove(); });
     if (rec.el.parentNode !== ph) { ph.appendChild(rec.el); }
     rec.map.invalidateSize();

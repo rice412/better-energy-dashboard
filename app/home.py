@@ -273,6 +273,7 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict) -> dict | None:
         "lights": lights, "covers": covers, "contacts": contacts, "batteries": batteries,
         "battery_low": low,
         "school": _school(states, cfg),
+        "map_tiles": (cfg.get("home") or {}).get("map_tiles") or "",
         "counts": {
             "lights": sum(1 for x in lights if x["on"]),
             "covers": sum(1 for x in covers if x["pos"] > 0),

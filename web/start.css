@@ -135,3 +135,6 @@ html.phone .st-kc { padding: 0 10px; }
 html.phone .st-kchips { left: 66px; transform: none; max-width: calc(100% - 80px); overflow-x: auto; }
 
 .st-vnew { border: 0; cursor: pointer; font-family: inherit; }
+
+/* OpenStreetMap ist hell: in dunklen Themes abdunkeln */
+html:not([data-theme="hell"]) .st-osm .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.82) contrast(.92) saturate(.55); }
