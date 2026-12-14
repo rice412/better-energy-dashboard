@@ -123,8 +123,8 @@ const COARSE_LAYOUT = {
     ],
     'einst-themes': [{ id: 'design', x: 1, y: 1, w: 12, h: 8 }],
     raum: [
-      { id: 'klima', x: 1, y: 1, w: 4, h: 2 }, { id: 'lichter', x: 1, y: 3, w: 4, h: 3 }, { id: 'rollos', x: 1, y: 6, w: 4, h: 3 },
-      { id: 'kamin', x: 5, y: 1, w: 4, h: 8 }, { id: 'kamin-auto', x: 9, y: 1, w: 4, h: 8 },
+      { id: 'klima', x: 1, y: 1, w: 7, h: 2 }, { id: 'lichter', x: 1, y: 3, w: 3, h: 6 }, { id: 'rollos', x: 4, y: 3, w: 4, h: 6 },
+      { id: 'kamin', x: 8, y: 1, w: 5, h: 8 },
     ],
     'liste-lichter': [{ id: 'an', x: 1, y: 1, w: 6, h: 8 }, { id: 'aus', x: 7, y: 1, w: 6, h: 8 }],
     'liste-rollos': [{ id: 'gruppen', x: 1, y: 1, w: 12, h: 1 }, { id: 'offen', x: 1, y: 2, w: 6, h: 7 }, { id: 'zu', x: 7, y: 2, w: 6, h: 7 }],
@@ -190,7 +190,7 @@ const COARSE_LAYOUT = {
     ],
     'einst-themes': [{ id: 'design', x: 1, y: 1, w: 4, h: 10 }],
     raum: [
-      { id: 'klima', x: 1, y: 1, w: 4, h: 2 }, { id: 'kamin', x: 1, y: 3, w: 4, h: 8 }, { id: 'kamin-auto', x: 1, y: 11, w: 4, h: 6 },
+      { id: 'klima', x: 1, y: 1, w: 4, h: 2 }, { id: 'kamin', x: 1, y: 3, w: 4, h: 14 },
       { id: 'lichter', x: 1, y: 17, w: 4, h: 5 }, { id: 'rollos', x: 1, y: 22, w: 4, h: 5 },
     ],
     'liste-lichter': [{ id: 'an', x: 1, y: 1, w: 4, h: 6 }, { id: 'aus', x: 1, y: 7, w: 4, h: 6 }],
@@ -233,7 +233,7 @@ export const LAYOUT_PAGES = [
   ['wp-modi', 'WP · WW-Modi', { modus: 'Status', m0: 'Komfort', m1: 'Eco', m2: 'Eco+', m3: 'Sonstiges', m4: 'Hysterese' }],
   ['wp-ctl', 'WP · Steuerung', { g0: 'Warmwasser', g1: 'Heizen', g2: 'Silentmodus', g3: 'Zusatzheizer' }],
   ['einst-themes', 'Einstellungen · Themes', { design: 'Design' }],
-  ['raum', 'Raum', { klima: 'Klima', lichter: 'Lichter', rollos: 'Rollos', kamin: 'Kamin', 'kamin-auto': 'Kaminsteuerung' }],
+  ['raum', 'Raum', { klima: 'Klima', lichter: 'Lichter', rollos: 'Rollos', kamin: 'Kamin mit Kaminsteuerung' }],
   ['liste-lichter', 'Liste · Lichter', { an: 'Lichter an', aus: 'Lichter aus' }],
   ['liste-rollos', 'Liste · Rollos', { gruppen: 'Gruppen (z. B. Alle Rollläden)', offen: 'Offen', zu: 'Geschlossen' }],
   ['liste-sicherheit', 'Liste · Sicherheit', { unsicher: 'Unsicher', sicher: 'Sicher' }],

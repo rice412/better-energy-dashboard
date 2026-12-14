@@ -326,7 +326,7 @@ FIREPLACE_DEFAULTS: dict[str, str] = {
     "room": "wohnzimmer", "name": "Kamin",
     "power": "switch.aduro_h3_power", "state": "sensor.aduro_h3_state", "level": "number.aduro_h3_heat_level",
     "target": "number.aduro_h3_target_temperature", "temp": "sensor.aduro_h3_boiler_temp", "pellets": "sensor.aduro_h3_pellet_percentage",
-    "smoke": "sensor.aduro_h3_smoke_temp", "power_kw": "sensor.aduro_h3_power_kw", "light": "light.wohnzimmer_dimmer_kaminlicht",
+    "smoke": "sensor.aduro_h3_smoke_temp", "power_kw": "sensor.aduro_h3_power_kw",
     "auto": "automation.wohnzimmer_kaminsteuerung", "start": "input_datetime.kamin_start", "end": "input_datetime.kamin_ende",
     "temp_on": "input_number.kamin_temp_ein", "temp_off": "input_number.kamin_temp_aus", "sensor": "sensor.wohnzimmer_blu_ht_temperature",
 }
@@ -360,7 +360,6 @@ def _fireplace(states: dict[str, dict], cfg: dict) -> dict | None:
     ok = lambda x: x is not None and str(x.get("state")) not in ("unavailable", "unknown")  # noqa: E731
     clock = lambda k: str((g(k) or {}).get("state") or "")[:5] if ok(g(k)) else None  # noqa: E731
     temp = val("sensor") if val("sensor") is not None else val("temp")
-    light = g("light")
     auto = g("auto")
     return {
         "room": fp["room"], "name": fp["name"] or "Kamin",
@@ -369,7 +368,6 @@ def _fireplace(states: dict[str, dict], cfg: dict) -> dict | None:
         "state": (str(st.get("state")) if ok(st) else ""),
         "level": _spec(g("level")), "target": _spec(g("target")),
         "temp": temp, "pellets": val("pellets"), "smoke": val("smoke"), "power_kw": val("power_kw"),
-        "light": ({"id": fp["light"], "on": str(light.get("state")) == "on"} if ok(light) else None),
         "auto": ({"on": str(auto.get("state")) == "on"} if ok(auto) else None),
         "start": clock("start"), "end": clock("end"),
         "temp_on": _spec(g("temp_on")), "temp_off": _spec(g("temp_off")),
@@ -422,14 +420,14 @@ async def fireplace_act(ha: HAClient, cfg: dict, key: str, value: Any) -> dict:
     if not cfg["system"].get("control_enabled", True):
         raise HomeError(403, "Steuerung ist in den Einstellungen ausgeschaltet")
     fp = fireplace_cfg(cfg)
-    eid = fp.get(key) if key in ("power", "auto", "light", "level", "target", "temp_on", "temp_off", "start", "end") else None
+    eid = fp.get(key) if key in ("power", "auto", "level", "target", "temp_on", "temp_off", "start", "end") else None
     if not eid:
         raise HomeError(403, "Diese Einstellung ist nicht freigegeben")
     st = ha.states.get(eid)
     if st is None or str(st.get("state")) == "unavailable":
         raise HomeError(409, "In Home Assistant gerade nicht verfügbar")
     domain = eid.split(".", 1)[0]
-    if key in ("power", "auto", "light"):
+    if key in ("power", "auto"):
         if not isinstance(value, bool):
             raise HomeError(422, "true oder false erwartet")
         service, data = ("turn_on" if value else "turn_off"), {"entity_id": eid}

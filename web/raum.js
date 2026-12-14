@@ -2,7 +2,7 @@ import { esc, fmt } from './util.js';
 import { layoutFor, gridHtml } from './layout.js';
 import { ico, card, homeData, roomBar } from './start.js';
 
-// Raumseite: Klima, Lichter, Rollos und (im Wohnzimmer) der Kamin mit Einstellungen der Kaminsteuerung.
+// Raumseite: Klima, Lichter, Rollos und (im Wohnzimmer) der Kamin samt Kaminsteuerung.
 // Die Karten liegen im Layout-Raster (Seite "raum") und sind im Layout-Editor änderbar.
 
 const num = (v, d = 1) => (v == null ? '–' : fmt(v, d));
@@ -64,14 +64,12 @@ function kamin(S, D, ui) {
   const levelRow = levels.length ? `<div class="rm-row"><span class="rm-rl">Heizstufe</span><span class="rm-seg">${levels.map((n) => `<button class="nav3d" data-act="fp:level" data-val="${n}" aria-pressed="${n === lvl.v}" ${dis ? 'disabled' : ''}>${ROMAN[n] || n}</button>`).join('')}</span></div>` : '';
   const metric = (icon, v, unit, label) => (v == null ? '' : `<div class="rm-m"><span class="rm-mi">${ico(icon, 16)}</span><span><b class="num">${v}</b><span class="rm-unit">${unit}</span><span class="k" style="display:block">${label}</span></span></div>`);
   const pel = f.pellets == null ? '' : `<div class="rm-pel"><div class="rm-pelh"><span class="k">${ico('hopper', 12)} Pellets</span><b class="num">${num(f.pellets, 0)} %</b></div><div class="rm-bar"><i style="width:${Math.max(0, Math.min(100, f.pellets))}%;${f.pellets < 15 ? 'background:#EF5350' : ''}"></i></div></div>`;
-  const light = f.light ? `<div class="st-t${f.light.on ? ' on' : ''}" style="margin-top:auto"><span class="st-ti${f.light.on ? ' on' : ''}">${ico('bulb', 16)}</span><span class="st-tt"><b>Kaminlicht</b></span><button class="st-sw${f.light.on ? ' on' : ''}" role="switch" aria-checked="${f.light.on}" aria-label="Kaminlicht" data-act="fp:light" data-val="${f.light.on ? 0 : 1}"></button></div>` : '';
-  const hint = f.auto?.on ? `<div class="k rm-hint">${ico('clock', 12)} Kaminsteuerung aktiv: schaltet nach Zeitfenster und Temperatur. Von Hand geschaltet gilt bis zum nächsten Messwert.</div>` : '';
+  const auto = kaminAuto(f);
   return card(`rm-card rm-fp${glow}`, `
-<div class="rm-fphead"><span class="rm-fire${glow}">${ico('fireplace', 40)}</span><span style="min-width:0"><b style="font-size:20px">${esc(f.name)}</b><span class="rm-state${glow}">${esc(fpStatus(f))}</span></span></div>
-<button class="nav3d rm-pw${glow}" data-act="fp:power" data-val="${f.on ? 0 : 1}" ${dis ? 'disabled' : ''} style="${BTN};height:46px;font-size:15px;gap:8px">${ico('power', 18)}${f.on ? 'Ausschalten' : 'Einschalten'}</button>
+<div class="rm-fphead"><span class="rm-fire${glow}">${ico('fireplace', 36)}</span><span style="min-width:0;flex:1 1 auto"><b style="font-size:20px">${esc(f.name)}</b><span class="rm-state${glow}">${esc(fpStatus(f))}</span></span><button class="nav3d rm-pw${glow}" data-act="fp:power" data-val="${f.on ? 0 : 1}" ${dis ? 'disabled' : ''} style="${BTN};height:44px;gap:6px;flex:none">${ico('power', 16)}${f.on ? 'Aus' : 'Ein'}</button></div>
 ${levelRow}${stepper('target', f.target, ' °C', 'Solltemperatur', dis)}
 <div class="rm-ms">${metric('thermo', num(f.temp), ' °C', 'Raum')}${metric('flame', num(f.smoke, 0), ' °C', 'Rauchgas')}${metric('gauge', num(f.power_kw, 1), ' kW', 'Leistung')}</div>
-${pel}${hint}${light}${err}`, 'display:flex;flex-direction:column;gap:10px;padding:14px 16px');
+${pel}${auto}${err}`, 'display:flex;flex-direction:column;gap:8px;padding:12px 16px;overflow-y:auto');
 }
 
 /** 24-Stunden-Leiste mit dem Zeitfenster der Kaminsteuerung. */
@@ -84,22 +82,16 @@ function windowBar(f) {
   return `<div class="rm-win"><div class="rm-wb">${seg}</div><div class="rm-wl"><span>0</span><span>6</span><span>12</span><span>18</span><span>24 Uhr</span></div></div>`;
 }
 
-function kaminAuto(S, D) {
-  const f = D.fireplace;
-  if (!f || (!f.auto && !f.start && !f.temp_on && !f.temp_off)) return '';
+/** Abschnitt „Kaminsteuerung“ unten in der Kamin-Karte. */
+function kaminAuto(f) {
+  if (!f.auto && !f.start && !f.temp_on && !f.temp_off) return '';
   const on = f.auto ? f.auto.on : null;
   const sw = f.auto ? `<button class="st-sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="Kaminsteuerung" data-act="fp:auto" data-val="${on ? 0 : 1}"></button>` : '';
   const time = (key, label, v) => (v == null ? '' : `<label class="rm-time"><span class="k">${label}</span><input type="time" value="${esc(v)}" data-fptime="${key}" aria-label="${label}"></label>`);
   const times = f.start != null || f.end != null ? `<div class="rm-times">${time('start', 'Start', f.start)}${time('end', 'Ende', f.end)}</div>${f.start != null && f.end != null ? windowBar(f) : ''}` : '';
   const dis = f.auto && !on ? 'dim' : '';
-  return card('rm-card', `${head('clock', 'Kaminsteuerung', sw)}
-<div class="rm-auto ${dis}">
-${times}
-${stepper('temp_on', f.temp_on, ' °C', 'Einschalten unter', false)}
-${stepper('temp_off', f.temp_off, ' °C', 'Ausschalten über', false)}
-${f.temp_on && f.temp_off ? tempBar(f) : ''}
-</div>
-<div class="k rm-hint" style="margin-top:auto">Der Kamin geht im Zeitfenster an, sobald die Raumtemperatur unter die erste Grenze fällt, und aus, wenn sie die zweite überschreitet. Dazwischen bleibt er, wie er ist.</div>`, 'display:flex;flex-direction:column;gap:10px;padding:12px 16px');
+  return `<div class="rm-sec">${head('clock', 'Kaminsteuerung', sw)}
+<div class="rm-auto ${dis}">${times}${stepper('temp_on', f.temp_on, ' °C', 'Einschalten unter', false)}${stepper('temp_off', f.temp_off, ' °C', 'Ausschalten über', false)}${f.temp_on && f.temp_off ? tempBar(f) : ''}</div></div>`;
 }
 
 /** Temperaturleiste: wo liegt die Raumtemperatur zu den beiden Schaltgrenzen. */
@@ -122,7 +114,7 @@ function tempBar(f) {
 <div class="rm-tbl"><span>${lo} °</span><span>${t == null ? '' : `jetzt ${num(t)} °C`}</span><span>${hi} °</span></div><div class="rm-tbm">${esc(msg)}</div></div>`;
 }
 
-const CARDS = { klima, lichter, rollos, kamin, 'kamin-auto': kaminAuto };
+const CARDS = { klima, lichter, rollos, kamin };
 
 export function raumHtml(slug, S, ui, profile = 'tablet') {
   const D = homeData(S);
@@ -135,7 +127,7 @@ export function raumHtml(slug, S, ui, profile = 'tablet') {
   // Kamin-Karten nur im Raum des Kamins; sonst bleibt die Stelle leer.
   const here = D.fireplace && D.fireplace.room === room.slug;
   const grid = gridHtml(profile, layoutFor(profile, 'raum'), (id) => {
-    if (id === 'kamin' || id === 'kamin-auto') return here ? CARDS[id](S, D, ui) : '';
+    if (id === 'kamin') return here ? kamin(S, D, ui) : '';
     return CARDS[id](D, room, ui);
   }, { inner: true });
   return `<main class="rm-main" style="flex:${phone ? '0 0 auto' : '1'};display:flex;flex-direction:column;gap:${phone ? 10 : 6}px;padding:${phone ? 12 : 14}px 14px 14px;min-height:0">${bar}${grid}</main>`;
@@ -147,7 +139,7 @@ export function fireplaceAction(ui, S, key, ds, draw) {
   const f = D.fireplace;
   if (!f) return;
   let value;
-  if (['power', 'auto', 'light'].includes(key)) value = ds.val === '1';
+  if (['power', 'auto'].includes(key)) value = ds.val === '1';
   else if (key === 'level') value = Number(ds.val);
   else if (ds.dir) {
     const spec = f[key];
@@ -166,7 +158,6 @@ export function fireplaceAction(ui, S, key, ds, draw) {
 function applyDemo(f, key, value) {
   if (key === 'power') { f.on = value; if (f.demo) { f.state = value ? 'Heizt' : 'Aus'; f.power_kw = value ? 3.2 : 0; } }
   else if (key === 'auto') f.auto = { on: value };
-  else if (key === 'light') f.light.on = value;
   else if (['level', 'target', 'temp_on', 'temp_off'].includes(key)) f[key].v = value;
   else f[key] = value;
 }
