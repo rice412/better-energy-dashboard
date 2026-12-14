@@ -170,6 +170,32 @@ def _statistics(req: dict) -> dict:
     return out
 
 
+# Kleines Haus zum Testen der Raumstrategie: Bereiche, Geräte, Entitäten mit Labels.
+_AREAS = [("wohnzimmer", "Wohnzimmer"), ("kueche", "Küche"), ("gaste_bad", "Gäste Bad")]
+HOME_REG = {
+    "area_registry": [{"area_id": a, "name": n} for a, n in _AREAS],
+    "device_registry": [{"id": "d1", "area_id": "wohnzimmer", "labels": []}, {"id": "d2", "area_id": "kueche", "labels": ["no_dboard"]}],
+    "entity_registry": [
+        {"entity_id": "light.wz_decke", "device_id": "d1", "labels": []}, {"entity_id": "light.wz_stehlampe", "area_id": "wohnzimmer", "labels": []},
+        {"entity_id": "light.ku_decke", "area_id": "kueche", "labels": []}, {"entity_id": "light.ku_versteckt", "device_id": "d2", "labels": []},
+        {"entity_id": "cover.wz_fenster", "area_id": "wohnzimmer", "labels": []}, {"entity_id": "cover.gb_fenster", "area_id": "gaste_bad", "labels": []},
+        {"entity_id": "binary_sensor.ku_fenster", "area_id": "kueche", "labels": []}, {"entity_id": "sensor.gb_batt", "area_id": "gaste_bad", "labels": []},
+        {"entity_id": "sensor.wz_temp", "area_id": "wohnzimmer", "labels": []},
+    ],
+}
+for _s in (
+    _st("light.wz_decke", "on", friendly_name="Wohnzimmer Decke"), _st("light.wz_stehlampe", "off", friendly_name="Stehlampe"),
+    _st("light.ku_decke", "off", friendly_name="Küche Decke"), _st("light.ku_versteckt", "on", friendly_name="Versteckt"),
+    _st("cover.wz_fenster", "open", friendly_name="Fenster", current_position=100), _st("cover.gb_fenster", "closed", friendly_name="Fenster", current_position=0),
+    _st("binary_sensor.ku_fenster", "on", friendly_name="Küche Fenster Kontakt", device_class="window"),
+    _st("sensor.gb_batt", "14", "%", friendly_name="Gäste Bad Thermostat Batterie", device_class="battery"),
+    _st("sensor.wz_temp", "21.4", "°C", friendly_name="Wohnzimmer Temperatur", device_class="temperature"),
+    _st("person.anna", "home", friendly_name="Anna", latitude=53.8921, longitude=11.4647),
+    _st("person.jonas", "not_home", friendly_name="Jonas", latitude=53.8996, longitude=11.4572),
+):
+    STATES[_s["entity_id"]] = _s
+
+
 async def websocket(request: web.Request) -> web.WebSocketResponse:
     ws = web.WebSocketResponse()
     await ws.prepare(request)
@@ -187,14 +213,20 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
         elif kind == "subscribe_events":
             subs.append(mid)
             await ws.send_json({"id": mid, "type": "result", "success": True, "result": None})
+        elif kind in ("config/area_registry/list", "config/device_registry/list", "config/entity_registry/list"):
+            await ws.send_json({"id": mid, "type": "result", "success": True, "result": HOME_REG[kind.split("/")[1]]})
         elif kind == "call_service":
             sd = data.get("service_data", {})
-            eid = sd.get("entity_id")
-            if eid in STATES:
-                new = {"turn_on": "on", "turn_off": "off"}.get(data["service"]) or str(sd.get("value", sd.get("option")))
-                STATES[eid]["state"] = new
-                for sid in subs:
-                    await ws.send_json({"id": sid, "type": "event", "event": {"event_type": "state_changed", "data": {"entity_id": eid, "new_state": STATES[eid]}}})
+            eids = sd.get("entity_id")
+            for eid in (eids if isinstance(eids, list) else [eids]):
+                if eid in STATES:
+                    svc = data["service"]
+                    new = {"turn_on": "on", "turn_off": "off", "open_cover": "open", "close_cover": "closed"}.get(svc) or str(sd.get("value", sd.get("option")))
+                    STATES[eid]["state"] = new
+                    if svc in ("open_cover", "close_cover"):
+                        STATES[eid]["attributes"]["current_position"] = 100 if svc == "open_cover" else 0
+                    for sid in subs:
+                        await ws.send_json({"id": sid, "type": "event", "event": {"event_type": "state_changed", "data": {"entity_id": eid, "new_state": STATES[eid]}}})
             print("call_service", data["domain"], data["service"], sd, flush=True)
             await ws.send_json({"id": mid, "type": "result", "success": True, "result": {}})
         elif kind == "recorder/statistics_during_period":

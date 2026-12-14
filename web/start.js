@@ -114,7 +114,7 @@ function status(D) {
 
 function kalender(D, ctx) {
   const n = Math.max(1, Math.floor((ctx.h - 54) / 37));
-  const rows = D.calendar.slice(0, n).map((e) => `<div class="st-ev"><span class="st-evd">${esc(e.day)}</span><span class="st-evt"><b>${esc(e.title)}</b><span class="k">${esc(e.time)}</span></span></div>`).join('');
+  const rows = (D.calendar || []).slice(0, n).map((e) => `<div class="st-ev"><span class="st-evd">${esc(e.day)}</span><span class="st-evt"><b>${esc(e.title)}</b><span class="k">${esc(e.time)}</span></span></div>`).join('');
   return card('st-cal', `<span class="lbl">Termine</span><div class="st-evs">${rows || '<span class="k">Keine Termine</span>'}</div>`, 'display:flex;flex-direction:column;gap:6px;padding:10px 14px');
 }
 
@@ -174,8 +174,8 @@ export function raumHtml(slug, S) {
 /** Schalten in der Listenseite. Mit Beispieldaten ändert sich nur die Vorschau, echte Steuerung folgt mit der Raum-Strategie. */
 export function listAction(ui, S, id, ds) {
   const D = homeData(S);
-  if (!D.demo) return;
   const op = ds.do;
+  if (!D.demo) { sendAction(ui, D, id, op); return; }
   if (op === 'alloff') D.lights.forEach((l) => { l.on = false; });
   else if (op === 'allclose') D.covers.forEach((c) => { c.pos = 0; });
   else {
@@ -187,6 +187,17 @@ export function listAction(ui, S, id, ds) {
   }
 }
 
+/** Echte Daten: der Server schaltet nur freigegebene Lichter und Rollos, der neue Stand kommt über die Verbindung zurück. */
+async function sendAction(ui, D, id, op) {
+  const body = op === 'alloff' ? { do: 'off', ids: D.lights.filter((l) => l.on).map((l) => l.id) }
+    : op === 'allclose' ? { do: 'close', ids: D.covers.filter((c) => c.pos > 0).map((c) => c.id) }
+      : { do: op, ids: [id] };
+  if (!body.ids.length) return;
+  try {
+    const r = await fetch(ui.api('api/home/action'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) console.warn('Schalten nicht möglich:', (await r.json().catch(() => ({}))).detail || r.status);
+  } catch (e) { console.warn('Schalten nicht möglich', e); }
+}
 
 function listCol(label, list, tone, tile) {
   return `<section class="card st-lcol" style="flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px"><div style="display:flex;align-items:center;gap:8px"><span class="lbl">${label}</span><span class="pill" style="background:${tone};color:var(--text)">${list.length}</span></div><div class="st-tiles">${list.map(tile).join('') || '<span class="k">Keine</span>'}</div></section>`;

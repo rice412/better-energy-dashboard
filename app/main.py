@@ -12,7 +12,7 @@ from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import compute, config, control, history, hp_history
+from . import compute, config, control, history, home, hp_history
 from .guard import IngressOnly
 from .ha import HAClient
 from .settings import Settings
@@ -26,6 +26,7 @@ settings = Settings(config.CONFIG_DIR)
 ha = HAClient(config.HA_WS_URL, config.HA_REST_URL, config.HA_TOKEN)
 ww = WwAuto(ha, settings, config.CONFIG_DIR)
 wb_limit = WbLimit(config.CONFIG_DIR)
+registry = home.Registry()
 clients: set[WebSocket] = set()
 _last: dict = {"json": ""}
 
@@ -35,6 +36,7 @@ def snapshot() -> dict:
     data = compute.build(ha.states, cfg, ha.connected)
     data["ww_auto"] = {**cfg["ww_auto"], **ww.status()}
     data["wallbox"]["limit_a"] = wb_limit.update(data)
+    data["home"] = home.build(ha.states, registry, cfg)
     return data
 
 
@@ -63,7 +65,7 @@ async def _broadcast_loop() -> None:
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI):
-    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(_broadcast_loop()), asyncio.create_task(ww.run())]
+    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(_broadcast_loop()), asyncio.create_task(ww.run()), asyncio.create_task(home.run(ha, registry))]
     log.info("Einstellungen: %s", settings.path)
     try:
         yield
@@ -112,6 +114,18 @@ async def post_control(payload: dict = Body(...)) -> dict:
     try:
         result = await control.apply(ha, settings.get(), str(payload.get("entity_id", "")), payload.get("value"))
     except control.ControlError as exc:
+        raise HTTPException(exc.status, exc.message) from exc
+    ha.changed.set()
+    return result
+
+
+@app.post("/api/home/action")
+async def post_home_action(payload: dict = Body(...)) -> dict:
+    if not ha.connected:
+        raise HTTPException(503, "Home Assistant nicht verbunden")
+    try:
+        result = await home.act(ha, registry, settings.get(), str(payload.get("do", "")), payload.get("ids"))
+    except home.HomeError as exc:
         raise HTTPException(exc.status, exc.message) from exc
     ha.changed.set()
     return result
