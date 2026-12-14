@@ -12,6 +12,7 @@ import { setCustomFlow } from './flow.js';
 import { autoHtml, wbAction, carAction } from './auto.js';
 import { startHtml, raumHtml, listeHtml, listAction, schoolAck, kartePageHtml, homeData } from './start.js';
 import { syncMaps, mapAction } from './maps.js';
+import { kalenderHtml, calAction } from './kalender.js';
 
 const DESIGN_W = 1280;
 const DESIGN_H = 800;
@@ -62,6 +63,7 @@ const route = () => {
   if (r.startsWith('raum/')) return 'raum';
   if (r.startsWith('liste/')) return 'liste';
   if (r.startsWith('karte/')) return 'karte';
+  if (r === 'kalender') return 'kalender';
   return NAV.some((n) => n[0] === r) ? r : 'start';
 };
 const listKind = () => (location.hash || '').replace(/^#\/?liste\//, '');
@@ -69,7 +71,7 @@ const karteId = () => decodeURIComponent((location.hash || '').replace(/^#\/?kar
 const roomSlug = () => decodeURIComponent((location.hash || '').replace(/^#\/?raum\//, ''));
 
 
-const isOn = (id, cur) => id === cur || (id === 'start' && (cur === 'raum' || cur === 'liste' || cur === 'karte'));
+const isOn = (id, cur) => id === cur || (id === 'start' && (cur === 'raum' || cur === 'liste' || cur === 'karte' || cur === 'kalender'));
 
 function topHtml(cur) {
   const tabs = NAV.map(([id, label, d]) => {
@@ -105,7 +107,7 @@ function bottomHtml(cur) {
 }
 
 // Seiten, die schon ein Smartphone-Layout haben. Für die anderen erscheint ein Hinweis.
-const PHONE_PAGES = new Set(['start', 'raum', 'liste', 'karte', 'uebersicht', 'auto', 'waermepumpe', 'einstellungen']);
+const PHONE_PAGES = new Set(['start', 'raum', 'liste', 'karte', 'kalender', 'uebersicht', 'auto', 'waermepumpe', 'einstellungen']);
 
 function viewHtml(cur) {
   if (!ui.S) {
@@ -119,6 +121,7 @@ function viewHtml(cur) {
   if (cur === 'raum') return raumHtml(roomSlug(), ui.S);
   if (cur === 'liste') return listeHtml(listKind(), ui.S);
   if (cur === 'karte') return kartePageHtml(karteId(), ui.S);
+  if (cur === 'kalender') return kalenderHtml(homeData(ui.S), ui);
   if (cur === 'uebersicht') return overviewHtml(ui.S, ui.H, ui, phone ? 'phone' : 'tablet');
   if (cur === 'waermepumpe') return wpHtml(ui.S, ui, phone ? 'phone' : 'tablet');
   if (cur === 'auto') return autoHtml(ui.S, ui, phone ? 'phone' : 'tablet');
@@ -241,6 +244,7 @@ $view.addEventListener('click', (e) => {
   if (kind === 'wb') { wbAction(ui, ui.S, id, a.dataset, sendWb); draw(); return; }
   if (kind === 'car') { carAction(ui, ui.S, id, a.dataset, sendCar); draw(); return; }
   if (kind === 'map') { mapAction(id); return; }
+  if (kind === 'cal') { calAction(ui, id); draw(); return; }
   if (kind === 'sch') { schoolAck(ui, ui.S).then(draw); return; }
   if (kind === 'lst') { listAction(ui, ui.S, id, a.dataset); draw(); return; }
   if (kind === 'ww') { autoAction(ui, ui.S, id, a.dataset, sendWw); draw(); return; }

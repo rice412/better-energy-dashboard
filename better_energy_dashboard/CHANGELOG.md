@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.18.0
+
+- **Termine auf der Startseite aus deinen HA-Kalendern:** Die Karte zeigt die nächsten Termine (Heute, Morgen, Wochentag, Uhrzeit oder ganztägig). Welche Kalender, steht in `settings.yaml` unter `home.calendars` (bis zu 8). Gleiche Termine in mehreren Kalendern erscheinen einmal.
+- **Kalenderseite:** Ein Tipp auf die Termine-Karte öffnet eine Monatsansicht mit farbigen Terminen je Kalender. Ein Tipp auf einen Tag zeigt rechts dessen Termine, auf dem Handy darunter. Vor und zurück bis zum laufenden Monat und etwa zwei Monate voraus.
+
 ## 0.17.2
 
 - **Karten laden wieder:** OpenStreetMap sperrte die Kacheln im Browser hinter dem HA-Ingress („Access blocked“), CARTO verlangt einen Schlüssel. Der Server holt die Kacheln jetzt selbst (mit erkennbarem User-Agent, zwischengespeichert) und reicht sie weiter. In dunklen Themes sind sie abgedunkelt. Eigener Kartenanbieter weiter über `home.map_tiles`.

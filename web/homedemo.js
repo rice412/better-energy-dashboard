@@ -28,12 +28,8 @@ export const DEMO_HOME = {
     { slug: 'controlroom', name: 'ControlRoom', icon: 'server', temp: 24.3, lights: 0 },
   ],
   counts: { lights: 5, covers: 19, unsafe: 1, batteries: 4 },
-  calendar: [
-    { day: 'Heute', time: '05:00', title: 'Restabfalltonne' },
-    { day: 'Mi', time: 'ganztägig', title: 'Gelber Sack' },
-    { day: 'Fr', time: 'ganztägig', title: 'Biotonne' },
-    { day: 'Sa', time: 'ganztägig', title: 'Altpapier' },
-  ],
+  calendar: [],
+  calendar_names: ['Müll', 'Familie'],
 };
 
 // Einzelne Geräte für die Listenseiten (Lichter, Rollos). Räume über slug, Rollo offen = Position > 0.
@@ -99,3 +95,14 @@ DEMO_HOME.school = {
     { date: '10.12.', title: 'Elternsprechtag', text: 'Der Termin wird auf den 21.01. verschoben, die Einladung folgt.' },
   ],
 };
+
+// Beispieltermine, immer relativ zu heute
+{
+  const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const ad = (n, title, cal, len = 1) => ({ title, start: iso(n), end: iso(n + len), all_day: true, cal, place: '' });
+  const tm = (n, hh, title, cal, place = '') => ({ title, start: `${iso(n)}T${hh}:00`, end: `${iso(n)}T${String(+hh.slice(0, 2) + 1).padStart(2, '0')}${hh.slice(2)}:00`, all_day: false, cal, place });
+  DEMO_HOME.calendar = [
+    tm(0, '17:00', 'Zahnarzt', 1, 'Praxis Mitte'), ad(1, 'Restabfalltonne', 0), ad(3, 'Gelber Sack', 0), ad(4, 'Biotonne', 0),
+    ad(4, 'Geburtstag Oma', 1), tm(6, '10:00', 'Elternabend', 1, 'Schule'), ad(7, 'Altpapier', 0), ad(10, 'Ferienbeginn', 1, 14), ad(15, 'Restabfalltonne', 0),
+  ].sort((a, b) => a.start.localeCompare(b.start));
+}

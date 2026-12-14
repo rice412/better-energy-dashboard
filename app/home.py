@@ -212,7 +212,7 @@ def _fuel(states: dict[str, dict], cfg: dict) -> dict:
     return {"diesel": price(conf.get("diesel")), "super": price(conf.get("super")), "fuel_place": conf.get("place") or ""}
 
 
-def build(states: dict[str, dict], reg: Registry, cfg: dict) -> dict | None:
+def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] | None = None) -> dict | None:
     """Nutzdaten für die Startseite. None, solange die Registry noch nicht geladen ist."""
     if not reg.ready:
         return None
@@ -280,6 +280,8 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict) -> dict | None:
         "battery_low": low,
         "school": _school(states, cfg),
         "info": _fuel(states, cfg),
+        "calendar": events or [],
+        "calendar_names": [str((states.get(c) or {}).get("attributes", {}).get("friendly_name") or c) for c in ((cfg.get("home") or {}).get("calendars") or [])],
         "map_tiles": (cfg.get("home") or {}).get("map_tiles") or "",
         "counts": {
             "lights": sum(1 for x in lights if x["on"]),
