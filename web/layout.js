@@ -59,6 +59,19 @@ export function gridHtml(profile, cards, render, opts = {}) {
 /** Standardlayouts je Seite und Profil. */
 export const DEFAULT_LAYOUT = {
   tablet: {
+    start: [
+      { id: 'raeume', x: 1, y: 1, w: 12, h: 1 },
+      { id: 'personen', x: 1, y: 2, w: 4, h: 1 },
+      { id: 'uhr', x: 5, y: 2, w: 3, h: 1 },
+      { id: 'status', x: 1, y: 3, w: 7, h: 1 },
+      { id: 'vertretung', x: 1, y: 4, w: 7, h: 3 },
+      { id: 'fluss', x: 8, y: 2, w: 5, h: 3 },
+      { id: 'preis', x: 8, y: 5, w: 5, h: 2 },
+      { id: 'karte-1', x: 1, y: 7, w: 3, h: 2 },
+      { id: 'karte-2', x: 4, y: 7, w: 3, h: 2 },
+      { id: 'karte-3', x: 7, y: 7, w: 3, h: 2 },
+      { id: 'kalender', x: 10, y: 7, w: 3, h: 2 },
+    ],
     uebersicht: [
       { id: 'kpi-netz', x: 1, y: 1, w: 3, h: 1 },
       { id: 'kpi-haus', x: 4, y: 1, w: 3, h: 1 },
@@ -104,6 +117,19 @@ export const DEFAULT_LAYOUT = {
     ],
   },
   phone: {
+    start: [
+      { id: 'personen', x: 1, y: 1, w: 4, h: 1 },
+      { id: 'raeume', x: 1, y: 2, w: 4, h: 3 },
+      { id: 'uhr', x: 1, y: 5, w: 4, h: 1 },
+      { id: 'status', x: 1, y: 6, w: 4, h: 2 },
+      { id: 'vertretung', x: 1, y: 8, w: 4, h: 5 },
+      { id: 'kalender', x: 1, y: 13, w: 4, h: 3 },
+      { id: 'fluss', x: 1, y: 16, w: 4, h: 4 },
+      { id: 'preis', x: 1, y: 20, w: 4, h: 3 },
+      { id: 'karte-1', x: 1, y: 23, w: 4, h: 3 },
+      { id: 'karte-2', x: 1, y: 26, w: 4, h: 3 },
+      { id: 'karte-3', x: 1, y: 29, w: 4, h: 3 },
+    ],
     uebersicht: [
       { id: 'kpi-pv', x: 1, y: 1, w: 2, h: 1 },
       { id: 'kpi-kosten', x: 3, y: 1, w: 2, h: 1 },
@@ -164,7 +190,8 @@ export const hasCustom = (profile, page) => { const o = custom?.[profile]?.[page
 
 /** Seiten und Karten für den Editor. Muss zu app/settings.py (LAYOUT_PAGES) passen. */
 export const LAYOUT_PAGES = [
-  ['uebersicht', 'Übersicht', { 'kpi-netz': 'Netz', 'kpi-haus': 'Haus', 'kpi-pv': 'Solar', 'kpi-kosten': 'Kosten', fluss: 'Energiefluss', preis: 'Strompreis' }],
+  ['start', 'Start', { personen: 'Personen', vertretung: 'Vertretungsplan', uhr: 'Uhr und Spritpreise', raeume: 'Räume', fluss: 'Energiefluss', status: 'Status', preis: 'Strompreis', kalender: 'Termine', 'karte-1': 'Karte 1', 'karte-2': 'Karte 2', 'karte-3': 'Karte 3' }],
+  ['uebersicht', 'Energie', { 'kpi-netz': 'Netz', 'kpi-haus': 'Haus', 'kpi-pv': 'Solar', 'kpi-kosten': 'Kosten', fluss: 'Energiefluss', preis: 'Strompreis' }],
   ['auto', 'Auto', { fahrzeug: 'Fahrzeug', laden: 'Ladeeinstellungen', vorschau: 'Ladevorschau' }],
   ['wp-live', 'WP · Live', { status: 'Status', verlauf: 'Letzte 24 Stunden' }],
   ['wp-stat', 'WP · Statistik', { k0: 'Strom gesamt', k1: 'Wärme gesamt', k2: 'Arbeitszahl', k3: 'Kompressorstarts', k4: 'Betriebsstunden', k5: 'Zusatzheizer', tage: 'Tagesverbrauch', strom: 'Wofür der Strom geht' }],
