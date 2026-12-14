@@ -267,10 +267,25 @@ async def history(request: web.Request) -> web.Response:
     return web.json_response(out)
 
 
+async def calendars(request: web.Request) -> web.Response:
+    from datetime import date, timedelta
+    t = date.today()
+    d = lambda n: (t + timedelta(days=n)).isoformat()  # noqa: E731
+    cal = request.match_info["cal"]
+    if cal == "calendar.muell":
+        ev = [{"summary": "Restabfalltonne", "start": d(1), "end": d(2)}, {"summary": "Biotonne", "start": d(4), "end": d(5)}, {"summary": "Gelber Sack", "start": d(9), "end": d(10)}]
+    else:
+        ev = [{"summary": "Restabfalltonne", "start": f"{d(1)}T05:00:00+01:00", "end": f"{d(1)}T20:00:00+01:00"},
+              {"summary": "Zahnarzt", "start": f"{d(0)}T23:00:00+01:00", "end": f"{d(0)}T23:59:00+01:00", "location": "Praxis"},
+              {"summary": "Ferien", "start": d(3), "end": d(17)}]
+    return web.json_response(ev)
+
+
 def main() -> None:
     app = web.Application()
     app.router.add_get("/api/websocket", websocket)
     app.router.add_get("/api/config", config)
+    app.router.add_get("/api/calendars/{cal}", calendars)
     app.router.add_get("/api/history/period/{ts}", history)
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8123
     web.run_app(app, host="127.0.0.1", port=port, print=lambda *_: None)

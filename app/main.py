@@ -12,7 +12,7 @@ from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import compute, config, control, history, home, hp_history, tiles
+from . import agenda, compute, config, control, history, home, hp_history, tiles
 from .guard import IngressOnly
 from .ha import HAClient
 from .settings import Settings
@@ -27,6 +27,7 @@ ha = HAClient(config.HA_WS_URL, config.HA_REST_URL, config.HA_TOKEN)
 ww = WwAuto(ha, settings, config.CONFIG_DIR)
 wb_limit = WbLimit(config.CONFIG_DIR)
 registry = home.Registry()
+plan = agenda.Agenda()
 clients: set[WebSocket] = set()
 _last: dict = {"json": ""}
 
@@ -36,7 +37,7 @@ def snapshot() -> dict:
     data = compute.build(ha.states, cfg, ha.connected)
     data["ww_auto"] = {**cfg["ww_auto"], **ww.status()}
     data["wallbox"]["limit_a"] = wb_limit.update(data)
-    data["home"] = home.build(ha.states, registry, cfg)
+    data["home"] = home.build(ha.states, registry, cfg, plan.events)
     return data
 
 
@@ -65,7 +66,7 @@ async def _broadcast_loop() -> None:
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI):
-    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(_broadcast_loop()), asyncio.create_task(ww.run()), asyncio.create_task(home.run(ha, registry))]
+    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(_broadcast_loop()), asyncio.create_task(ww.run()), asyncio.create_task(home.run(ha, registry)), asyncio.create_task(agenda.run(ha, plan, settings.get, home._today))]
     log.info("Einstellungen: %s", settings.path)
     try:
         yield

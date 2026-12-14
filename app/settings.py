@@ -33,7 +33,7 @@ DEFAULTS: dict[str, Any] = {
         "inner": {},
     },
     # Startseite: je Person Kürzel und Farbe ({person.xyz: {initials, color}}), Schwelle für "Batterie schwach".
-    "home": {"persons": {}, "battery_low": 20, "school": {}, "fuel": {}, "map_tiles": ""},
+    "home": {"persons": {}, "battery_low": 20, "school": {}, "fuel": {}, "calendars": [], "map_tiles": ""},
     "system": {
         "pv_kwp": 11.1,
         # false = die App zeigt nur an und schaltet nichts
@@ -446,6 +446,10 @@ def validate(patch: Any) -> dict:
                             raise ValueError(f"home.fuel.{k}: ungültige Entity-ID")
                         fuel[k] = v
                     clean[key] = fuel
+                elif key == "calendars":
+                    if not isinstance(val, list) or len(val) > 8 or not all(isinstance(i, str) and re.match(r"^calendar\.[a-z0-9_]+$", i) for i in val):
+                        raise ValueError("home.calendars: Liste mit bis zu 8 Kalendern (calendar.<name>)")
+                    clean[key] = list(dict.fromkeys(val))
                 elif key == "map_tiles":
                     if not isinstance(val, str) or (val and not (val.startswith("https://") and all(t in val for t in ("{z}", "{x}", "{y}")) and len(val) <= 300)):
                         raise ValueError("map_tiles: https-Adresse mit {z}, {x} und {y} oder leer")
