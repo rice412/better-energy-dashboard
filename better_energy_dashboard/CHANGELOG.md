@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.18.2
+
+- **Haus-Ring moderner:** Der Ring um den Hausverbrauch ist jetzt deutlich dünner, mit kleinen Lücken zwischen den Anteilen (PV, Batterie, Netz) und etwas Luft zum Innenkreis. Gilt für Start- und Energie-Seite.
+
 ## 0.18.1
 
 - **Flussdiagramm der Startseite hat jetzt ein eigenes Layout:** Der Editor (Einstellungen → Layout → Start → „Elemente anordnen“) zeigt die echte Größe der Karte auf der Startseite und speichert getrennt (`display.flow_start`). Die Anordnung der Energie-Seite bleibt unberührt. Solange du für die Startseite nichts gespeichert hast, gilt wie bisher die Anordnung der Energie-Seite. Deine gespeicherten Einstellungen bleiben bei Updates erhalten.
