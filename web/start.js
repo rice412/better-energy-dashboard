@@ -127,7 +127,7 @@ function karte(D, idx) {
   return card('st-map',
     `<div class="st-mapbox st-mapmini" data-keep data-map="mini:${esc(p.id)}"></div>
 <a class="st-maplink" href="#/karte/${esc(p.id)}" aria-label="Karte von ${esc(p.name)} vergrößern"></a>
-<span class="st-maplbl"><b>${esc(p.name)}</b><span class="k">${ico('pin', 11)} ${esc(p.state)}${p.home ? '' : ` · ${esc(p.place || '')}`}</span></span>`,
+<span class="st-maplbl"><b>${esc(p.name)}</b><span class="k">${ico('pin', 11)} ${esc(p.state)}${p.home || !p.place || p.place === p.state ? '' : ` · ${esc(p.place)}`}</span></span>`,
     'position:relative;overflow:hidden;padding:0');
 }
 
