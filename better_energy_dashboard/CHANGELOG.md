@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.18.1
+
+- **Flussdiagramm der Startseite hat jetzt ein eigenes Layout:** Der Editor (Einstellungen → Layout → Start → „Elemente anordnen“) zeigt die echte Größe der Karte auf der Startseite und speichert getrennt (`display.flow_start`). Die Anordnung der Energie-Seite bleibt unberührt. Solange du für die Startseite nichts gespeichert hast, gilt wie bisher die Anordnung der Energie-Seite. Deine gespeicherten Einstellungen bleiben bei Updates erhalten.
+
 ## 0.18.0
 
 - **Termine auf der Startseite aus deinen HA-Kalendern:** Die Karte zeigt die nächsten Termine (Heute, Morgen, Wochentag, Uhrzeit oder ganztägig). Welche Kalender, steht in `settings.yaml` unter `home.calendars` (bis zu 8). Gleiche Termine in mehreren Kalendern erscheinen einmal.

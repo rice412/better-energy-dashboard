@@ -105,7 +105,7 @@ function fluss(S, ctx) {
   const pill = S.price?.now != null ? `<span class="pill" style="background:${lvl.bg};color:${lvl.color}">${fmt(S.price.now, 1)} ct</span>` : '';
   const head = `<div style="display:flex;align-items:center;gap:8px"><span class="lbl">Energiefluss · jetzt</span>${pill}</div>`;
   const W = Math.max(160, ctx.w - 24), H = Math.max(100, ctx.h - 20 - 22 - 6);
-  return card('st-flow', `${head}<div style="flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center"><div style="width:${W}px;height:${H}px;position:relative">${flowGridHtml(S, W, H, flowNodes(W, H))}</div></div>`, 'display:flex;flex-direction:column;gap:6px;padding:10px 12px');
+  return card('st-flow', `${head}<div style="flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center"><div style="width:${W}px;height:${H}px;position:relative">${flowGridHtml(S, W, H, flowNodes(W, H, 'start'))}</div></div>`, 'display:flex;flex-direction:column;gap:6px;padding:10px 12px');
 }
 
 function status(D) {
