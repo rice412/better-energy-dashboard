@@ -3,6 +3,7 @@ import { layoutFor, gridHtml } from './layout.js';
 import { flowGridHtml, flowNodes, priceLevel } from './flow.js';
 import { priceChartCard } from './pricechart.js';
 import { DEMO_HOME } from './homedemo.js';
+import { kalenderCard } from './kalender.js';
 
 // Startseite: Personen, Räume, Energiefluss, Preis, Status, Termine, Standorte.
 // Daten aus S.home (Server), solange es die noch nicht gibt, Beispieldaten (DEMO_HOME).
@@ -114,12 +115,6 @@ function status(D) {
     `${t('bulb', c.lights, c.lights === 1 ? 'Licht an' : 'Lichter an', '#F5B73B', false, '#/liste/lichter')}${t('blind', c.covers, c.covers === 1 ? 'Rollo offen' : 'Rollos offen', '#5AA9FF', false, '#/liste/rollos')}${t('shield', c.unsafe, 'unsicher', '#F5B73B', c.unsafe > 0, '#/liste/sicherheit')}${t('battery', c.batteries, 'Batterien schwach', '#EF5350', c.batteries > 0, '#/liste/batterien')}`);
 }
 
-function kalender(D, ctx) {
-  const n = Math.max(1, Math.floor((ctx.h - 54) / 37));
-  const rows = (D.calendar || []).slice(0, n).map((e) => `<div class="st-ev"><span class="st-evd">${esc(e.day)}</span><span class="st-evt"><b>${esc(e.title)}</b><span class="k">${esc(e.time)}</span></span></div>`).join('');
-  return card('st-cal', `<span class="lbl">Termine</span><div class="st-evs">${rows || '<span class="k">Keine Termine</span>'}</div>`, 'display:flex;flex-direction:column;gap:6px;padding:10px 14px');
-}
-
 /** Kleine Karte der Person. Ein Klick öffnet die Vollbildkarte. */
 function karte(D, idx) {
   const p = D.persons[idx];
@@ -152,7 +147,7 @@ const CARDS = {
   fluss: (S, D, H, U, ctx) => fluss(S, ctx),
   status: (S, D) => status(D),
   preis: (S, D, H, U, ctx) => priceChartCard(S, H, U, { ...ctx, compact: true }),
-  kalender: (S, D, H, U, ctx) => kalender(D, ctx),
+  kalender: (S, D, H, U, ctx) => kalenderCard(D, ctx, card),
   'karte-1': (S, D) => karte(D, 0),
   'karte-2': (S, D) => karte(D, 1),
   'karte-3': (S, D) => karte(D, 2),
