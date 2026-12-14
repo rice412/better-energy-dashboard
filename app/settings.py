@@ -203,6 +203,11 @@ LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
     "wp-modi": (12, ("modus", "m0", "m1", "m2", "m3", "m4")),
     "wp-ctl": (12, ("g0", "g1", "g2", "g3")),
     "einst-themes": (8, ("design",)),
+    "liste-lichter": (8, ("an", "aus")),
+    "liste-rollos": (8, ("gruppen", "offen", "zu")),
+    "liste-sicherheit": (8, ("unsicher", "sicher")),
+    "liste-batterien": (8, ("schwach", "ok")),
+    "kalender": (8, ("monat", "tag")),
 }
 # Elemente innerhalb einer Karte (Tablet, freies Raster 48 x 48). Muss zu web/inner.js passen.
 INNER_GRID = 48

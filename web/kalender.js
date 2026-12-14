@@ -1,3 +1,4 @@
+import { layoutFor, gridHtml } from './layout.js';
 // Termine: kleine Karte für die Startseite und die Kalenderseite (Monatsansicht mit Tagesliste).
 // Die Termine liefert der Server als D.calendar: {title, start, end, all_day, cal, place}. Datum ohne Uhrzeit = ganztägig.
 import { esc } from './util.js';
@@ -69,7 +70,7 @@ export function kalenderCard(D, ctx, card) {
 }
 
 /** Kalenderseite: Monatsraster links, Termine des gewählten Tages rechts. */
-export function kalenderHtml(D, ui) {
+export function kalenderHtml(D, ui, profile = 'tablet') {
   const todayD = new Date();
   const today = iso(todayD);
   const month = ui.calMonth || today.slice(0, 7);
@@ -101,12 +102,14 @@ export function kalenderHtml(D, ui) {
   const list = dayEvs.map((ev) => `<div class="st-t" style="--c:${color(ev)}"><i class="st-kd" style="background:${color(ev)}"></i><span class="st-tt"><b>${esc(ev.title)}</b><span class="k">${esc(timeText(ev))}${ev.place ? ` · ${esc(ev.place)}` : ''}</span></span></div>`).join('');
   const legend = (D.calendar_names || []).map((n, i) => `<span class="k st-cl"><i class="st-kd" style="background:${COLORS[i % COLORS.length]}"></i>${esc(n)}</span>`).join('');
   const back = '<a class="nav3d" href="#/start" style="height:36px;padding:0 12px 0 8px;border-radius:12px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</a>';
-  return `<main class="st-lmain" style="flex:1;display:flex;flex-direction:column;gap:12px;padding:14px;min-height:0">
-<div class="st-lhead" style="display:flex;align-items:center;gap:12px;flex:none">${back}<b style="font-size:20px">Kalender</b>${D.demo ? '<span class="k" style="opacity:.7">· Beispieldaten</span>' : ''}<span style="margin-left:auto;display:flex;align-items:center;gap:8px">${legend}</span></div>
-<div class="st-lcols" style="flex:1 1 0;min-height:0;display:flex;gap:14px">
-<section class="card st-calm" style="flex:2.3 1 0;min-width:0;display:flex;flex-direction:column;gap:8px;padding:12px 14px"><div style="display:flex;align-items:center;gap:8px">${nav('prev', 'Vorheriger Monat', prevOk, 'M15 18l-6-6 6-6')}<b style="font-size:16px;min-width:140px;text-align:center">${MONTHS[m - 1]} ${y}</b>${nav('next', 'Nächster Monat', nextOk, 'M9 18l6-6-6-6')}<button class="nav3d" data-act="cal:today" style="height:36px;padding:0 12px;border-radius:12px;margin-left:auto">Heute</button></div><div class="st-cg">${heads}${cells.join('')}</div></section>
-<section class="card st-lcol" style="flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px"><div style="display:flex;align-items:center;gap:8px"><span class="lbl">${WD[sd.getDay()]}, ${sd.getDate()}. ${MONTHS[sd.getMonth()]}</span><span class="pill" style="background:var(--tile)">${dayEvs.length}</span></div><div class="st-tiles" style="grid-template-columns:1fr">${list || '<span class="k">Keine Termine</span>'}</div></section>
-</div></main>`;
+  const phone = profile === 'phone';
+  const head = `<div class="st-lhead" style="display:flex;align-items:center;gap:12px;flex:none">${back}<b style="font-size:20px">Kalender</b>${D.demo ? '<span class="k" style="opacity:.7">· Beispieldaten</span>' : ''}<span style="margin-left:auto;display:flex;align-items:center;gap:8px">${legend}</span></div>`;
+  const parts = {
+    monat: `<section class="card st-calm" style="flex:2.3 1 0;min-width:0;display:flex;flex-direction:column;gap:8px;padding:12px 14px"><div style="display:flex;align-items:center;gap:8px">${nav('prev', 'Vorheriger Monat', prevOk, 'M15 18l-6-6 6-6')}<b style="font-size:16px;min-width:140px;text-align:center">${MONTHS[m - 1]} ${y}</b>${nav('next', 'Nächster Monat', nextOk, 'M9 18l6-6-6-6')}<button class="nav3d" data-act="cal:today" style="height:36px;padding:0 12px;border-radius:12px;margin-left:auto">Heute</button></div><div class="st-cg">${heads}${cells.join('')}</div></section>`,
+    tag: `<section class="card st-lcol" style="flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px"><div style="display:flex;align-items:center;gap:8px"><span class="lbl">${WD[sd.getDay()]}, ${sd.getDate()}. ${MONTHS[sd.getMonth()]}</span><span class="pill" style="background:var(--tile)">${dayEvs.length}</span></div><div class="st-tiles" style="grid-template-columns:1fr">${list || '<span class="k">Keine Termine</span>'}</div></section>`,
+  };
+  const grid = gridHtml(profile, layoutFor(profile, 'kalender'), (id) => parts[id] || '', { inner: true });
+  return `<main class="st-lmain" style="flex:${phone ? '0 0 auto' : '1'};display:flex;flex-direction:column;gap:${phone ? 12 : 14}px;padding:${phone ? 12 : 14}px;min-height:0">${head}${grid}</main>`;
 }
 
 export function calAction(ui, id) {
