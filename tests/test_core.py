@@ -596,3 +596,127 @@ def test_settings_sicherung_bei_neuer_version(tmp_path, monkeypatch):
     Settings(tmp_path)
     assert (tmp_path / "settings.backup-0.15.3.yaml").exists()
     assert Settings(tmp_path).get()["display"]["theme"] == "hell"
+
+
+# --- Haus-Daten (Räume, Listen, Schalten) ------------------------------------------------------------------------
+def _home_fixture():
+    from app.home import Registry
+    reg = Registry()
+    reg.load(
+        [{"area_id": "wohnzimmer", "name": "Wohnzimmer"}, {"area_id": "gaste_bad", "name": "Gäste Bad"}],
+        [{"id": "dev1", "area_id": "wohnzimmer", "labels": []}, {"id": "dev2", "area_id": "wohnzimmer", "labels": ["no_dboard"]}],
+        [
+            {"entity_id": "light.decke", "device_id": "dev1", "labels": []},
+            {"entity_id": "light.versteckt", "device_id": "dev1", "labels": ["no_dboard"]},
+            {"entity_id": "light.geraet_versteckt", "device_id": "dev2", "labels": []},
+            {"entity_id": "light.ohne_raum", "labels": []},
+            {"entity_id": "cover.fenster", "area_id": "gaste_bad", "labels": []},
+            {"entity_id": "binary_sensor.fenster_kontakt", "area_id": "wohnzimmer", "labels": []},
+            {"entity_id": "sensor.bat", "area_id": "wohnzimmer", "labels": []},
+            {"entity_id": "sensor.temp", "area_id": "wohnzimmer", "labels": []},
+            {"entity_id": "switch.steckdose", "area_id": "wohnzimmer", "labels": []},
+        ],
+    )
+    st = lambda e, s, **a: {"entity_id": e, "state": s, "attributes": a}  # noqa: E731
+    states = {s["entity_id"]: s for s in [
+        st("light.decke", "on", friendly_name="Wohnzimmer Decke"), st("light.versteckt", "on"), st("light.geraet_versteckt", "on"),
+        st("light.ohne_raum", "on"), st("cover.fenster", "open", current_position=60, friendly_name="Fenster"),
+        st("binary_sensor.fenster_kontakt", "on", device_class="window"), st("sensor.bat", "12", device_class="battery"),
+        st("sensor.temp", "21.5", device_class="temperature", unit_of_measurement="°C"), st("switch.steckdose", "on"),
+        st("person.anna", "home", friendly_name="Anna", latitude=53.1, longitude=11.2),
+    ]}
+    return reg, states
+
+
+def test_home_raeume_und_ausschluss():
+    from app.home import build
+    reg, states = _home_fixture()
+    cfg = {"home": {"persons": {"person.anna": {"initials": "AB", "color": "#3DD68C"}}, "battery_low": 20}}
+    h = build(states, reg, cfg)
+    assert [x["id"] for x in h["lights"]] == ["light.decke"]          # no-dboard (Entität und Gerät) und ohne Raum fehlen
+    assert h["lights"][0]["name"] == "Decke"                           # Raumname vorne abgeschnitten
+    assert h["covers"][0]["pos"] == 60 and h["covers"][0]["room"] == "gaeste-bad"
+    assert h["counts"] == {"lights": 1, "covers": 1, "unsafe": 1, "batteries": 1}
+    assert next(r for r in h["rooms"] if r["slug"] == "wohnzimmer")["temp"] == 21.5
+    assert h["persons"][0]["initials"] == "AB" and h["persons"][0]["home"] is True
+
+
+def test_home_schalten_nur_freigegeben():
+    import asyncio
+    from app import home
+
+    class FakeHA:
+        def __init__(self, states):
+            self.states, self.calls = states, []
+
+        async def call_service(self, domain, service, data=None):
+            self.calls.append((domain, service, data))
+
+    reg, states = _home_fixture()
+    ha = FakeHA(states)
+    cfg = {"system": {"control_enabled": True}, "home": {}}
+    asyncio.run(home.act(ha, reg, cfg, "toggle", ["light.decke"]))
+    assert ha.calls == [("light", "turn_off", {"entity_id": ["light.decke"]})]
+    for bad in (["light.versteckt"], ["switch.steckdose"], ["light.decke", "light.ohne_raum"]):
+        try:
+            asyncio.run(home.act(ha, reg, cfg, "off", bad))
+        except home.HomeError as exc:
+            assert exc.status == 403
+        else:
+            raise AssertionError(bad)
+    assert len(ha.calls) == 1                                          # nichts davon wurde ausgeführt
+    cfg["system"]["control_enabled"] = False
+    try:
+        asyncio.run(home.act(ha, reg, cfg, "off", ["light.decke"]))
+    except home.HomeError as exc:
+        assert exc.status == 403
+
+
+def test_home_vertretungsplan():
+    import asyncio
+    from datetime import timedelta
+    from app import home
+    from app.home import _today, build
+
+    reg, states = _home_fixture()
+    d = _today() + timedelta(days=1)
+    months = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
+    states["sensor.plan"] = {"entity_id": "sensor.plan", "state": "0", "attributes": {
+        "plan_date": f"Dienstag · {d.day}. {months[d.month - 1]} {d.year}", "last_update": "x",
+        "vertretungen": [{"stunde": "3-4", "fach": "Ge", "raum": "R 234", "info": "für Ge, Vertretung"}, {"stunde": "7-8", "fach": "---", "raum": "", "info": "Sp fällt aus"}]}}
+    states["binary_sensor.neu"] = {"entity_id": "binary_sensor.neu", "state": "on", "attributes": {}}
+    cfg = {"home": {"school": {"entity": "sensor.plan", "who": "Kind", "changed": "binary_sensor.neu", "ack_script": "script.quittieren"}}}
+    sc = build(states, reg, cfg)["school"]
+    assert sc["days"][0]["label"] == "Morgen" and len(sc["days"][0]["list"]) == 2
+    assert sc["days"][0]["list"][0] == {"lesson": "3-4", "subject": "Ge", "text": "für Ge, Vertretung · Raum R 234"}
+    assert sc["days"][0]["list"][1]["text"] == "Sp fällt aus"          # ohne Raum kein "Raum"
+    assert sc["changed"] is True and sc["can_ack"] is True
+    assert build(states, reg, {"home": {}})["school"] is None          # nicht eingestellt
+
+    class FakeHA:
+        calls: list = []
+
+        async def call_service(self, domain, service, data=None):
+            self.calls.append((domain, service, data))
+
+    ha = FakeHA()
+    asyncio.run(home.ack_school(ha, {"system": {"control_enabled": True}, **cfg}))
+    assert ha.calls == [("script", "turn_on", {"entity_id": "script.quittieren"})]
+    try:
+        asyncio.run(home.ack_school(ha, {"system": {"control_enabled": True}, "home": {}}))
+    except home.HomeError as exc:
+        assert exc.status == 403
+    else:
+        raise AssertionError
+
+
+def test_settings_school_pruefung():
+    from app.settings import validate
+    ok = validate({"home": {"school": {"entity": "sensor.x", "ack_script": "script.y", "who": "A"}}})
+    assert ok["home"]["school"]["ack_script"] == "script.y"
+    for bad in ({"ack_script": "switch.y"}, {"entity": "kein id"}, {"foo": "sensor.x"}):
+        try:
+            validate({"home": {"school": bad}})
+        except ValueError:
+            continue
+        raise AssertionError(bad)

@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.17.0
+
+- **Raumstrategie mit echten Daten:** Die Startseite zeigt jetzt deine Bereiche aus Home Assistant als Raum-Badges (Temperatur und Licht-an-Anzeige), dazu echte Lichter, Rollos, Fenster/Türen/Schlösser/Tore und Batterien. Eine Entität gehört zum Bereich der Entität, sonst zu dem ihres Geräts.
+- **Label `no-dboard` blendet aus:** Entitäten oder Geräte mit diesem Label erscheinen nirgends und lassen sich auch nicht schalten. Versteckte und deaktivierte Entitäten ebenso.
+- **Lichter und Rollos schalten** auf den Listenseiten, auch „Alle ausschalten“ und „Alle schließen“. Der Server führt nur Lichter und Rollos aus, die gerade in der Liste stehen (keine beliebigen Dienste), und beachtet den Schalter `system.control_enabled`.
+- **Personen:** Kürzel und Farbe je Person in `settings.yaml` unter `home.persons`, die Schwelle für „Batterie schwach“ unter `home.battery_low` (Standard 20 %).
+- **Vertretungsplan aus deinem Schul-Scraper:** Die Karte liest den Sensor mit dem Attribut `vertretungen` (Stunde, Fach, Raum, Info). Der Tag steht als Heute, Morgen oder Datum dran. Der Änderungs-Hinweis (`binary_sensor` Änderung offen) zeigt „Neu · quittieren“, ein Tipp startet genau das eingestellte Quittier-Skript. Einstellung unter `home.school`.
+- Noch ohne echte Daten: Meldungen der Schule, Spritpreise, Termine (folgt).
+
 ## 0.16.0
 
 - **Neue Startseite (Vorschau mit Beispieldaten):** Räume als Badges oben, Personen, Uhr mit Spritpreisen, Status-Kacheln, Vertretungsplan mit Meldungen, Energiefluss, Strompreis, Termine und drei Personenkarten. Die Seite ist komplett über den Layout-Editor anpassbar.

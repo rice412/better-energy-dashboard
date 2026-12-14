@@ -10,7 +10,7 @@ import { setCustomLayout } from './layout.js';
 import { setCustomInner } from './inner.js';
 import { setCustomFlow } from './flow.js';
 import { autoHtml, wbAction, carAction } from './auto.js';
-import { startHtml, raumHtml, listeHtml, listAction, kartePageHtml, homeData } from './start.js';
+import { startHtml, raumHtml, listeHtml, listAction, schoolAck, kartePageHtml, homeData } from './start.js';
 import { syncMaps, mapAction } from './maps.js';
 
 const DESIGN_W = 1280;
@@ -241,6 +241,7 @@ $view.addEventListener('click', (e) => {
   if (kind === 'wb') { wbAction(ui, ui.S, id, a.dataset, sendWb); draw(); return; }
   if (kind === 'car') { carAction(ui, ui.S, id, a.dataset, sendCar); draw(); return; }
   if (kind === 'map') { mapAction(id); return; }
+  if (kind === 'sch') { schoolAck(ui, ui.S).then(draw); return; }
   if (kind === 'lst') { listAction(ui, ui.S, id, a.dataset); draw(); return; }
   if (kind === 'ww') { autoAction(ui, ui.S, id, a.dataset, sendWw); draw(); return; }
   if (kind === 'ovs') {
