@@ -908,3 +908,17 @@ def test_kamin_einstellungen_pruefen():
         except ValueError:
             continue
         raise AssertionError(bad)
+
+
+def test_layout_raumseiten_je_raum():
+    """Jeder Raum bekommt eine eigene Layout-Seite raum-<slug>, auch für künftige Räume."""
+    import pytest
+    from app.settings import validate
+    cards = [{"id": "klima", "x": 1, "y": 1, "w": 48, "h": 8}, {"id": "lichter", "x": 1, "y": 9, "w": 24, "h": 20}]
+    out = validate({"display": {"layout": {"tablet": {"raum-wohnzimmer": cards, "raum-gaeste-bad": cards}}}})["display"]["layout"]["tablet"]
+    assert set(out) == {"raum-wohnzimmer", "raum-gaeste-bad"}
+    for bad in ("raum-", "raum-Wohn", "raum-x y", "raum-" + "a" * 50, "raum_x"):
+        with pytest.raises(ValueError):
+            validate({"display": {"layout": {"tablet": {bad: cards}}}})
+    with pytest.raises(ValueError):                                     # nur die Karten der Raumseite
+        validate({"display": {"layout": {"tablet": {"raum-kueche": [{"id": "fluss", "x": 1, "y": 1, "w": 4, "h": 4}]}}}})
