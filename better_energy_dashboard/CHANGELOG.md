@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.19.2
+
+- **Rollo-Gruppen auf der Rollos-Seite:** Cover-Gruppen wie „Alle Rollläden“ (auch ohne Raum) erscheinen oben als eigene Zeile mit Öffnen und Schließen. Gruppen zählen nicht doppelt in der Kachel „Rollos offen“ und nicht in „Alle schließen“.
+
 ## 0.19.1
 
 - **Layout-Editor:** Die Beschriftung der Karten steht jetzt oben (mit Abstand zum ✕), der Button „Elemente anordnen“ bleibt unten und überdeckt sie nicht mehr.
