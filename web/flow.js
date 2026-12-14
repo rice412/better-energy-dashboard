@@ -81,12 +81,7 @@ export function flowHtml(S) {
 
   // Ring: Anteile an der Versorgung
   const supply = pv + imp + dis;
-  let ring = 'conic-gradient(rgba(255,255,255,.12) 0 100%)';
-  if (supply > 0) {
-    const a = (pv / supply) * 100;
-    const b = a + (dis / supply) * 100;
-    ring = `conic-gradient(#F5B73B 0 ${a.toFixed(1)}%,#3DD68C ${a.toFixed(1)}% ${b.toFixed(1)}%,#5AA9FF ${b.toFixed(1)}% 100%)`;
-  }
+  const ring = ringGrad(pv, dis, imp);
   const autarky = house > 0 ? Math.max(0, Math.min(100, Math.round((1 - imp / house) * 100))) : null;
 
   const lvl = priceLevel(S);
@@ -118,7 +113,7 @@ export function flowHtml(S) {
   consumers.forEach((c) => parts.push(seg(c.cx - 4, 424, 36, true, c.fwd, c.color, c.on, c.aria)));
 
   parts.push(`<div style="position:absolute;left:${CX - 118}px;top:${CY - 118}px;width:236px;height:236px;border-radius:50%;background:radial-gradient(circle,rgba(90,169,255,.20),rgba(90,169,255,0) 68%)"></div>`);
-  parts.push(`<div style="position:absolute;left:${CX - RING / 2}px;top:${CY - RING / 2}px;width:${RING}px;height:${RING}px;border-radius:50%;background:${ring};-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 10px),#000 calc(100% - 9px));mask:radial-gradient(farthest-side,transparent calc(100% - 10px),#000 calc(100% - 9px))"></div>`);
+  parts.push(`<div style="position:absolute;left:${CX - RING / 2}px;top:${CY - RING / 2}px;width:${RING}px;height:${RING}px;border-radius:50%;background:${ring};${ringMask(RING)}"></div>`);
   parts.push(`<div style="position:absolute;left:${CX - 72}px;top:${CY - 72}px;width:144px;height:144px;border-radius:50%;background:var(--inner);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center">${ICON.house}<span style="line-height:1.15"><b class="num" style="font-size:30px">${kw(house)}</b> <span style="font-size:13px;color:var(--mute2)">kW</span><br><span style="font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute2)">Haus</span></span></div>`);
 
   parts.push(nodeWide(0, 0, 280, 92, '245,183,59', 'Photovoltaik', kw(pv), `${fmt(S.system?.pv_kwp, 1)} kWp`, icon('pv', 50)));
@@ -211,12 +206,7 @@ function flowInfo(S) {
   const wbSub = wb > ON ? 'lädt' : S.wallbox?.plugged ? 'eingesteckt, wartet' : S.wallbox?.plugged === false ? 'nicht eingesteckt' : 'keine Daten';
   const batSub = `${P.battery == null && S.battery?.soc == null ? '–' : fmt(S.battery?.soc, 0)} % · ${chg > ON ? 'lädt' : dis > ON ? 'entlädt' : 'bereit'}`;
   const supply = pv + imp + dis;
-  let ring = 'conic-gradient(rgba(255,255,255,.12) 0 100%)';
-  if (supply > 0) {
-    const a = (pv / supply) * 100;
-    const b = a + (dis / supply) * 100;
-    ring = `conic-gradient(#F5B73B 0 ${a.toFixed(1)}%,#3DD68C ${a.toFixed(1)}% ${b.toFixed(1)}%,#5AA9FF ${b.toFixed(1)}% 100%)`;
-  }
+  const ring = ringGrad(pv, dis, imp);
   return {
     house, ring,
     autarky: house > 0 ? Math.max(0, Math.min(100, Math.round((1 - imp / house) * 100))) : null,
@@ -463,13 +453,36 @@ function nodeBox(r, info, id) {
   return `<div data-fn="${id}" style="position:absolute;left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;box-sizing:border-box;padding:4px ${tight ? 6 : 10}px;display:flex;flex-direction:${rowMode ? 'row' : 'column'};align-items:center;justify-content:center;gap:${rowMode ? (tight ? 6 : 10) : 2}px;border-radius:${clamp(r.h * 0.16, 8, 18).toFixed(0)}px;background:linear-gradient(135deg,rgba(${info.rgb},.16),rgba(255,255,255,.03));border:1px solid rgba(${info.rgb},.42);overflow:hidden">${icon(info.ic, icSize)}${text}</div>`;
 }
 
+// Haus-Ring: dünn, mit kleinen Lücken zwischen den Anteilen (PV / Batterie / Netz)
+function ringGrad(pv, dis, imp) {
+  const supply = pv + imp + dis;
+  const TRACK_C = 'rgba(255,255,255,.07)';
+  if (!(supply > 0)) return `conic-gradient(${TRACK_C} 0 100%)`;
+  const segs = [['#F5B73B', pv], ['#3DD68C', dis], ['#5AA9FF', imp]].filter((x) => x[1] / supply > 0.004);
+  if (segs.length === 1) return `conic-gradient(${segs[0][0]} 0 100%)`;
+  const gap = 1.1; // Prozent des Kreises
+  let at = 0, out = [];
+  segs.forEach(([c, v], i) => {
+    const len = (v / supply) * 100;
+    const a = at + (i === 0 ? gap / 2 : gap / 2), b = at + len - gap / 2;
+    const s = i === 0 ? at : at; // Lücke liegt zwischen den Segmenten
+    out.push(`transparent ${s.toFixed(2)}% ${a.toFixed(2)}%`, `${c} ${a.toFixed(2)}% ${Math.max(a, b).toFixed(2)}%`, `transparent ${Math.max(a, b).toFixed(2)}% ${(at + len).toFixed(2)}%`);
+    at += len;
+  });
+  return `conic-gradient(${out.join(',')})`;
+}
+function ringMask(d) {
+  const t = Math.max(4, Math.min(8, d * 0.04)); // Ringstärke in px
+  return `-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - ${t}px),#000 calc(100% - ${t - 1}px));mask:radial-gradient(farthest-side,transparent calc(100% - ${t}px),#000 calc(100% - ${t - 1}px))`;
+}
+
 function houseBox(r, f, id) {
   const d = Math.max(60, Math.min(r.w, r.h));
   const x = r.x + (r.w - d) / 2, y = r.y + (r.h - d) / 2;
-  const inner = d * 0.8;
+  const inner = d * 0.86;
   const val = clamp(d * 0.17, 14, 32);
   const ic = clamp(d * 0.2, 16, 40);
-  return `<div data-fn="${id}" style="position:absolute;left:${x}px;top:${y}px;width:${d}px;height:${d}px;border-radius:50%;background:${f.ring};-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 10px),#000 calc(100% - 9px));mask:radial-gradient(farthest-side,transparent calc(100% - 10px),#000 calc(100% - 9px))"></div>`
+  return `<div data-fn="${id}" style="position:absolute;left:${x}px;top:${y}px;width:${d}px;height:${d}px;border-radius:50%;background:${f.ring};${ringMask(d)}"></div>`
     + `<div style="position:absolute;left:${x + (d - inner) / 2}px;top:${y + (d - inner) / 2}px;width:${inner}px;height:${inner}px;border-radius:50%;background:var(--inner);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;overflow:hidden">`
     + `<span style="display:flex;color:var(--text)">${icon('house', ic)}</span>`
     + `<span style="line-height:1.15"><b class="num" style="font-size:${val.toFixed(1)}px">${kw(f.house)}</b> <span style="font-size:${clamp(val * 0.45, 9, 13).toFixed(1)}px;color:var(--mute2)">kW</span></span>`
