@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.19.1
+
+- **Layout-Editor:** Die Beschriftung der Karten steht jetzt oben (mit Abstand zum ✕), der Button „Elemente anordnen“ bleibt unten und überdeckt sie nicht mehr.
+
 ## 0.19.0
 
 - **Ein einheitliches, viermal feineres Raster überall:** Karten auf allen Seiten (Tablet und Smartphone) lassen sich in Schritten von einem Viertel der früheren Zelle verschieben und in der Größe ändern. Die Elemente innerhalb einer Karte und das Energiefluss-Diagramm nutzen jetzt ebenfalls ein feines 48 x 48 Raster. Deine bisher gespeicherten Layouts werden beim Start automatisch umgerechnet und sehen danach genauso aus wie vorher; die alte Datei bleibt in der Sicherung `settings.backup-<Version>.yaml` erhalten.
