@@ -210,6 +210,7 @@ LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
     "liste-batterien": (8, ("schwach", "ok")),
     "kalender": (8, ("monat", "tag")),
 }
+ROOM_PAGE_RE = re.compile(r"^raum-[a-z0-9-]{1,40}$")
 # Elemente innerhalb einer Karte (Tablet, freies Raster 48 x 48). Muss zu web/inner.js passen.
 INNER_GRID = 48
 INNER_PARTS: dict[str, tuple[str, ...]] = {
@@ -306,9 +307,12 @@ def _layout(val: Any) -> dict:
             raise ValueError("layout: tablet oder phone mit Seiten erwartet")
         out[profile] = {}
         for page, cards in pages.items():
-            if page not in LAYOUT_PAGES:
+            if page in LAYOUT_PAGES:
+                rows_t, ids = LAYOUT_PAGES[page]
+            elif isinstance(page, str) and ROOM_PAGE_RE.match(page):
+                rows_t, ids = LAYOUT_PAGES["raum"]               # jeder Raum hat eine eigene Seite raum-<slug>
+            else:
                 raise ValueError(f"layout: unbekannte Seite {str(page)[:30]}")
-            rows_t, ids = LAYOUT_PAGES[page]
             if not isinstance(cards, list) or len(cards) > len(ids):
                 raise ValueError(f"layout.{page}: Liste von Karten erwartet")
             cols = LAYOUT_COLS[profile]

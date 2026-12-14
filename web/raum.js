@@ -1,5 +1,5 @@
 import { esc, fmt } from './util.js';
-import { layoutFor, gridHtml } from './layout.js';
+import { layoutFor, gridHtml, setFireplaceRoom } from './layout.js';
 import { ico, card, homeData, roomBar } from './start.js';
 
 // Raumseite: Klima, Lichter, Rollos und (im Wohnzimmer) der Kamin samt Kaminsteuerung.
@@ -126,7 +126,8 @@ export function raumHtml(slug, S, ui, profile = 'tablet') {
   }
   // Kamin-Karten nur im Raum des Kamins; sonst bleibt die Stelle leer.
   const here = D.fireplace && D.fireplace.room === room.slug;
-  const grid = gridHtml(profile, layoutFor(profile, 'raum'), (id) => {
+  setFireplaceRoom(D.fireplace?.room);
+  const grid = gridHtml(profile, layoutFor(profile, `raum-${room.slug}`), (id) => {
     if (id === 'kamin') return here ? kamin(S, D, ui) : '';
     return CARDS[id](D, room, ui);
   }, { inner: true });
