@@ -7,6 +7,10 @@
 - **Personen:** Auf der Startseite steht nur der Vorname, damit nichts abgeschnitten wird.
 - Der Ortsname bei einer Person steht nicht mehr doppelt da.
 
+## 0.17.1
+
+- Version für den Kartenfix aus 0.17.0 (damit HA das Update erkennt). Der Fix selbst steht unter 0.17.2.
+
 ## 0.17.0
 
 - **Raumstrategie mit echten Daten:** Die Startseite zeigt jetzt deine Bereiche aus Home Assistant als Raum-Badges (Temperatur und Licht-an-Anzeige), dazu echte Lichter, Rollos, Fenster/Türen/Schlösser/Tore und Batterien. Eine Entität gehört zum Bereich der Entität, sonst zu dem ihres Geräts.
