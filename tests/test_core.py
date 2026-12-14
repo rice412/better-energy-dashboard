@@ -670,3 +670,53 @@ def test_home_schalten_nur_freigegeben():
         asyncio.run(home.act(ha, reg, cfg, "off", ["light.decke"]))
     except home.HomeError as exc:
         assert exc.status == 403
+
+
+def test_home_vertretungsplan():
+    import asyncio
+    from datetime import timedelta
+    from app import home
+    from app.home import _today, build
+
+    reg, states = _home_fixture()
+    d = _today() + timedelta(days=1)
+    months = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
+    states["sensor.plan"] = {"entity_id": "sensor.plan", "state": "0", "attributes": {
+        "plan_date": f"Dienstag · {d.day}. {months[d.month - 1]} {d.year}", "last_update": "x",
+        "vertretungen": [{"stunde": "3-4", "fach": "Ge", "raum": "R 234", "info": "für Ge, Vertretung"}, {"stunde": "7-8", "fach": "---", "raum": "", "info": "Sp fällt aus"}]}}
+    states["binary_sensor.neu"] = {"entity_id": "binary_sensor.neu", "state": "on", "attributes": {}}
+    cfg = {"home": {"school": {"entity": "sensor.plan", "who": "Kind", "changed": "binary_sensor.neu", "ack_script": "script.quittieren"}}}
+    sc = build(states, reg, cfg)["school"]
+    assert sc["days"][0]["label"] == "Morgen" and len(sc["days"][0]["list"]) == 2
+    assert sc["days"][0]["list"][0] == {"lesson": "3-4", "subject": "Ge", "text": "für Ge, Vertretung · Raum R 234"}
+    assert sc["days"][0]["list"][1]["text"] == "Sp fällt aus"          # ohne Raum kein "Raum"
+    assert sc["changed"] is True and sc["can_ack"] is True
+    assert build(states, reg, {"home": {}})["school"] is None          # nicht eingestellt
+
+    class FakeHA:
+        calls: list = []
+
+        async def call_service(self, domain, service, data=None):
+            self.calls.append((domain, service, data))
+
+    ha = FakeHA()
+    asyncio.run(home.ack_school(ha, {"system": {"control_enabled": True}, **cfg}))
+    assert ha.calls == [("script", "turn_on", {"entity_id": "script.quittieren"})]
+    try:
+        asyncio.run(home.ack_school(ha, {"system": {"control_enabled": True}, "home": {}}))
+    except home.HomeError as exc:
+        assert exc.status == 403
+    else:
+        raise AssertionError
+
+
+def test_settings_school_pruefung():
+    from app.settings import validate
+    ok = validate({"home": {"school": {"entity": "sensor.x", "ack_script": "script.y", "who": "A"}}})
+    assert ok["home"]["school"]["ack_script"] == "script.y"
+    for bad in ({"ack_script": "switch.y"}, {"entity": "kein id"}, {"foo": "sensor.x"}):
+        try:
+            validate({"home": {"school": bad}})
+        except ValueError:
+            continue
+        raise AssertionError(bad)
