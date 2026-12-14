@@ -1,0 +1,176 @@
+import { esc, fmt } from './util.js';
+import { layoutFor, gridHtml } from './layout.js';
+import { ico, card, homeData, roomBar } from './start.js';
+
+// Raumseite: Klima, Lichter, Rollos und (im Wohnzimmer) der Kamin samt Kaminsteuerung.
+// Die Karten liegen im Layout-Raster (Seite "raum") und sind im Layout-Editor änderbar.
+
+const num = (v, d = 1) => (v == null ? '–' : fmt(v, d));
+const arrow = (d) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+const BTN = 'height:38px;border-radius:12px;justify-content:center;padding:0 12px';
+
+/** Kopfzeile einer Karte: Icon, Titel, rechts beliebiger Inhalt. */
+const head = (icon, title, right = '') => `<div class="rm-h"><span class="rm-hi">${ico(icon, 18)}</span><span class="lbl" style="font-size:12px">${esc(title)}</span><span style="margin-left:auto;display:flex;align-items:center;gap:8px">${right}</span></div>`;
+
+function klima(D, room, ctx) {
+  const cs = D.contacts.filter((c) => c.room === room.slug && c.type !== 'lock');
+  const open = cs.filter((c) => c.open);
+  const chip = (icon, txt, cls = '') => `<span class="rm-chip ${cls}">${ico(icon, 14)}${esc(txt)}</span>`;
+  const big = (icon, v, unit, label) => `<div class="rm-big"><span class="rm-bi">${ico(icon, 22)}</span><span><b class="num">${v}</b><span class="rm-unit">${unit}</span><span class="k" style="display:block">${label}</span></span></div>`;
+  const wnd = cs.length ? (open.length ? chip('window', `${open.length} offen`, 'warn') : chip('check', 'Alles zu', 'ok')) : '';
+  const bats = D.batteries.filter((b) => b.room === room.slug && b.pct <= D.battery_low);
+  const bat = bats.length ? chip('battery', `${bats.length} Batterie schwach`, 'warn') : '';
+  const lights = D.lights.filter((l) => l.room === room.slug && l.on).length;
+  return card('rm-card', `${head(room.icon || 'house', room.name)}
+<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-top:2px">${big('thermo', num(room.temp), ' °C', 'Temperatur')}${room.hum != null ? big('drop', num(room.hum, 0), ' %', 'Luftfeuchte') : ''}</div>
+<div class="rm-chips">${wnd}${chip('bulb', lights ? `${lights} Licht${lights === 1 ? '' : 'er'} an` : 'Lichter aus', lights ? 'lit' : '')}${bat}</div>`, 'display:flex;flex-direction:column;gap:10px;padding:12px 16px');
+}
+
+function lichter(D, room) {
+  const list = D.lights.filter((l) => l.room === room.slug).sort((a, b) => b.on - a.on || a.name.localeCompare(b.name, 'de'));
+  const any = list.some((l) => l.on);
+  const rows = list.map((x) => `<div class="st-t${x.on ? ' on' : ''}"><span class="st-ti${x.on ? ' on' : ''}">${ico('bulb', 16)}</span><span class="st-tt"><b>${esc(x.name)}</b></span><button class="st-sw${x.on ? ' on' : ''}" role="switch" aria-checked="${x.on}" aria-label="${esc(x.name)}" data-act="lst:${esc(x.id)}" data-do="toggle"></button></div>`).join('');
+  const off = list.length > 1 ? `<button class="nav3d" data-act="lst:all" data-do="roomoff" data-room="${esc(room.slug)}" ${any ? '' : 'disabled'} style="height:30px;padding:0 10px;border-radius:10px;font-size:12px">Alle aus</button>` : '';
+  return card('rm-card', `${head('bulb', 'Lichter', off)}<div class="rm-list">${rows || '<span class="k">Keine Lichter in diesem Raum</span>'}</div>`, 'display:flex;flex-direction:column;gap:8px;padding:12px 16px');
+}
+
+function rollos(D, room) {
+  const list = D.covers.filter((c) => c.room === room.slug && !c.group).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  const rows = list.map((x) => `<div class="st-t${x.pos > 0 ? ' on' : ''}"><span class="st-ti${x.pos > 0 ? ' on' : ''} cv">${ico('blind', 16)}</span><span class="st-tt"><b>${esc(x.name)}</b><span class="k">${x.pos <= 0 ? 'geschlossen' : x.pos >= 100 ? 'offen' : `${x.pos} % offen`}</span></span><span class="st-cb"><button class="nav3d" aria-label="Öffnen" data-act="lst:${esc(x.id)}" data-do="open" ${x.pos >= 100 ? 'disabled' : ''}>${arrow('M6 15l6-6 6 6')}</button><button class="nav3d" aria-label="Schließen" data-act="lst:${esc(x.id)}" data-do="close" ${x.pos <= 0 ? 'disabled' : ''}>${arrow('M6 9l6 6 6-6')}</button></span></div>`).join('');
+  return card('rm-card', `${head('blind', 'Rollos')}<div class="rm-list">${rows || '<span class="k">Keine Rollos in diesem Raum</span>'}</div>`, 'display:flex;flex-direction:column;gap:8px;padding:12px 16px');
+}
+
+// --- Kamin -------------------------------------------------------------------------------
+
+/** Anzeige des Ofenzustands: Home Assistant liefert den Text des Ofens, sonst Ein/Aus. */
+const fpStatus = (f) => (!f.available ? 'Nicht erreichbar' : f.state || (f.on ? 'Ein' : 'Aus'));
+
+function stepper(key, spec, unit, label, dis) {
+  if (!spec) return '';
+  const lo = spec.v <= spec.min, hi = spec.v >= spec.max;
+  return `<div class="rm-row"><span class="rm-rl">${label}</span><span class="rm-step"><button class="nav3d" data-act="fp:${key}" data-dir="-1" aria-label="${esc(label)} senken" ${dis || lo ? 'disabled' : ''}>−</button><b class="num">${num(spec.v, spec.step < 1 ? 1 : 0)}<span class="rm-unit">${unit}</span></b><button class="nav3d" data-act="fp:${key}" data-dir="1" aria-label="${esc(label)} erhöhen" ${dis || hi ? 'disabled' : ''}>+</button></span></div>`;
+}
+
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+
+function kamin(S, D, ui) {
+  const f = D.fireplace;
+  if (!f) return '';
+  const dis = !f.available;
+  const err = ui?.fpErr && Date.now() - ui.fpErr.at < 8000 ? `<div class="rm-err" role="alert">${esc(ui.fpErr.text)}</div>` : '';
+  const glow = f.on ? ' burning' : '';
+  const lvl = f.level;
+  const levels = lvl ? Array.from({ length: Math.max(0, Math.min(5, lvl.max - lvl.min + 1)) }, (_, i) => lvl.min + i) : [];
+  const levelRow = levels.length ? `<div class="rm-row"><span class="rm-rl">Heizstufe</span><span class="rm-seg">${levels.map((n) => `<button class="nav3d" data-act="fp:level" data-val="${n}" aria-pressed="${n === lvl.v}" ${dis ? 'disabled' : ''}>${ROMAN[n] || n}</button>`).join('')}</span></div>` : '';
+  const metric = (icon, v, unit, label) => (v == null ? '' : `<div class="rm-m"><span class="rm-mi">${ico(icon, 16)}</span><span><b class="num">${v}</b><span class="rm-unit">${unit}</span><span class="k" style="display:block">${label}</span></span></div>`);
+  const pel = f.pellets == null ? '' : `<div class="rm-pel"><div class="rm-pelh"><span class="k">${ico('hopper', 12)} Pellets</span><b class="num">${num(f.pellets, 0)} %</b></div><div class="rm-bar"><i style="width:${Math.max(0, Math.min(100, f.pellets))}%;${f.pellets < 15 ? 'background:#EF5350' : ''}"></i></div></div>`;
+  const auto = kaminAuto(f);
+  return card(`rm-card rm-fp${glow}`, `
+<div class="rm-fphead"><span class="rm-fire${glow}">${ico('fireplace', 36)}</span><span style="min-width:0;flex:1 1 auto"><b style="font-size:20px">${esc(f.name)}</b><span class="rm-state${glow}">${esc(fpStatus(f))}</span></span><button class="nav3d rm-pw${glow}" data-act="fp:power" data-val="${f.on ? 0 : 1}" ${dis ? 'disabled' : ''} style="${BTN};height:44px;gap:6px;flex:none">${ico('power', 16)}${f.on ? 'Aus' : 'Ein'}</button></div>
+${levelRow}${stepper('target', f.target, ' °C', 'Solltemperatur', dis)}
+<div class="rm-ms">${metric('thermo', num(f.temp), ' °C', 'Raum')}${metric('flame', num(f.smoke, 0), ' °C', 'Rauchgas')}${metric('gauge', num(f.power_kw, 1), ' kW', 'Leistung')}</div>
+${pel}${auto}${err}`, 'display:flex;flex-direction:column;gap:8px;padding:12px 16px;overflow-y:auto');
+}
+
+/** 24-Stunden-Leiste mit dem Zeitfenster der Kaminsteuerung. */
+function windowBar(f) {
+  const min = (t) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + m; };
+  const a = min(f.start), b = min(f.end);
+  const seg = a <= b
+    ? `<i style="left:${(a / 1440) * 100}%;width:${((b - a) / 1440) * 100}%"></i>`
+    : `<i style="left:0;width:${(b / 1440) * 100}%"></i><i style="left:${(a / 1440) * 100}%;width:${((1440 - a) / 1440) * 100}%"></i>`;
+  return `<div class="rm-win"><div class="rm-wb">${seg}</div><div class="rm-wl"><span>0</span><span>6</span><span>12</span><span>18</span><span>24 Uhr</span></div></div>`;
+}
+
+/** Abschnitt „Kaminsteuerung“ unten in der Kamin-Karte. */
+function kaminAuto(f) {
+  if (!f.auto && !f.start && !f.temp_on && !f.temp_off) return '';
+  const on = f.auto ? f.auto.on : null;
+  const sw = f.auto ? `<button class="st-sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="Kaminsteuerung" data-act="fp:auto" data-val="${on ? 0 : 1}"></button>` : '';
+  const time = (key, label, v) => (v == null ? '' : `<label class="rm-time"><span class="k">${label}</span><input type="time" value="${esc(v)}" data-fptime="${key}" aria-label="${label}"></label>`);
+  const times = f.start != null || f.end != null ? `<div class="rm-times">${time('start', 'Start', f.start)}${time('end', 'Ende', f.end)}</div>${f.start != null && f.end != null ? windowBar(f) : ''}` : '';
+  const dis = f.auto && !on ? 'dim' : '';
+  return `<div class="rm-sec">${head('clock', 'Kaminsteuerung', sw)}
+<div class="rm-auto ${dis}">${times}${stepper('temp_on', f.temp_on, ' °C', 'Einschalten unter', false)}${stepper('temp_off', f.temp_off, ' °C', 'Ausschalten über', false)}${f.temp_on && f.temp_off ? tempBar(f) : ''}</div></div>`;
+}
+
+/** Temperaturleiste: wo liegt die Raumtemperatur zu den beiden Schaltgrenzen. */
+function tempBar(f) {
+  const on = f.temp_on.v, off = f.temp_off.v, t = f.temp;
+  const lo = Math.floor(Math.min(on, t ?? on) - 2), hi = Math.ceil(Math.max(off, t ?? off) + 2);
+  const pos = (v) => `${Math.max(0, Math.min(100, ((v - lo) / (hi - lo)) * 100))}%`;
+  const inWin = f.start != null && f.end != null ? (() => {
+    const d = new Date(); const m = d.getHours() * 60 + d.getMinutes();
+    const mm = (x) => { const [h, k] = x.split(':').map(Number); return h * 60 + k; };
+    const a = mm(f.start), b = mm(f.end);
+    return a <= b ? m >= a && m < b : m >= a || m < b;
+  })() : true;
+  let msg = 'Bleibt, wie er ist';
+  if (t == null) msg = 'Keine Raumtemperatur';
+  else if (!inWin) msg = 'Außerhalb des Zeitfensters: aus';
+  else if (t < on) msg = 'Zu kalt: Kamin soll laufen';
+  else if (t > off) msg = 'Warm genug: Kamin aus';
+  return `<div class="rm-tb"><div class="rm-tbt"><i class="a" style="left:0;width:${pos(on)}"></i><i class="b" style="left:${pos(off)};right:0"></i>${t == null ? '' : `<b style="left:${pos(t)}"></b>`}</div>
+<div class="rm-tbl"><span>${lo} °</span><span>${t == null ? '' : `jetzt ${num(t)} °C`}</span><span>${hi} °</span></div><div class="rm-tbm">${esc(msg)}</div></div>`;
+}
+
+const CARDS = { klima, lichter, rollos, kamin };
+
+export function raumHtml(slug, S, ui, profile = 'tablet') {
+  const D = homeData(S);
+  const room = D.rooms.find((x) => x.slug === slug);
+  const phone = profile === 'phone';
+  const bar = `<div style="flex:none">${roomBar(D, slug)}</div>`;
+  if (!room) {
+    return `<main style="flex:1;display:flex;flex-direction:column;padding:14px;gap:14px;min-height:0">${bar}<section class="card" style="margin:auto;padding:24px"><span class="k">Diesen Raum gibt es nicht.</span></section></main>`;
+  }
+  // Kamin-Karten nur im Raum des Kamins; sonst bleibt die Stelle leer.
+  const here = D.fireplace && D.fireplace.room === room.slug;
+  const grid = gridHtml(profile, layoutFor(profile, 'raum'), (id) => {
+    if (id === 'kamin') return here ? kamin(S, D, ui) : '';
+    return CARDS[id](D, room, ui);
+  }, { inner: true });
+  return `<main class="rm-main" style="flex:${phone ? '0 0 auto' : '1'};display:flex;flex-direction:column;gap:${phone ? 10 : 6}px;padding:${phone ? 12 : 14}px 14px 14px;min-height:0">${bar}${grid}</main>`;
+}
+
+/** Bedienung des Kamins. Mit Beispieldaten ändert sich nur die Vorschau. */
+export function fireplaceAction(ui, S, key, ds, draw) {
+  const D = homeData(S);
+  const f = D.fireplace;
+  if (!f) return;
+  let value;
+  if (['power', 'auto'].includes(key)) value = ds.val === '1';
+  else if (key === 'level') value = Number(ds.val);
+  else if (ds.dir) {
+    const spec = f[key];
+    if (!spec) return;
+    const dir = Number(ds.dir);
+    value = Math.max(spec.min, Math.min(spec.max, Math.round((spec.v + dir * spec.step) * 100) / 100));
+    if (key === 'temp_on' && f.temp_off && value > f.temp_off.v) value = f.temp_off.v;
+    if (key === 'temp_off' && f.temp_on && value < f.temp_on.v) value = f.temp_on.v;
+  } else value = ds.val;
+  if (D.demo) { applyDemo(f, key, value); return; }
+  const before = JSON.parse(JSON.stringify(f));
+  applyDemo(f, key, value); // sofort sichtbar, der echte Stand kommt gleich über die Live-Verbindung
+  send(ui, key, value, draw, () => Object.assign(f, before));
+}
+
+function applyDemo(f, key, value) {
+  if (key === 'power') { f.on = value; if (f.demo) { f.state = value ? 'Heizt' : 'Aus'; f.power_kw = value ? 3.2 : 0; } }
+  else if (key === 'auto') f.auto = { on: value };
+  else if (['level', 'target', 'temp_on', 'temp_off'].includes(key)) f[key].v = value;
+  else f[key] = value;
+}
+
+async function send(ui, key, value, draw, undo) {
+  ui.fpErr = null;
+  try {
+    const r = await fetch(ui.api('api/home/fireplace'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, value }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Fehler ${r.status}`);
+  } catch (e) {
+    undo();
+    ui.fpErr = { text: String(e.message || e), at: Date.now() };
+    setTimeout(draw, 8100);
+  }
+  draw();
+}

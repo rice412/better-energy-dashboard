@@ -11,7 +11,7 @@ export const DEMO_HOME = {
   ],
   info: { diesel: 1.98, super: 1.87, fuel_place: 'Tankstelle' },
   rooms: [
-    { slug: 'wohnzimmer', name: 'Wohnzimmer', icon: 'sofa', temp: 21.4, lights: 2 },
+    { slug: 'wohnzimmer', name: 'Wohnzimmer', icon: 'sofa', temp: 21.4, hum: 52, lights: 2 },
     { slug: 'kueche', name: 'Küche', icon: 'kitchen', temp: 20.8, lights: 1 },
     { slug: 'ankleide', name: 'Ankleide', icon: 'hanger', temp: 19.5, lights: 0 },
     { slug: 'bastelraum', name: 'Bastelraum', icon: 'tools', temp: 18.9, lights: 1 },
@@ -36,7 +36,7 @@ export const DEMO_HOME = {
 const L = (room, name, on = false) => ({ id: `light.${room}_${name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`, room, name, on });
 const C = (room, name, pos = 100) => ({ id: `cover.${room}_${name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`, room, name, pos });
 DEMO_HOME.lights = [
-  L('wohnzimmer', 'Deckenlicht', true), L('wohnzimmer', 'Stehlampe', true), L('wohnzimmer', 'Regal LED'), L('wohnzimmer', 'Ambilight'),
+  L('wohnzimmer', 'Deckenlicht', true), L('wohnzimmer', 'Stehlampe', true), L('wohnzimmer', 'Regal LED'), L('wohnzimmer', 'Ambilight'), L('wohnzimmer', 'Kaminlicht'),
   L('kueche', 'Deckenlicht', true), L('kueche', 'Unterbau'), L('kueche', 'Esstisch'),
   L('ankleide', 'Deckenlicht'),
   L('bastelraum', 'Deckenlicht', true), L('bastelraum', 'Werkbank'),
@@ -107,3 +107,12 @@ DEMO_HOME.school = {
     ad(4, 'Geburtstag Oma', 1), tm(6, '10:00', 'Elternabend', 1, 'Schule'), ad(7, 'Altpapier', 0), ad(10, 'Ferienbeginn', 1, 14), ad(15, 'Restabfalltonne', 0),
   ].sort((a, b) => a.start.localeCompare(b.start));
 }
+
+DEMO_HOME.fireplace = {
+  demo: true, room: 'wohnzimmer', name: 'Kamin', available: true, on: false, state: 'Aus',
+  level: { v: 2, min: 1, max: 3, step: 1 }, target: { v: 22, min: 5, max: 35, step: 1 },
+  temp: 21.4, pellets: 64, smoke: 36.7, power_kw: 0,
+  light: null, auto: { on: true },
+  start: '05:00', end: '21:30',
+  temp_on: { v: 21, min: 10, max: 30, step: 0.5 }, temp_off: { v: 23.5, min: 10, max: 30, step: 0.5 },
+};

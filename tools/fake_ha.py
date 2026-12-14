@@ -180,7 +180,7 @@ HOME_REG = {
         {"entity_id": "light.ku_decke", "area_id": "kueche", "labels": []}, {"entity_id": "light.ku_versteckt", "device_id": "d2", "labels": []},
         {"entity_id": "cover.wz_fenster", "area_id": "wohnzimmer", "labels": []}, {"entity_id": "cover.gb_fenster", "area_id": "gaste_bad", "labels": []},
         {"entity_id": "binary_sensor.ku_fenster", "area_id": "kueche", "labels": []}, {"entity_id": "sensor.gb_batt", "area_id": "gaste_bad", "labels": []},
-        {"entity_id": "sensor.wz_temp", "area_id": "wohnzimmer", "labels": []},
+        {"entity_id": "sensor.wz_temp", "area_id": "wohnzimmer", "labels": []}, {"entity_id": "light.wohnzimmer_dimmer_kaminlicht", "area_id": "wohnzimmer", "labels": []},
     ],
 }
 for _s in (
@@ -190,6 +190,13 @@ for _s in (
     _st("binary_sensor.ku_fenster", "on", friendly_name="Küche Fenster Kontakt", device_class="window"),
     _st("sensor.gb_batt", "14", "%", friendly_name="Gäste Bad Thermostat Batterie", device_class="battery"),
     _st("sensor.wz_temp", "21.4", "°C", friendly_name="Wohnzimmer Temperatur", device_class="temperature"),
+    _st("switch.aduro_h3_power", "off", friendly_name="Aduro H3 Strom"), _st("sensor.aduro_h3_state", "Aus", friendly_name="Aduro H3 Zustand"),
+    _st("number.aduro_h3_heat_level", "2", min=1, max=3, step=1), _st("number.aduro_h3_target_temperature", "22.0", "°C", min=5, max=35, step=1),
+    _st("sensor.aduro_h3_pellet_percentage", "64.0", "%"), _st("sensor.aduro_h3_smoke_temp", "36.7", "°C"), _st("sensor.aduro_h3_power_kw", "0.0", "kW"),
+    _st("sensor.wohnzimmer_blu_ht_temperature", "20.4", "°C", device_class="temperature"),
+    _st("automation.wohnzimmer_kaminsteuerung", "on"), _st("light.wohnzimmer_dimmer_kaminlicht", "off", friendly_name="Kaminlicht"),
+    _st("input_datetime.kamin_start", "05:00:00"), _st("input_datetime.kamin_ende", "21:30:00"),
+    _st("input_number.kamin_temp_ein", "22.0", "°C", min=10, max=30, step=0.5), _st("input_number.kamin_temp_aus", "23.5", "°C", min=10, max=30, step=0.5),
     _st("sensor.fake_vertretung", "2", friendly_name="Vertretungsplan", plan_date="Dienstag · 15. Dezember 2026", last_update="x", vertretungen=[
         {"stunde": "3-4", "fach": "Ge", "raum": "R 234", "info": "für Ge, Vertretung, Aufgaben erteilt"}, {"stunde": "7-8", "fach": "---", "raum": "", "info": "Sp fällt aus"}]),
     _st("binary_sensor.fake_schule_neu", "on", friendly_name="Schule Änderung offen"),
@@ -224,7 +231,7 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
             for eid in (eids if isinstance(eids, list) else [eids]):
                 if eid in STATES:
                     svc = data["service"]
-                    new = {"turn_on": "on", "turn_off": "off", "open_cover": "open", "close_cover": "closed"}.get(svc) or str(sd.get("value", sd.get("option")))
+                    new = {"turn_on": "on", "turn_off": "off", "open_cover": "open", "close_cover": "closed"}.get(svc) or str(sd.get("value", sd.get("option", sd.get("time"))))
                     STATES[eid]["state"] = new
                     if svc in ("open_cover", "close_cover"):
                         STATES[eid]["attributes"]["current_position"] = 100 if svc == "open_cover" else 0

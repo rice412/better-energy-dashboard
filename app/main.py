@@ -132,6 +132,18 @@ async def post_home_action(payload: dict = Body(...)) -> dict:
     return result
 
 
+@app.post("/api/home/fireplace")
+async def post_home_fireplace(payload: dict = Body(...)) -> dict:
+    if not ha.connected:
+        raise HTTPException(503, "Home Assistant nicht verbunden")
+    try:
+        result = await home.fireplace_act(ha, settings.get(), str(payload.get("key", "")), payload.get("value"))
+    except home.HomeError as exc:
+        raise HTTPException(exc.status, exc.message) from exc
+    ha.changed.set()
+    return result
+
+
 @app.get("/api/tiles/{z}/{x}/{y}.png")
 async def get_tile(z: int, x: int, y: int) -> Response:
     if not tiles.valid(z, x, y):
