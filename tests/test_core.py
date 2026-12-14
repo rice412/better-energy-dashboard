@@ -781,3 +781,18 @@ def test_settings_calendars():
         except ValueError:
             continue
         raise AssertionError(bad)
+
+
+def test_flow_start_eigene_anordnung_getrennt():
+    from app.settings import validate
+    node = lambda i, x, y, w, h: {"id": i, "x": x, "y": y, "w": w, "h": h}  # noqa: E731
+    ok = validate({"display": {"flow_start": [node("haus", 9, 8, 6, 6), node("pv", 1, 1, 6, 4)]}})
+    assert [n["id"] for n in ok["display"]["flow_start"]] == ["haus", "pv"]
+    assert "flow" not in ok["display"]                                  # Energie-Seite bleibt unberührt
+    assert validate({"display": {"flow_start": []}})["display"]["flow_start"] == []
+    try:
+        validate({"display": {"flow_start": [node("pv", 1, 1, 6, 4)]}})  # ohne Haus
+    except ValueError:
+        pass
+    else:
+        raise AssertionError

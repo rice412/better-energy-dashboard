@@ -137,16 +137,21 @@ async function putInner(key, list) {
 
 // --- Energiefluss: Elemente anordnen ----------------------------------------------------------
 
+/** Welche Anordnung gerade bearbeitet wird: 'start' (Startseite) oder 'uebersicht' (Energie). */
+const flowKey = (ui) => (ui.le?.fkey === 'start' ? 'start' : 'uebersicht');
+
 function flowGeom(ui, phoneView) {
-  const px = cardPx('tablet', 'uebersicht', 'fluss') || { w: 600, h: 560 };
-  const W0 = Math.max(200, px.w - 32), H0 = Math.max(120, px.h - 28 - 34 - 8); // Fläche wie auf der Übersicht
+  const start = flowKey(ui) === 'start';
+  const px = cardPx('tablet', start ? 'start' : 'uebersicht', 'fluss') || { w: 600, h: 560 };
+  // Fläche genau wie in der Karte: Startseite (Rand 12, Kopfzeile 22, Abstand 6, oben/unten 10) oder Energie
+  const W0 = Math.max(start ? 160 : 200, px.w - (start ? 24 : 32)), H0 = Math.max(start ? 100 : 120, px.h - (start ? 20 + 22 + 6 : 28 + 34 + 8));
   const avail = phoneView ? window.innerWidth - 24 - 28 : 880;
-  const k = Math.min(1, avail / W0, 500 / H0);
+  const k = Math.min(1.8, avail / W0, 500 / H0); // kleine Flächen (Startseite) werden vergrößert, damit sie sich gut anfassen lassen
   return { W0, H0, k, W: Math.round(W0 * k), H: Math.round(H0 * k) };
 }
 
 function flowEditorHtml(ui, le, phoneView) {
-  if (!le.fdraft) le.fdraft = clone(flowNodes(flowGeom(ui, phoneView).W0, flowGeom(ui, phoneView).H0));
+  if (!le.fdraft) le.fdraft = clone(flowNodes(flowGeom(ui, phoneView).W0, flowGeom(ui, phoneView).H0, flowKey(ui)));
   const g = flowGeom(ui, phoneView);
   const cw = g.W0 / FLOW_COLS, ch = g.H0 / FLOW_ROWS;
   const grid = `background-image:linear-gradient(to right,var(--line) 1px,transparent 1px),linear-gradient(to bottom,var(--line) 1px,transparent 1px);background-size:${cw}px ${ch}px`;
@@ -175,7 +180,7 @@ ${[['t', 'left:50%;top:-7px;transform:translateX(-50%)'], ['b', 'left:50%;bottom
   const msg = le.msg ? `<span class="pill" style="background:${le.msg.ok ? 'rgba(61,214,140,.16)' : 'rgba(239,83,80,.18)'};color:${le.msg.ok ? '#3DD68C' : '#EF5350'}">${esc(le.msg.text)}</span>` : '';
   const shape = flowShape(g.W0, g.H0);
   return `<section class="card" style="flex:${phoneView ? '0 0 auto' : '1'};min-height:0;display:flex;flex-direction:column;gap:10px">
-<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:fback" style="height:32px;padding:0 12px;border-radius:10px;font-size:13px">‹ Zurück</button><span class="lbl">Energiefluss · Elemente anordnen</span>${msg}<span class="k" style="margin-left:auto">${hasCustomFlow() ? 'Eigene Anordnung aktiv' : `Standard (${shape === 'wide' ? 'breit' : 'hoch'})`}${le.fdirty ? ' · nicht gespeichert' : ''}</span></div>
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:fback" style="height:32px;padding:0 12px;border-radius:10px;font-size:13px">‹ Zurück</button><span class="lbl">Energiefluss · Elemente anordnen${flowKey(ui) === 'start' ? ' (Startseite)' : ''}</span>${msg}<span class="k" style="margin-left:auto">${hasCustomFlow() ? 'Eigene Anordnung aktiv' : `Standard (${shape === 'wide' ? 'breit' : 'hoch'})`}${le.fdirty ? ' · nicht gespeichert' : ''}</span></div>
 <div style="flex:1;min-height:0;overflow:auto"><div style="width:${g.W}px;height:${g.H}px;position:relative;border-radius:6px;background:var(--tile)"><div data-lfcanvas style="position:absolute;left:0;top:0;width:${g.W0}px;height:${g.H0}px;transform:scale(${g.k.toFixed(4)});transform-origin:0 0;${grid}">${flowGridHtml(ui.S || {}, g.W0, g.H0, le.fdraft)}<div style="position:absolute;inset:0">${hit}</div>${lineHits}<div style="position:absolute;inset:0;pointer-events:none"><div style="pointer-events:auto">${handles}</div></div></div></div></div>
 ${lineBar}
 ${hiddenHtml}
@@ -188,11 +193,13 @@ function flowFits(le, c, ignoreId) {
   return !le.fdraft.some((o) => o.id !== ignoreId && c.x < o.x + o.w && o.x < c.x + c.w && c.y < o.y + o.h && o.y < c.y + c.h);
 }
 
-async function putFlow(list) {
-  const r = await fetch(window.__bedApi('api/settings'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ display: { flow: list, flow_grid: 24 } }) });
+async function putFlow(list, key = 'uebersicht') {
+  const display = key === 'start' ? { flow_start: list } : { flow: list, flow_grid: 24 };
+  const r = await fetch(window.__bedApi('api/settings'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ display }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : `Fehler ${r.status}`);
-  setCustomFlow(j.display?.flow, j.display?.flow_grid);
+  if (key === 'start') setCustomFlow(j.display?.flow_start, 24, 'start');
+  else setCustomFlow(j.display?.flow, j.display?.flow_grid);
 }
 
 async function put(ui, page, cards) {
@@ -207,7 +214,7 @@ async function put(ui, page, cards) {
 export async function layoutAction(ui, id, d, draw) {
   const le = state(ui);
   le.msg = null;
-  if (id === 'flow') { le.mode = 'flow'; le.fdraft = null; le.sel = null; le.vsel = null; le.fdirty = false; draw(); return; }
+  if (id === 'flow') { le.mode = 'flow'; le.fkey = le.page === 'start' ? 'start' : 'uebersicht'; le.fdraft = null; le.sel = null; le.vsel = null; le.fdirty = false; draw(); return; }
   if (id === 'inner') { le.mode = 'inner'; le.ikey = d.v; le.idraft = null; le.idirty = false; draw(); return; }
   if (id === 'iback') { le.mode = null; le.idraft = null; draw(); return; }
   if (id === 'inrm') { le.idraft = le.idraft.filter((n) => n.id !== d.v); le.idirty = true; draw(); return; }
@@ -283,11 +290,11 @@ export async function layoutAction(ui, id, d, draw) {
     draw(); return;
   }
   if (id === 'fsave') {
-    try { await putFlow(le.fdraft); le.fdirty = false; le.msg = { ok: true, text: 'Gespeichert' }; } catch (e) { le.msg = { ok: false, text: String(e.message || e) }; }
+    try { await putFlow(le.fdraft, flowKey(ui)); le.fdirty = false; le.msg = { ok: true, text: 'Gespeichert' }; } catch (e) { le.msg = { ok: false, text: String(e.message || e) }; }
     draw(); return;
   }
   if (id === 'freset') {
-    try { await putFlow([]); le.fdraft = null; le.fdirty = false; le.msg = { ok: true, text: 'Standard wiederhergestellt' }; } catch (e) { le.msg = { ok: false, text: String(e.message || e) }; }
+    try { await putFlow([], flowKey(ui)); le.fdraft = null; le.fdirty = false; le.msg = { ok: true, text: 'Standard wiederhergestellt' }; } catch (e) { le.msg = { ok: false, text: String(e.message || e) }; }
     draw(); return;
   }
   if (id === 'profile' || id === 'page') {
