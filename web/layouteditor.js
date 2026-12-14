@@ -1,19 +1,22 @@
 // Layout-Editor: Karten je Seite und Gerät verschieben, in der Größe ändern, ausblenden und wieder einblenden.
 // Gespeichert wird in settings.yaml (display.layout). Der Server prüft alles noch einmal.
 import { esc } from './util.js';
-import { DEFAULT_LAYOUT, LAYOUT_PAGES, SUB, cardPx, fineGeom, hasCustom, layoutFor, setCustomLayout } from './layout.js';
+import { LAYOUT_PAGES, SUB, cardPx, defaultFor, fineGeom, hasCustom, isRoomPage, layoutFor, roomPages, setCustomLayout, setFireplaceRoom } from './layout.js';
+import { homeData } from './start.js';
 import { INNER, INNER_COLS, INNER_ROWS, hasCustomInner, innerArea, innerKeyFor, innerLayout, setCustomInner } from './inner.js';
 import { FLOW_COLS, FLOW_DEFAULT, FLOW_NODES, FLOW_ROWS, flowGridHtml, flowPaths, flowNodes, flowShape, hasCustomFlow, setCustomFlow } from './flow.js';
 
 const PHONE_MAX_ROWS = 60 * SUB;
 const SWAP_MS = 380; // so lange ruhig über einer anderen Karte halten, dann tauschen beide die Plätze
 
-const pageInfo = (id) => LAYOUT_PAGES.find((p) => p[0] === id) || LAYOUT_PAGES[0];
+const pageInfo = (id, rooms = []) => LAYOUT_PAGES.find((p) => p[0] === id) || roomPages(rooms).find((p) => p[0] === id) || LAYOUT_PAGES[0];
+const roomsOf = (ui) => { const D = ui.S ? homeData(ui.S) : null; setFireplaceRoom(D?.fireplace?.room); return D?.rooms || []; };
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
 function state(ui) {
   if (!ui.le) ui.le = { profile: 'tablet', page: 'uebersicht', draft: null, dirty: false, msg: null, drag: null };
   const le = ui.le;
+  roomsOf(ui); // Kamin-Raum kennen, bevor das Standardlayout gewählt wird
   if (!le.draft) le.draft = clone(layoutFor(le.profile, le.page));
   return le;
 }
@@ -51,7 +54,7 @@ function fits(le, g, c, ignoreId) {
 }
 
 function freeSpot(le, g, id) {
-  const def = (DEFAULT_LAYOUT[le.profile][le.page] || []).find((c) => c.id === id) || { w: 2, h: 2 };
+  const def = (defaultFor(le.profile, le.page) || []).find((c) => c.id === id) || { w: 2, h: 2 };
   for (let w = Math.min(def.w, g.cols), h = def.h; w >= 1; w -= 1) {
     for (let y = 1; y + h - 1 <= g.rows; y += 1) {
       for (let x = 1; x + w - 1 <= g.cols; x += 1) {
@@ -68,7 +71,8 @@ export function layoutEditorHtml(ui, phoneView) {
   if (le.mode === 'flow') return flowEditorHtml(ui, le, phoneView);
   if (le.mode === 'inner') return innerEditorHtml(ui, le, phoneView);
   const g = geom(le, phoneView);
-  const labels = pageInfo(le.page)[2];
+  const rooms = roomsOf(ui);
+  const labels = pageInfo(le.page, rooms)[2];
   const seg = (items, cur, kind) => items.map(([id, label]) => `<button type="button" class="nav3d" data-act="le:${kind}" data-v="${id}" aria-pressed="${id === cur}" style="justify-content:center;height:34px;padding:0 12px;border-radius:10px;font-size:13px;${id === cur ? 'outline:2px solid var(--accent)' : ''}">${esc(label)}</button>`).join('');
   const W = g.cols * g.cw;
   const H = g.rows * g.ch;
@@ -92,6 +96,7 @@ ${handles('lers', c.id)}</div>`;
 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="lbl">Layout</span>${msg}<span class="k" style="margin-left:auto">${custom ? 'Eigenes Layout aktiv' : 'Standardlayout'}${le.dirty ? ' · nicht gespeichert' : ''}</span></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="k">Gerät</span>${seg([['tablet', 'Tablet'], ['phone', 'Smartphone']], le.profile, 'profile')}</div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="k">Seite</span>${seg(LAYOUT_PAGES.map((p) => [p[0], p[1]]), le.page, 'page')}</div>
+${rooms.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="k">Räume</span>${seg(roomPages(rooms).map((p) => [p[0], p[1]]), le.page, 'page')}</div>` : ''}
 <div style="flex:1;min-height:0;overflow:auto"><div data-lecanvas style="position:relative;width:${W}px;height:${H}px;${grid};border-radius:6px">${cards}</div></div>
 ${hiddenHtml}
 <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:save" style="height:38px;padding:0 18px;border-radius:11px;${le.dirty ? 'outline:2px solid var(--accent)' : ''}">Speichern</button><button type="button" class="nav3d" data-act="le:reset" style="height:38px;padding:0 18px;border-radius:11px">Auf Standard zurücksetzen</button><span class="k">Karten ziehen; Rand rechts, unten oder die Ecke ändert die Größe. Über einer anderen Karte kurz halten, dann tauschen beide den Platz. ✕ blendet aus. Das Raster ist fein (je grobe Zelle 4 x 4).</span></div>
