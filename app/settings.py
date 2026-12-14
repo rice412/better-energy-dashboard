@@ -33,7 +33,7 @@ DEFAULTS: dict[str, Any] = {
         "inner": {},
     },
     # Startseite: je Person Kürzel und Farbe ({person.xyz: {initials, color}}), Schwelle für "Batterie schwach".
-    "home": {"persons": {}, "battery_low": 20, "school": {}, "map_tiles": ""},
+    "home": {"persons": {}, "battery_low": 20, "school": {}, "fuel": {}, "map_tiles": ""},
     "system": {
         "pv_kwp": 11.1,
         # false = die App zeigt nur an und schaltet nichts
@@ -433,6 +433,19 @@ def validate(patch: Any) -> dict:
             elif section == "home":
                 if key == "battery_low":
                     clean[key] = int(_num(val, 1, 60, "battery_low"))
+                elif key == "fuel":
+                    # Spritpreise: je ein Sensor für Diesel und Super, dazu optional der Name der Tankstelle
+                    if not isinstance(val, dict) or set(val) - {"diesel", "super", "place"}:
+                        raise ValueError("home.fuel: diesel, super, place erwartet")
+                    fuel: dict[str, str] = {}
+                    for k, v in val.items():
+                        if k == "place":
+                            if not isinstance(v, str) or len(v) > 40:
+                                raise ValueError("home.fuel.place: Text bis 40 Zeichen")
+                        elif not isinstance(v, str) or not (v == "" or _ENTITY_RE.match(v)):
+                            raise ValueError(f"home.fuel.{k}: ungültige Entity-ID")
+                        fuel[k] = v
+                    clean[key] = fuel
                 elif key == "map_tiles":
                     if not isinstance(val, str) or (val and not (val.startswith("https://") and all(t in val for t in ("{z}", "{x}", "{y}")) and len(val) <= 300)):
                         raise ValueError("map_tiles: https-Adresse mit {z}, {x} und {y} oder leer")

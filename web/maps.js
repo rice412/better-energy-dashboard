@@ -5,7 +5,8 @@ import { esc } from './util.js';
 // Kacheln: standardmäßig von OpenStreetMap (ohne Schlüssel, für den privaten Gebrauch erlaubt).
 // Wer lieber einen eigenen Anbieter nutzt, trägt in settings.yaml unter home.map_tiles eine URL mit {z}/{x}/{y} ein.
 // Eingezeichnet wird alles lokal, Positionen verlassen die App nicht.
-const OSM = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+// Standard: der Server holt die Kacheln (siehe app/tiles.py), weil OpenStreetMap Browser hinter dem HA-Ingress sperrt.
+const OSM = () => window.__bedApi('api/tiles/{z}/{x}/{y}.png');
 const ATTR = '© OpenStreetMap-Mitwirkende';
 const reg = {};
 
@@ -26,7 +27,7 @@ function create(key, ph, tiles) {
     : { zoomControl: false, attributionControl: false, dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, tap: false, zoomSnap: 0.5 });
   // Standardkarte ist hell: in dunklen Themes per CSS abgedunkelt (.st-osm), eigene Kacheln bleiben unverändert
   if (!tiles) el.classList.add('st-osm');
-  L.tileLayer(tiles || OSM, { maxZoom: 19, attribution: ATTR }).addTo(map);
+  L.tileLayer(tiles || OSM(), { maxZoom: 19, attribution: ATTR }).addTo(map);
   if (full) map.attributionControl.setPrefix(false);
   map.setView([53.89, 11.46], full ? 15 : 14); // vorläufig, setzt update() gleich neu
   return { key, el, map, markers: {}, focus: null, last: {} };

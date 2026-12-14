@@ -1,9 +1,15 @@
 # Änderungen
 
+## 0.17.2
+
+- **Karten laden wieder:** OpenStreetMap sperrte die Kacheln im Browser hinter dem HA-Ingress („Access blocked“), CARTO verlangt einen Schlüssel. Der Server holt die Kacheln jetzt selbst (mit erkennbarem User-Agent, zwischengespeichert) und reicht sie weiter. In dunklen Themes sind sie abgedunkelt. Eigener Kartenanbieter weiter über `home.map_tiles`.
+- **Spritpreise:** Diesel und Super kommen aus deinen Sensoren, Einstellung unter `home.fuel` (`diesel`, `super`, `place`).
+- **Personen:** Auf der Startseite steht nur der Vorname, damit nichts abgeschnitten wird.
+- Der Ortsname bei einer Person steht nicht mehr doppelt da.
+
 ## 0.17.1
 
-- **Karten zeigen wieder Kacheln:** CARTO verlangt jetzt einen Schlüssel, die Karten nutzen deshalb OpenStreetMap (in dunklen Themes abgedunkelt). Eigener Anbieter über `home.map_tiles`.
-- Der Ortsname bei einer Person steht nicht mehr doppelt da.
+- Version für den Kartenfix aus 0.17.0 (damit HA das Update erkennt). Der Fix selbst steht unter 0.17.2.
 
 ## 0.17.0
 

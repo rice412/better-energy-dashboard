@@ -9,10 +9,10 @@ import logging
 from pathlib import Path
 
 from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import compute, config, control, history, home, hp_history
+from . import compute, config, control, history, home, hp_history, tiles
 from .guard import IngressOnly
 from .ha import HAClient
 from .settings import Settings
@@ -129,6 +129,16 @@ async def post_home_action(payload: dict = Body(...)) -> dict:
         raise HTTPException(exc.status, exc.message) from exc
     ha.changed.set()
     return result
+
+
+@app.get("/api/tiles/{z}/{x}/{y}.png")
+async def get_tile(z: int, x: int, y: int) -> Response:
+    if not tiles.valid(z, x, y):
+        raise HTTPException(404, "Keine Kachel")
+    body = await tiles.get(z, x, y)
+    if body is None:
+        raise HTTPException(502, "Kachel nicht erreichbar")
+    return Response(body, media_type="image/png", headers={"Cache-Control": "public, max-age=604800"})
 
 
 @app.post("/api/home/school/ack")
