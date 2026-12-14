@@ -51,6 +51,7 @@ DEMO_HOME.lights = [
   L('schlafzimmer', 'Deckenlicht'), L('schlafzimmer', 'Nachttisch'),
 ];
 DEMO_HOME.covers = [
+  { id: 'cover.demo_alle', room: '', name: 'Alle Rollläden', pos: 100, group: true, members: 13 },
   C('wohnzimmer', 'Terrassentür'), C('wohnzimmer', 'Fenster links'), C('wohnzimmer', 'Fenster rechts'), C('wohnzimmer', 'Erker', 0),
   C('kueche', 'Fenster'), C('kueche', 'Esszimmer'), C('kueche', 'Tür', 0),
   C('buero', 'Fenster'), C('buero', 'Dachfenster'),
