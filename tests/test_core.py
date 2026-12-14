@@ -826,3 +826,17 @@ def test_raster_umrechnung_alt_nach_fein(tmp_path):
     saved = yaml.safe_load((tmp_path / "settings.yaml").read_text(encoding="utf-8"))["display"]
     assert saved["grid_v"] == 2 and saved["layout"]["tablet"]["auto"][0]["w"] == 20
     assert Settings(tmp_path).get()["display"]["layout"]["tablet"]["auto"][0]["w"] == 20
+
+
+def test_layout_seiten_listen_und_kalender():
+    """Listen- und Kalenderseiten sind im Layout-Editor änderbar und stimmen mit dem Frontend überein."""
+    import re
+    from pathlib import Path
+    from app.settings import LAYOUT_PAGES, validate
+    js = (Path(__file__).resolve().parent.parent / "web" / "layout.js").read_text()
+    for page in ("liste-lichter", "liste-rollos", "liste-sicherheit", "liste-batterien", "kalender"):
+        assert page in LAYOUT_PAGES
+        for cid in LAYOUT_PAGES[page][1]:
+            assert re.search(rf"\b{cid}:", js), (page, cid)
+    ok = {"tablet": {"liste-rollos": [{"id": "gruppen", "x": 1, "y": 1, "w": 48, "h": 4}, {"id": "offen", "x": 1, "y": 5, "w": 24, "h": 27}]}}
+    assert validate({"display": {"layout": ok}})["display"]["layout"]["tablet"]["liste-rollos"][1]["id"] == "offen"

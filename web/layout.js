@@ -122,6 +122,11 @@ const COARSE_LAYOUT = {
       { id: 'g3', x: 9, y: 1, w: 4, h: 12 },
     ],
     'einst-themes': [{ id: 'design', x: 1, y: 1, w: 12, h: 8 }],
+    'liste-lichter': [{ id: 'an', x: 1, y: 1, w: 6, h: 8 }, { id: 'aus', x: 7, y: 1, w: 6, h: 8 }],
+    'liste-rollos': [{ id: 'gruppen', x: 1, y: 1, w: 12, h: 1 }, { id: 'offen', x: 1, y: 2, w: 6, h: 7 }, { id: 'zu', x: 7, y: 2, w: 6, h: 7 }],
+    'liste-sicherheit': [{ id: 'unsicher', x: 1, y: 1, w: 6, h: 8 }, { id: 'sicher', x: 7, y: 1, w: 6, h: 8 }],
+    'liste-batterien': [{ id: 'schwach', x: 1, y: 1, w: 6, h: 8 }, { id: 'ok', x: 7, y: 1, w: 6, h: 8 }],
+    kalender: [{ id: 'monat', x: 1, y: 1, w: 8, h: 8 }, { id: 'tag', x: 9, y: 1, w: 4, h: 8 }],
     auto: [
       { id: 'fahrzeug', x: 1, y: 1, w: 5, h: 4 },
       { id: 'laden', x: 6, y: 1, w: 7, h: 4 },
@@ -180,6 +185,11 @@ const COARSE_LAYOUT = {
       { id: 'g3', x: 1, y: 4, w: 4, h: 1 },
     ],
     'einst-themes': [{ id: 'design', x: 1, y: 1, w: 4, h: 10 }],
+    'liste-lichter': [{ id: 'an', x: 1, y: 1, w: 4, h: 6 }, { id: 'aus', x: 1, y: 7, w: 4, h: 6 }],
+    'liste-rollos': [{ id: 'gruppen', x: 1, y: 1, w: 4, h: 2 }, { id: 'offen', x: 1, y: 3, w: 4, h: 6 }, { id: 'zu', x: 1, y: 9, w: 4, h: 5 }],
+    'liste-sicherheit': [{ id: 'unsicher', x: 1, y: 1, w: 4, h: 5 }, { id: 'sicher', x: 1, y: 6, w: 4, h: 6 }],
+    'liste-batterien': [{ id: 'schwach', x: 1, y: 1, w: 4, h: 5 }, { id: 'ok', x: 1, y: 6, w: 4, h: 6 }],
+    kalender: [{ id: 'monat', x: 1, y: 1, w: 4, h: 7 }, { id: 'tag', x: 1, y: 8, w: 4, h: 5 }],
     auto: [
       { id: 'fahrzeug', x: 1, y: 1, w: 4, h: 4 },
       { id: 'laden', x: 1, y: 5, w: 4, h: 6 },
@@ -215,6 +225,11 @@ export const LAYOUT_PAGES = [
   ['wp-modi', 'WP · WW-Modi', { modus: 'Status', m0: 'Komfort', m1: 'Eco', m2: 'Eco+', m3: 'Sonstiges', m4: 'Hysterese' }],
   ['wp-ctl', 'WP · Steuerung', { g0: 'Warmwasser', g1: 'Heizen', g2: 'Silentmodus', g3: 'Zusatzheizer' }],
   ['einst-themes', 'Einstellungen · Themes', { design: 'Design' }],
+  ['liste-lichter', 'Liste · Lichter', { an: 'Lichter an', aus: 'Lichter aus' }],
+  ['liste-rollos', 'Liste · Rollos', { gruppen: 'Gruppen (z. B. Alle Rollläden)', offen: 'Offen', zu: 'Geschlossen' }],
+  ['liste-sicherheit', 'Liste · Sicherheit', { unsicher: 'Unsicher', sicher: 'Sicher' }],
+  ['liste-batterien', 'Liste · Batterien', { schwach: 'Schwach', ok: 'Ok' }],
+  ['kalender', 'Kalender', { monat: 'Monatsansicht', tag: 'Termine des Tages' }],
 ];
 
 /** Größe einer Karte in px (Tablet oder Handy) laut Layout. Für den Editor der Energiefluss-Elemente. */
