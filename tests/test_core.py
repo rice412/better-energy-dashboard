@@ -757,3 +757,27 @@ def test_home_spritpreise_und_einstellung():
         pass
     else:
         raise AssertionError
+
+
+def test_agenda_normalisieren_und_doppelte():
+    from app.agenda import merge, normalize
+    muell = normalize([{"summary": "Restabfalltonne", "start": "2026-12-14", "end": "2026-12-15"}], 0)       # REST-Format
+    fam = normalize([
+        {"summary": "Restabfalltonne", "start": {"dateTime": "2026-12-14T05:00:00+01:00"}, "end": {"dateTime": "2026-12-14T20:00:00+01:00"}, "location": "Proseken"},
+        {"summary": "Zahnarzt", "start": {"dateTime": "2026-12-14T10:00:00+01:00"}, "end": {"dateTime": "2026-12-14T11:00:00+01:00"}},
+        {"summary": "", "start": "2026-12-14"}, "kaputt"], 1)
+    assert muell[0]["all_day"] is True and fam[0]["all_day"] is False and len(fam) == 2
+    out = merge([muell, fam])
+    assert [e["title"] for e in out] == ["Restabfalltonne", "Zahnarzt"]            # gleicher Titel am gleichen Tag nur einmal
+    assert out[0]["cal"] == 0                                                      # der erste Kalender gewinnt
+
+
+def test_settings_calendars():
+    from app.settings import validate
+    assert validate({"home": {"calendars": ["calendar.a", "calendar.a", "calendar.b"]}})["home"]["calendars"] == ["calendar.a", "calendar.b"]
+    for bad in (["sensor.x"], "calendar.a", ["calendar.a"] * 3 + ["calendar.x%d" % i for i in range(7)]):
+        try:
+            validate({"home": {"calendars": bad}})
+        except ValueError:
+            continue
+        raise AssertionError(bad)
