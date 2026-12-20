@@ -134,7 +134,8 @@ const startEntry = (card, label, inset, parts, def) => { INNER[`start.${card}`] 
 startEntry('personen', 'Personen', [26, 14], { p0: 'Person 1', p1: 'Person 2', p2: 'Person 3', p3: 'Person 4' }, [P('p0', 1, 1, 8, 24), P('p1', 9, 1, 8, 24), P('p2', 17, 1, 8, 24)]); // vierte Person bei Bedarf über „Ausgeblendet“ dazunehmen
 startEntry('status', 'Status', [18, 18], { s0: 'Lichter', s1: 'Rollos', s2: 'Unsicher', s3: 'Batterien' }, [P('s0', 1, 1, 6, 24), P('s1', 7, 1, 6, 24), P('s2', 13, 1, 6, 24), P('s3', 19, 1, 6, 24)]);
 startEntry('uhr', 'Uhr und Spritpreise', [30, 14], { zeit: 'Uhrzeit und Datum', sprit: 'Spritpreise' }, [P('zeit', 1, 1, 14, 24), P('sprit', 15, 1, 10, 24)]);
-startEntry('raeume', 'Räume', [0, 0], {}, []); // Elemente = Badges der Räume, kommen aus setBadgeParts
+startEntry('raeume', 'Räume', [0, 0], {}, []);
+Object.assign(INNER['start.raeume'], { pad: 0, cellPad: 1, bleed: 6 }); // möglichst wenig Rand, damit die Badges hoch werden können // Elemente = Badges der Räume, kommen aus setBadgeParts
 /** Badges der Raumleiste (Räume wechseln): {id, name}. Setzt Elementliste und Standardanordnung (8 pro Reihe, Reihen teilen die Höhe). */
 export function setBadgeParts(list) {
   const e = INNER['start.raeume'];
@@ -183,8 +184,8 @@ export const innerKeyFor = (page, card) => (/^raum-/.test(String(page)) ? (ROOM_
 /** Fläche (px), die das Raster einer Karte der Größe w x h tatsächlich bekommt. Der Editor zeichnet genau diese Fläche. */
 export function innerArea(key, w, h) {
   const I = innerInfo(key) || {};
-  const inset = I.inset || [32, 28], pad = I.pad ?? 10;
-  return { W0: Math.max(60, w - inset[0] - 2 * pad), H0: Math.max(40, h - inset[1] - 2 * pad), pad };
+  const inset = I.inset || [32, 28], pad = I.pad ?? 10, b = 2 * (I.bleed || 0);
+  return { W0: Math.max(60, w + b - inset[0] - 2 * pad), H0: Math.max(40, h + b - inset[1] - 2 * pad), pad };
 }
 
 /** Eigene Anordnung als Raster-HTML (nur Tablet). null = keine eigene Anordnung, die Karte nutzt ihr bisheriges Aussehen. */
@@ -193,12 +194,13 @@ export function innerGrid(key, parts, ctx = {}, padArg) {
   const { W0, H0, pad } = innerArea(key, ctx.w || 0, ctx.h || 0);
   const pd = padArg ?? pad;
   const cw = (W0 + 2 * pad - 2 * pd) / INNER_COLS, ch = (H0 + 2 * pad - 2 * pd) / INNER_ROWS;
+  const cp = innerInfo(key)?.cellPad ?? 3, bl = innerInfo(key)?.bleed || 0;
   const cells = savedInner(key).map((c) => {
     const src = parts[c.id];
     // Elemente können als Funktion geliefert werden und bekommen ihre Größe in px (für Diagramme)
-    const html = typeof src === 'function' ? src({ w: Math.max(60, Math.round(c.w * cw - 6)), h: Math.max(40, Math.round(c.h * ch - 6)) }) : src;
+    const html = typeof src === 'function' ? src({ w: Math.max(60, Math.round(c.w * cw - 2 * cp)), h: Math.max(40, Math.round(c.h * ch - 2 * cp)) }) : src;
     if (!html) return '';
-    return `<div data-part="${c.id}" style="grid-column:${c.x} / span ${c.w};grid-row:${c.y} / span ${c.h};min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:3px;box-sizing:border-box">${html}</div>`;
+    return `<div data-part="${c.id}" style="grid-column:${c.x} / span ${c.w};grid-row:${c.y} / span ${c.h};min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:${cp}px;box-sizing:border-box">${html}</div>`;
   }).join('');
-  return `<div style="flex:1 1 0;min-height:0;align-self:stretch;width:100%;display:grid;grid-template-columns:repeat(${INNER_COLS},minmax(0,1fr));grid-template-rows:repeat(${INNER_ROWS},minmax(0,1fr));padding:${pd}px;box-sizing:border-box">${cells}</div>`;
+  return `<div style="flex:1 1 0;min-height:0;align-self:stretch;width:100%;display:grid;grid-template-columns:repeat(${INNER_COLS},minmax(0,1fr));grid-template-rows:repeat(${INNER_ROWS},minmax(0,1fr));padding:${pd}px;box-sizing:border-box${bl ? `;margin:-${bl}px;width:calc(100% + ${2 * bl}px);align-self:stretch` : ''}">${cells}</div>`;
 }
