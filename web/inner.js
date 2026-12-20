@@ -171,8 +171,13 @@ export function innerInfo(key) {
 
 let custom = {};
 export function setCustomInner(v) { custom = v && typeof v === 'object' ? v : {}; }
-export const hasCustomInner = (key) => Array.isArray(custom[key]) && custom[key].length > 0;
-export const innerLayout = (key) => (hasCustomInner(key) ? custom[key] : innerInfo(key).def);
+/** Gespeicherte Elemente einer Karte. Bei den Raum-Badges fallen Einträge weg, die es nicht mehr gibt (entfernte oder ausgeblendete Räume). */
+const savedInner = (key) => {
+  const list = Array.isArray(custom[key]) ? custom[key] : [];
+  return key === 'start.raeume' ? list.filter((c) => c.id in INNER[key].parts) : list;
+};
+export const hasCustomInner = (key) => savedInner(key).length > 0;
+export const innerLayout = (key) => (hasCustomInner(key) ? savedInner(key) : innerInfo(key).def);
 export const innerKeyFor = (page, card) => (/^raum-/.test(String(page)) ? (ROOM_INNER[card] ? `${page}.${card}` : null) : Object.keys(INNER).find((k) => INNER[k].page === page && INNER[k].card === card) || null);
 
 /** Fläche (px), die das Raster einer Karte der Größe w x h tatsächlich bekommt. Der Editor zeichnet genau diese Fläche. */
@@ -188,7 +193,7 @@ export function innerGrid(key, parts, ctx = {}, padArg) {
   const { W0, H0, pad } = innerArea(key, ctx.w || 0, ctx.h || 0);
   const pd = padArg ?? pad;
   const cw = (W0 + 2 * pad - 2 * pd) / INNER_COLS, ch = (H0 + 2 * pad - 2 * pd) / INNER_ROWS;
-  const cells = custom[key].map((c) => {
+  const cells = savedInner(key).map((c) => {
     const src = parts[c.id];
     // Elemente können als Funktion geliefert werden und bekommen ihre Größe in px (für Diagramme)
     const html = typeof src === 'function' ? src({ w: Math.max(60, Math.round(c.w * cw - 6)), h: Math.max(40, Math.round(c.h * ch - 6)) }) : src;
