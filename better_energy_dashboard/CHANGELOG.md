@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.25.1
+
+- **Entfernte Badges im Layout-Editor:** Hatte eine gespeicherte Anordnung der Raum-Badges noch Einträge für Heizung, Tavascan oder ausgeblendete Räume, tauchten sie im Editor weiter auf. Solche Einträge werden jetzt ignoriert und beim nächsten Speichern entfernt. Der Rest der Anordnung bleibt erhalten.
+
 ## 0.25.0
 
 - **Räume umbenennen und ausblenden:** Neu in `settings.yaml` unter `home.rooms` (je Raum `name` und `hidden`). Voreingestellt: „Wohnzimmer“ heißt jetzt „Wohnen“, „Kinderzimmer“ „Kind“, „Schlafzimmer“ „Schlafen“ und „Bastelraum“ „Basteln“. Der Raum „unklar“ ist ausgeblendet, samt Badge, Raumseite und Eintrag im Layout-Editor. Die Slugs bleiben gleich, gespeicherte Layouts und Links gelten weiter.
