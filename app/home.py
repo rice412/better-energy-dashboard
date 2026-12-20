@@ -295,6 +295,7 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
         "calendar_names": [str((states.get(c) or {}).get("attributes", {}).get("friendly_name") or c) for c in ((cfg.get("home") or {}).get("calendars") or [])],
         "map_tiles": (cfg.get("home") or {}).get("map_tiles") or "",
         "fireplace": _fireplace(states, cfg),
+        "devices": _devices(states, reg, cfg, area_names, slugs),
         "counts": {
             "lights": sum(1 for x in lights if x["on"]),
             "covers": sum(1 for x in covers if x["pos"] > 0 and not x.get("group")),
@@ -372,6 +373,86 @@ def _fireplace(states: dict[str, dict], cfg: dict) -> dict | None:
         "start": clock("start"), "end": clock("end"),
         "temp_on": _spec(g("temp_on")), "temp_off": _spec(g("temp_off")),
     }
+
+
+# --- Geräte im Raum (Fernseher, Lautsprecher, Schalter, Auswahlfelder, Zahlen, Szenen, Skripte, Thermostate) ----------------------
+DEVICE_DOMAINS = ("media_player", "switch", "fan", "select", "number", "scene", "script", "climate")
+MAX_DEVICES = 300
+MEDIA_FEATURES = {"pause": 1, "vol_set": 4, "mute": 8, "prev": 16, "next": 32, "on": 128, "off": 256, "vol_step": 1024, "source": 2048, "play": 16384}
+
+
+def _fireplace_ids(states: dict[str, dict], reg: Registry, cfg: dict) -> set[str]:
+    """Alle Entitäten des Kamins (eingestellte Entitäten und alles auf demselben Gerät): sie haben ihre eigene Karte."""
+    fp = fireplace_cfg(cfg)
+    ids = {v for v in fp.values() if isinstance(v, str) and "." in v}
+    dev = (reg.entities.get(fp["power"] or "") or {}).get("device_id")
+    if dev:
+        ids |= {eid for eid, e in reg.entities.items() if e.get("device_id") == dev}
+    return ids
+
+
+def _device(eid: str, st: dict, room: str, aname: str) -> dict | None:
+    domain = eid.split(".", 1)[0]
+    attrs = st.get("attributes") or {}
+    state = str(st.get("state"))
+    if state == "unavailable" or (state == "unknown" and domain not in ("scene", "script")):  # Szenen sind bis zur ersten Nutzung „unknown“
+        return None
+    base = {"id": eid, "room": room, "name": _name(st, aname), "kind": domain}
+    if domain == "media_player":
+        feats = int(_num(attrs.get("supported_features")) or 0)
+        has = {k: bool(feats & bit) for k, bit in MEDIA_FEATURES.items()}
+        vol = _num(attrs.get("volume_level"))
+        sources = [str(x) for x in (attrs.get("source_list") or [])][:40] if isinstance(attrs.get("source_list"), list) else []
+        title = " – ".join(str(attrs[k]) for k in ("media_artist", "media_title") if attrs.get(k))
+        return {**base, "tv": attrs.get("device_class") == "tv", "on": state not in ("off", "standby"), "playing": state == "playing",
+                "state": state, "title": title, "source": str(attrs.get("source") or ""), "sources": sources if has["source"] else [],
+                "vol": None if vol is None else round(vol, 2), "muted": bool(attrs.get("is_volume_muted")),
+                "can": {"power": has["on"] or has["off"], "step": has["vol_step"], "vol": has["vol_set"], "mute": has["mute"],
+                        "play": has["play"] or has["pause"], "skip": has["prev"] and has["next"]}}
+    if domain in ("switch", "fan"):
+        return {**base, "on": state == "on"}
+    if domain == "select":
+        opts = attrs.get("options")
+        if not isinstance(opts, list) or not opts:
+            return None
+        return {**base, "value": state, "options": [str(o) for o in opts][:60]}
+    if domain == "number":
+        v = _num(state)
+        if v is None:
+            return None
+        lo, hi = _num(attrs.get("min")), _num(attrs.get("max"))
+        return {**base, "v": v, "min": 0 if lo is None else lo, "max": 100 if hi is None else hi, "step": _num(attrs.get("step")) or 1,
+                "unit": str(attrs.get("unit_of_measurement") or "")}
+    if domain in ("scene", "script"):
+        return base
+    if domain == "climate":
+        t = _num(attrs.get("temperature"))
+        if t is None:
+            return None
+        lo, hi = _num(attrs.get("min_temp")), _num(attrs.get("max_temp"))
+        return {**base, "v": t, "min": 5 if lo is None else lo, "max": 35 if hi is None else hi,
+                "step": _num(attrs.get("target_temp_step")) or 0.5, "cur": _num(attrs.get("current_temperature")), "mode": state}
+    return None
+
+
+def _devices(states: dict[str, dict], reg: Registry, cfg: dict, area_names: dict[str, str], slugs: dict[str, str]) -> list[dict]:
+    skip = _fireplace_ids(states, reg, cfg)
+    out: list[dict] = []
+    for eid, st in sorted(states.items()):
+        if eid.split(".", 1)[0] not in DEVICE_DOMAINS or eid in skip or reg.excluded(eid):
+            continue
+        ent = reg.entities.get(eid) or {}
+        if ent.get("entity_category"):  # Konfiguration und Diagnose (Neustart, Firmware, Empfindlichkeit …) gehören nicht auf die Raumseite
+            continue
+        aid = reg.area_of(eid)
+        if not aid or aid not in slugs:
+            continue
+        d = _device(eid, st, slugs[aid], area_names.get(aid, ""))
+        if d:
+            out.append(d)
+        if len(out) >= MAX_DEVICES:
+            break
+    return out
 
 
 class HomeError(Exception):
@@ -454,5 +535,72 @@ async def fireplace_act(ha: HAClient, cfg: dict, key: str, value: Any) -> dict:
         await ha.call_service(domain, service, data)
     except Exception as exc:  # noqa: BLE001
         log.warning("Kamin schalten fehlgeschlagen: %s", exc)
+        raise HomeError(502, "Home Assistant hat den Befehl nicht angenommen") from exc
+    return {"ok": True}
+
+
+async def device_act(ha: HAClient, reg: Registry, cfg: dict, eid: Any, op: Any, value: Any) -> dict:
+    """Ein Gerät im Raum bedienen. Erlaubt sind nur Geräte, die gerade in der Liste der Raumseiten stehen, und nur passende Aktionen."""
+    if not cfg["system"].get("control_enabled", True):
+        raise HomeError(403, "Steuerung ist in den Einstellungen ausgeschaltet")
+    if not isinstance(eid, str) or not isinstance(op, str):
+        raise HomeError(422, "Gerät und Aktion erwartet")
+    home = build(ha.states, reg, cfg)
+    if home is None:
+        raise HomeError(503, "Räume sind noch nicht geladen")
+    dev = next((d for d in home["devices"] if d["id"] == eid), None)
+    if dev is None:
+        raise HomeError(403, "Dieses Gerät ist nicht freigegeben")
+    kind = dev["kind"]
+    num_ok = isinstance(value, (int, float)) and not isinstance(value, bool) and value == value and abs(value) != float("inf")
+    domain, service, data = kind, "", {"entity_id": eid}
+    if kind in ("switch", "fan") and op == "power":
+        if not isinstance(value, bool):
+            raise HomeError(422, "true oder false erwartet")
+        service = "turn_on" if value else "turn_off"
+    elif kind == "media_player":
+        can = dev["can"]
+        if op == "power" and can["power"] and isinstance(value, bool):
+            service = "turn_on" if value else "turn_off"
+        elif op == "mute" and can["mute"] and isinstance(value, bool):
+            service, data["is_volume_muted"] = "volume_mute", value
+        elif op == "vol_step" and value in (-1, 1) and (can["step"] or can["vol"]):
+            if can["step"]:
+                service = "volume_up" if value > 0 else "volume_down"
+            else:
+                service, data["volume_level"] = "volume_set", round(min(1.0, max(0.0, (dev["vol"] or 0) + 0.05 * value)), 2)
+        elif op == "source" and isinstance(value, str) and value in dev["sources"]:
+            service, data["source"] = "select_source", value
+        elif op == "play_pause" and can["play"]:
+            service = "media_play_pause"
+        elif op in ("next", "previous") and can["skip"]:
+            service = "media_next_track" if op == "next" else "media_previous_track"
+        else:
+            raise HomeError(422, "Aktion für dieses Gerät nicht möglich")
+    elif kind == "select" and op == "option":
+        if not isinstance(value, str) or value not in dev["options"]:
+            raise HomeError(422, "Unbekannte Auswahl")
+        service, data["option"] = "select_option", value
+    elif kind in ("number", "climate") and op == "value":
+        if not num_ok:
+            raise HomeError(422, "Zahl erwartet")
+        if not dev["min"] <= value <= dev["max"]:
+            raise HomeError(422, f"Wert außerhalb von {dev['min']:g} bis {dev['max']:g}")
+        value = round(round(value / dev["step"]) * dev["step"], 3)
+        if kind == "number":
+            service, data["value"] = "set_value", value
+        else:
+            service, data["temperature"] = "set_temperature", value
+    elif kind == "scene" and op == "run":
+        service = "turn_on"
+    elif kind == "script" and op == "run":
+        service = "turn_on"
+    else:
+        raise HomeError(422, "Aktion für dieses Gerät nicht möglich")
+    log.info("Gerät: %s.%s %s", domain, service, eid)
+    try:
+        await ha.call_service(domain, service, data)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Gerät schalten fehlgeschlagen: %s", exc)
         raise HomeError(502, "Home Assistant hat den Befehl nicht angenommen") from exc
     return {"ok": True}

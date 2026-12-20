@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.22.0
+
+- **Geräte auf den Raumseiten:** Jeder Raum bekommt eine Karte „Geräte“ mit allem, was sich in Home Assistant im Raum steuern lässt. Fernseher und Lautsprecher: Ein/Aus, Quelle, Lautstärke, Stumm, Wiedergabe und Titelwechsel (nur was das Gerät kann). Dazu Schalter, Ventilatoren, Auswahlfelder, Zahlenwerte, Thermostate, Szenen und Skripte. Nicht erreichbare Geräte sowie Konfigurations- und Diagnose-Entitäten (Neustart, Firmware …) und der Kamin (hat seine eigene Karte) werden ausgeblendet; Geräte mit dem Label `no-dboard` bleiben versteckt.
+- Sicherheit: Der Server führt nur Aktionen aus, die zu einem angezeigten Gerät passen (zum Beispiel nur eine Quelle aus der Quellenliste, Zahlen nur in den Grenzen aus Home Assistant). Beliebige Dienstaufrufe gibt es weiterhin nicht.
+- Layout: Neue Karte „Geräte“ im Layout-Editor jedes Raums, die Standardlayouts berücksichtigen sie. Wurde ein Raum schon angepasst gespeichert, muss die Karte einmalig aus „Ausgeblendet“ hinzugefügt werden.
+
 ## 0.21.0
 
 - **Sonnenautomatik für die Rollos:** Neue Karte „Sonnenautomatik“ auf der Rollos-Seite. Alle Rollläden werden anhand der Sonnenhöhe automatisch geöffnet (morgens ab einer einstellbaren Höhe, optional nicht vor einer Uhrzeit) und geschlossen (abends unter einer einstellbaren Höhe). Mit Live-Sonnenstand, Anzeige der Schwellen, letzter Auslösung, Ausnahmen pro Rollo und Knöpfen „Jetzt alle öffnen/schließen“. Die Automatik ist standardmäßig aus, löst nur beim Überschreiten der Schwelle einmal aus und steuert nur Rollos aus der Rollo-Liste (keine Gruppen).

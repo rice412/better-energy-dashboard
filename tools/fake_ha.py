@@ -181,6 +181,8 @@ HOME_REG = {
         {"entity_id": "cover.wz_fenster", "area_id": "wohnzimmer", "labels": []}, {"entity_id": "cover.gb_fenster", "area_id": "gaste_bad", "labels": []},
         {"entity_id": "binary_sensor.ku_fenster", "area_id": "kueche", "labels": []}, {"entity_id": "sensor.gb_batt", "area_id": "gaste_bad", "labels": []},
         {"entity_id": "sensor.wz_temp", "area_id": "wohnzimmer", "labels": []}, {"entity_id": "light.wohnzimmer_dimmer_kaminlicht", "area_id": "wohnzimmer", "labels": []},
+        {"entity_id": "media_player.wz_tv", "area_id": "wohnzimmer", "labels": []}, {"entity_id": "switch.wz_ambilight", "area_id": "wohnzimmer", "labels": []},
+        {"entity_id": "select.wz_stimmung", "area_id": "wohnzimmer", "labels": []}, {"entity_id": "switch.wz_neustart", "area_id": "wohnzimmer", "labels": [], "entity_category": "config"},
     ],
 }
 for _s in (
@@ -197,6 +199,9 @@ for _s in (
     _st("automation.wohnzimmer_kaminsteuerung", "on"), _st("light.wohnzimmer_dimmer_kaminlicht", "off", friendly_name="Kaminlicht"),
     _st("input_datetime.kamin_start", "05:00:00"), _st("input_datetime.kamin_ende", "21:30:00"),
     _st("input_number.kamin_temp_ein", "22.0", "°C", min=10, max=30, step=0.5), _st("input_number.kamin_temp_aus", "23.5", "°C", min=10, max=30, step=0.5),
+    _st("media_player.wz_tv", "on", friendly_name="Wohnzimmer Fernseher", device_class="tv", source="HDMI 1", source_list=["Fernsehen", "HDMI 1", "HDMI 2"], volume_level=0.3, is_volume_muted=False, supported_features=155581),
+    _st("switch.wz_ambilight", "off", friendly_name="Wohnzimmer Ambilight"), _st("switch.wz_neustart", "off", friendly_name="Wohnzimmer Neustart"),
+    _st("select.wz_stimmung", "Hell", friendly_name="Wohnzimmer Stimmung", options=["Hell", "Film"]),
     _st("sun.sun", "above_horizon", elevation=12.4, azimuth=134.2, rising=True),
     _st("sensor.fake_vertretung", "2", friendly_name="Vertretungsplan", plan_date="Dienstag · 15. Dezember 2026", last_update="x", vertretungen=[
         {"stunde": "3-4", "fach": "Ge", "raum": "R 234", "info": "für Ge, Vertretung, Aufgaben erteilt"}, {"stunde": "7-8", "fach": "---", "raum": "", "info": "Sp fällt aus"}]),
