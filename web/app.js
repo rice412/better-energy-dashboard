@@ -13,6 +13,7 @@ import { autoHtml, wbAction, carAction } from './auto.js';
 import { raumHtml, fireplaceAction } from './raum.js';
 import { sonneAction } from './sonne.js';
 import { deviceAction } from './geraete.js';
+import { gateAction } from './tor.js';
 import { startHtml, listeHtml, listAction, schoolAck, kartePageHtml, homeData } from './start.js';
 import { syncMaps, mapAction } from './maps.js';
 import { kalenderHtml, calAction } from './kalender.js';
@@ -260,6 +261,7 @@ $view.addEventListener('click', (e) => {
   if (kind === 'cal') { calAction(ui, id); draw(); return; }
   if (kind === 'sch') { schoolAck(ui, ui.S).then(draw); return; }
   if (kind === 'dv') { deviceAction(ui, homeData(ui.S), id, a.dataset, draw); draw(); return; }
+  if (kind === 'gt') { gateAction(ui, homeData(ui.S), id, a.dataset, draw); draw(); return; }
   if (kind === 'sun') { sonneAction(ui, homeData(ui.S), id, a.dataset, draw); draw(); return; }
   if (kind === 'fp') { fireplaceAction(ui, ui.S, id, a.dataset, draw); draw(); return; }
   if (kind === 'lst') { listAction(ui, ui.S, id, a.dataset); draw(); return; }

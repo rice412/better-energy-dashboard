@@ -11,6 +11,11 @@ import { kalenderCard } from './kalender.js';
 // Daten aus S.home (Server), solange es die noch nicht gibt, Beispieldaten (DEMO_HOME).
 
 const ICONS = {
+  up: 'M6 15l6-6 6 6M6 20h12',
+  down: 'M6 9l6 6 6-6M6 4h12',
+  stop: 'M7 7h10v10H7z',
+  wind: 'M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7',
+  half: 'M4 6h16M4 12h16M4 18h16M4 12v6h16v-6',
   sofa: 'M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3M2 15v-2a2 2 0 0 1 4 0v2h12v-2a2 2 0 0 1 4 0v2M4 15v3M20 15v3',
   kitchen: 'M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-2 6 0 8v10',
   hanger: 'M12 8a2 2 0 1 0-2-2M12 8v2L3 17h18l-9-7z',

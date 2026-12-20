@@ -1168,3 +1168,39 @@ def test_raeume_umbenennen_und_ausblenden():
     for bad in ({"Küche": {"name": "x"}}, {"kueche": {"name": 5}}, {"kueche": {"hidden": "ja"}}, {"kueche": {"farbe": "rot"}}, []):
         with pytest.raises(ValueError):
             validate({"home": {"rooms": bad}})
+
+
+def test_garagentor_karte_und_steuerung():
+    """Tore (device_class garage/gate) bekommen eine eigene Karte; bedient werden nur dieses Tor und seine Tasten."""
+    import asyncio
+    import pytest
+    from app.home import HomeError, build, gate_act
+    reg, states = _home_fixture()
+    reg.areas["garage"] = {"area_id": "garage", "name": "Garage"}
+    reg.devices["dg"] = {"id": "dg", "area_id": "garage", "labels": []}
+    for e in ("cover.tor", "button.tor_vent", "button.tor_half", "button.tor_impulse"):
+        reg.entities[e] = {"entity_id": e, "device_id": "dg", "labels": []}
+    st = lambda e, s, **a: {"entity_id": e, "state": s, "attributes": a}  # noqa: E731
+    states.update({x["entity_id"]: x for x in [st("cover.tor", "closed", device_class="garage", current_position=0, friendly_name="Tor", supported_features=15),
+                                                st("button.tor_vent", "unknown"), st("button.tor_half", "unknown"), st("button.tor_impulse", "unknown")]})
+    cfg = {"home": {}, "system": {"control_enabled": True}}
+    g = build(states, reg, cfg)["gates"]
+    assert len(g) == 1 and g[0]["room"] == "garage" and g[0]["state"] == "closed" and g[0]["can"]["stop"] is True
+    assert [x["op"] for x in g[0]["extras"]] == ["half", "vent"]                 # Impuls-Taste wird nicht angeboten
+
+    class FakeHA:
+        def __init__(self):
+            self.states, self.calls = states, []
+        async def call_service(self, domain, service, data=None):
+            self.calls.append((domain, service, data["entity_id"]))
+    ha = FakeHA()
+    run = lambda op, eid="cover.tor": asyncio.run(gate_act(ha, reg, cfg, eid, op))  # noqa: E731
+    run("open"); run("close"); run("stop"); run("vent")
+    assert ha.calls == [("cover", "open_cover", "cover.tor"), ("cover", "close_cover", "cover.tor"), ("cover", "stop_cover", "cover.tor"), ("button", "press", "button.tor_vent")]
+    for eid, op in (("cover.fenster", "open"), ("cover.tor", "impulse"), ("cover.tor", "toggle"), ("cover.tor", "set_position"), (5, "open")):
+        with pytest.raises((HomeError, TypeError)):
+            run(op, eid)
+    assert len(ha.calls) == 4
+    cfg["system"]["control_enabled"] = False
+    with pytest.raises(HomeError):
+        run("open")

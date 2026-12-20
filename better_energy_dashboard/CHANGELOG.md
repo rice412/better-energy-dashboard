@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.29.0
+
+- **Garagentor-Ansicht:** Die Raumseite der Garage hat jetzt eine Karte „Garagentor“ mit einem animierten Tor. Die Tor-Segmente fahren beim Öffnen und Schließen sichtbar nach oben und unten, eine Warnlampe blinkt während der Fahrt, dahinter leuchtet es warm, sobald das Tor offen ist. Darunter stehen die Tasten Öffnen, Schließen und Stopp, dazu „Lüften“ und „Halb öffnen“, wenn das Gerät sie hat (zum Beispiel Hörmann-Bridge). Öffnen, Lüften und Halb öffnen verlangen einen zweiten Tipp innerhalb von 5 Sekunden, Schließen und Stopp gehen sofort. Es werden nur Tore (Geräteklasse Garage oder Tor) und ihre eigenen Tasten bedient.
+- Die Karte steht im Layout-Editor wie die anderen Raumkarten (verschieben, Größe, „Anordnen ▸“ für Name, Bild und Tasten) und ist in jedem Raum mit Tor verfügbar. Die Laufzeit der Animation ist geschätzt, wenn Home Assistant keine Zwischenposition meldet.
+
 ## 0.28.0
 
 - **Rollos: Ausnahmen getrennt für Öffnen und Schließen:** In der Ausnahmenliste der Sonnenautomatik hat jedes Rollo jetzt zwei Schalter, einen für „Öffnen“ und einen für „Schließen“. So kann ein Rollo zum Beispiel abends mitschließen, morgens aber geschlossen bleiben. Bisherige Ausnahmen gelten weiter für beide Richtungen, bis du einen Schalter änderst. Neue Einstellungen `sun_blinds.exclude_open` und `sun_blinds.exclude_close`.

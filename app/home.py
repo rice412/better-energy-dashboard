@@ -333,6 +333,7 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
         "map_tiles": (cfg.get("home") or {}).get("map_tiles") or "",
         "fireplace": _fireplace(states, cfg),
         "devices": _devices(states, reg, cfg, area_names, slugs),
+        "gates": _gates(states, reg, slugs),
         "counts": {
             "lights": sum(1 for x in lights if x["on"]),
             "covers": sum(1 for x in covers if x["pos"] > 0 and not x.get("group")),
@@ -537,6 +538,73 @@ async def act(ha: HAClient, reg: Registry, cfg: dict, op: str, ids: Any) -> dict
 
 
 _CLOCK_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+# --- Tore (Garagentor, Hoftor): eigene Karte mit Animation ---------------------------------------
+GATE_CLASSES = {"garage", "gate"}
+GATE_EXTRAS = {"vent": "Lüften", "half": "Halb öffnen"}  # Tasten desselben Geräts, z. B. Hörmann-Bridge: ..._vent, ..._half
+_GATE_STATES = {"open", "closed", "opening", "closing"}
+
+
+def _gates(states: dict[str, dict], reg: Registry, slugs: dict[str, str]) -> list[dict]:
+    out = []
+    for eid, st in sorted(states.items()):
+        if not eid.startswith("cover."):
+            continue
+        attrs = st.get("attributes") or {}
+        state = str(st.get("state"))
+        if attrs.get("device_class") not in GATE_CLASSES or isinstance(attrs.get("entity_id"), list) or reg.excluded(eid):
+            continue
+        aid = reg.area_of(eid)
+        feat = int(attrs.get("supported_features") or 0)
+        pos = _num(attrs.get("current_position"))
+        extras = []
+        dev = (reg.entities.get(eid) or {}).get("device_id")
+        if dev:
+            for beid, ent in reg.entities.items():
+                if beid.startswith("button.") and ent.get("device_id") == dev and not reg.excluded(beid) and (states.get(beid) or {}).get("state") not in (None, "unavailable"):
+                    key = beid.rsplit("_", 1)[-1]
+                    if key in GATE_EXTRAS:
+                        extras.append({"op": key, "label": GATE_EXTRAS[key]})
+        out.append({
+            "id": eid, "room": slugs.get(aid, "") if aid else "", "name": str(attrs.get("friendly_name") or eid),
+            "state": state if state in _GATE_STATES else "unknown", "available": state != "unavailable",
+            "pos": None if pos is None else int(max(0, min(100, pos))),
+            "can": {"stop": bool(feat & 8)},
+            "extras": sorted(extras, key=lambda x: x["op"]),
+        })
+    return out
+
+
+async def gate_act(ha: HAClient, reg: Registry, cfg: dict, eid: Any, op: Any) -> dict:
+    """Tor bedienen. Erlaubt sind nur Tore aus der Liste der Seite und nur öffnen, schließen, stoppen sowie ihre Tasten (Lüften, Halb)."""
+    if not cfg["system"].get("control_enabled", True):
+        raise HomeError(403, "Steuerung ist in den Einstellungen ausgeschaltet")
+    if not isinstance(eid, str) or not isinstance(op, str):
+        raise HomeError(422, "Tor und Aktion erwartet")
+    gates = {g["id"]: g for g in (build(ha.states, reg, cfg) or {}).get("gates", [])}
+    g = gates.get(eid)
+    if g is None:
+        raise HomeError(403, "Dieses Tor ist nicht freigegeben")
+    if not g["available"]:
+        raise HomeError(409, "In Home Assistant gerade nicht verfügbar")
+    if op in ("open", "close", "stop"):
+        domain, service, data = "cover", {"open": "open_cover", "close": "close_cover", "stop": "stop_cover"}[op], {"entity_id": eid}
+    elif op in GATE_EXTRAS and any(x["op"] == op for x in g["extras"]):
+        dev = (reg.entities.get(eid) or {}).get("device_id")
+        target = next((b for b, e in reg.entities.items() if b.startswith("button.") and e.get("device_id") == dev and b.rsplit("_", 1)[-1] == op), None)
+        if not target:
+            raise HomeError(403, "Diese Taste ist nicht freigegeben")
+        domain, service, data = "button", "press", {"entity_id": target}
+    else:
+        raise HomeError(422, "Unbekannte Aktion")
+    log.info("Tor: %s.%s %s", domain, service, data["entity_id"])
+    try:
+        await ha.call_service(domain, service, data)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Tor schalten fehlgeschlagen: %s", exc)
+        raise HomeError(502, "Home Assistant hat den Befehl nicht angenommen") from exc
+    return {"ok": True}
 
 
 async def fireplace_act(ha: HAClient, cfg: dict, key: str, value: Any) -> dict:

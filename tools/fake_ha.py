@@ -6,6 +6,7 @@ Dann:   HA_URL=http://127.0.0.1:8123 HA_TOKEN=test BED_CONFIG_DIR=/tmp/bedcfg \
 """
 from __future__ import annotations
 
+import asyncio
 import math
 import sys
 from datetime import datetime, timedelta, timezone
@@ -171,10 +172,10 @@ def _statistics(req: dict) -> dict:
 
 
 # Kleines Haus zum Testen der Raumstrategie: Bereiche, Geräte, Entitäten mit Labels.
-_AREAS = [("wohnzimmer", "Wohnzimmer"), ("kueche", "Küche"), ("gaste_bad", "Gäste Bad")]
+_AREAS = [("wohnzimmer", "Wohnzimmer"), ("kueche", "Küche"), ("gaste_bad", "Gäste Bad"), ("garage", "Garage")]
 HOME_REG = {
     "area_registry": [{"area_id": a, "name": n} for a, n in _AREAS],
-    "device_registry": [{"id": "d1", "area_id": "wohnzimmer", "labels": []}, {"id": "d2", "area_id": "kueche", "labels": ["no_dboard"]}],
+    "device_registry": [{"id": "d1", "area_id": "wohnzimmer", "labels": []}, {"id": "d2", "area_id": "kueche", "labels": ["no_dboard"]}, {"id": "d3", "area_id": "garage", "labels": []}],
     "entity_registry": [
         {"entity_id": "light.wz_decke", "device_id": "d1", "labels": []}, {"entity_id": "light.wz_stehlampe", "area_id": "wohnzimmer", "labels": []},
         {"entity_id": "light.ku_decke", "area_id": "kueche", "labels": []}, {"entity_id": "light.ku_versteckt", "device_id": "d2", "labels": []},
@@ -182,6 +183,8 @@ HOME_REG = {
         {"entity_id": "binary_sensor.ku_fenster", "area_id": "kueche", "labels": []}, {"entity_id": "sensor.gb_batt", "area_id": "gaste_bad", "labels": []},
         {"entity_id": "sensor.wz_temp", "area_id": "wohnzimmer", "labels": []}, {"entity_id": "light.wohnzimmer_dimmer_kaminlicht", "area_id": "wohnzimmer", "labels": []},
         {"entity_id": "media_player.wz_tv", "area_id": "wohnzimmer", "labels": []}, {"entity_id": "switch.wz_ambilight", "area_id": "wohnzimmer", "labels": []},
+        {"entity_id": "cover.garagentor", "device_id": "d3", "labels": []}, {"entity_id": "button.garagentor_vent", "device_id": "d3", "labels": []},
+        {"entity_id": "button.garagentor_half", "device_id": "d3", "labels": []}, {"entity_id": "button.garagentor_impulse", "device_id": "d3", "labels": []},
         {"entity_id": "select.wz_stimmung", "area_id": "wohnzimmer", "labels": []}, {"entity_id": "switch.wz_neustart", "area_id": "wohnzimmer", "labels": [], "entity_category": "config"},
     ],
 }
@@ -201,6 +204,9 @@ for _s in (
     _st("input_number.kamin_temp_ein", "22.0", "°C", min=10, max=30, step=0.5), _st("input_number.kamin_temp_aus", "23.5", "°C", min=10, max=30, step=0.5),
     _st("media_player.wz_tv", "on", friendly_name="Wohnzimmer Fernseher", device_class="tv", source="HDMI 1", source_list=["Fernsehen", "HDMI 1", "HDMI 2"], volume_level=0.3, is_volume_muted=False, supported_features=155581),
     _st("switch.wz_ambilight", "off", friendly_name="Wohnzimmer Ambilight"), _st("switch.wz_neustart", "off", friendly_name="Wohnzimmer Neustart"),
+    _st("cover.garagentor", "closed", friendly_name="Garagentor", device_class="garage", current_position=0, supported_features=15),
+    _st("button.garagentor_vent", "unknown", friendly_name="Garagentor Lüften"), _st("button.garagentor_half", "unknown", friendly_name="Garagentor Halb"),
+    _st("button.garagentor_impulse", "unknown", friendly_name="Garagentor Impuls"),
     _st("select.wz_stimmung", "Hell", friendly_name="Wohnzimmer Stimmung", options=["Hell", "Film"]),
     _st("sun.sun", "above_horizon", elevation=12.4, azimuth=134.2, rising=True),
     _st("sensor.fake_vertretung", "2", friendly_name="Vertretungsplan", plan_date="Dienstag · 15. Dezember 2026", last_update="x", vertretungen=[
@@ -239,7 +245,16 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
                     svc = data["service"]
                     new = {"turn_on": "on", "turn_off": "off", "open_cover": "open", "close_cover": "closed"}.get(svc) or str(sd.get("value", sd.get("option", sd.get("time"))))
                     STATES[eid]["state"] = new
-                    if svc in ("open_cover", "close_cover"):
+                    if svc in ("open_cover", "close_cover") and STATES[eid]["attributes"].get("device_class") == "garage":
+                        # Tor fährt erst (opening/closing) und ist nach 8 Sekunden am Ziel
+                        STATES[eid]["state"] = "opening" if svc == "open_cover" else "closing"
+                        async def _arrive(e=eid, st=new, pos=100 if svc == "open_cover" else 0):
+                            await asyncio.sleep(8)
+                            STATES[e]["state"], STATES[e]["attributes"]["current_position"] = st, pos
+                            for sid_ in subs:
+                                await ws.send_json({"id": sid_, "type": "event", "event": {"event_type": "state_changed", "data": {"entity_id": e, "new_state": STATES[e]}}})
+                        asyncio.ensure_future(_arrive())
+                    elif svc in ("open_cover", "close_cover"):
                         STATES[eid]["attributes"]["current_position"] = 100 if svc == "open_cover" else 0
                     for sid in subs:
                         await ws.send_json({"id": sid, "type": "event", "event": {"event_type": "state_changed", "data": {"entity_id": eid, "new_state": STATES[eid]}}})

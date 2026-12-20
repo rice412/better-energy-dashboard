@@ -131,3 +131,7 @@ DEMO_HOME.devices = [
   { id: 'number.demo_helligkeit', room: 'wohnzimmer', name: 'Displayhelligkeit', kind: 'number', v: 60, min: 0, max: 100, step: 10, unit: '%' },
   { id: 'scene.demo_film', room: 'wohnzimmer', name: 'Filmabend', kind: 'scene' },
 ];
+
+DEMO_HOME.gates = [
+  { id: 'cover.demo_garagentor', room: 'garage', name: 'Garagentor', state: 'closed', available: true, pos: 0, can: { stop: true }, extras: [{ op: 'vent', label: 'Lüften' }, { op: 'half', label: 'Halb öffnen' }] },
+];
