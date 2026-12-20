@@ -1068,3 +1068,29 @@ def test_raumtemperatur_fester_sensor():
     for bad in ({"Küche": "sensor.x"}, {"kueche": "light.x"}, {"kueche": 5}, []):
         with pytest.raises(ValueError):
             validate({"home": {"room_temp": bad}})
+
+
+def test_raumsensoren_ohne_technik_und_fernseher_ohne_duplikate():
+    """CPU-/Server-Temperaturen zählen nicht zur Raumtemperatur; Fernseher erscheinen je Raum nur einmal."""
+    from app import home
+    from app.home import Registry
+    reg = Registry()
+    ents = ["sensor.bu_wand_temp", "sensor.bu_jarvis_cpu_temperature", "sensor.bu_diag_temp", "sensor.bu_wand_hum", "media_player.kz_tv", "media_player.kz_tv_cast",
+            "media_player.kz_echo", "media_player.kz_mirror"]
+    reg.load([{"area_id": "kinderzimmer", "name": "Kinderzimmer"}, {"area_id": "buero", "name": "Büro"}], [],
+             [{"entity_id": e, "area_id": "buero" if e.startswith("sensor") else "kinderzimmer", "labels": [], **({"entity_category": "diagnostic"} if e == "sensor.bu_diag_temp" else {})} for e in ents])
+    st = lambda e, s, **a: {"entity_id": e, "state": s, "attributes": a}  # noqa: E731
+    states = {s["entity_id"]: s for s in [
+        st("sensor.bu_wand_temp", "20.4", device_class="temperature", friendly_name="Büro Wand Temperatur"),
+        st("sensor.bu_jarvis_cpu_temperature", "34", device_class="temperature", friendly_name="Büro Jarvis CPU temperature"),
+        st("sensor.bu_diag_temp", "40", device_class="temperature", friendly_name="Büro Diagnose"),
+        st("sensor.bu_wand_hum", "68", device_class="humidity"),
+        st("media_player.kz_tv", "off", device_class="tv", friendly_name="Kinderzimmer TV"),
+        st("media_player.kz_tv_cast", "idle", friendly_name="Kinderzimmer TV"),
+        st("media_player.kz_echo", "idle", device_class="speaker", friendly_name="Kinderzimmer Echo"),
+        st("media_player.kz_mirror", "idle", mass_player_type="player", friendly_name="Kinderzimmer Fernseher"),
+    ]}
+    h = home.build(states, reg, {"home": {}})
+    bu = next(r for r in h["rooms"] if r["slug"] == "buero")
+    assert bu["temp"] == 20.4 and bu["hum"] == 68
+    assert sorted(d["id"] for d in h["devices"]) == ["media_player.kz_echo", "media_player.kz_tv"]

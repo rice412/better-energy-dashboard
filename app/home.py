@@ -106,6 +106,17 @@ async def run(ha: HAClient, reg: Registry) -> None:
 ROOM_TEMP_DEFAULTS: dict[str, str] = {"wohnzimmer": "sensor.wohnzimmer_blu_ht_temperature"}
 
 
+# Sensoren, die zwar „Temperatur“ heißen, aber nichts über die Raumluft sagen (Prozessor, Server, Ofen, Heizung …)
+_NOT_AMBIENT = re.compile(r"cpu|radio|server|gateway|unraid|boiler|rauch|schacht|akku|batter|inverter|wechselricht|boost|gpu|ssd|nvme|disk|prozessor|vorlauf|rücklauf|ruecklauf|kessel|abgas|motor", re.I)
+
+
+def _ambient(eid: str, st: dict, reg: Registry) -> bool:
+    """Misst der Sensor die Raumluft? Diagnose-Entitäten und technische Temperaturen zählen nicht."""
+    if (reg.entities.get(eid) or {}).get("entity_category"):
+        return False
+    return not _NOT_AMBIENT.search(f"{eid} {(st.get('attributes') or {}).get('friendly_name') or ''}")
+
+
 def _num(v: Any) -> float | None:
     try:
         f = float(v)
@@ -267,11 +278,11 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
             pct = _num(state)
             if pct is not None:
                 batteries.append({"id": eid, "room": room, "name": _name(st, aname), "pct": int(round(pct))})
-        elif domain == "sensor" and dc == "temperature" and aid:
+        elif domain == "sensor" and dc == "temperature" and aid and _ambient(eid, st, reg):
             t = _num(state)
             if t is not None and -40 < t < 60 and attrs.get("unit_of_measurement") in ("°C", None):
                 rooms[aid]["temps"].append(t)
-        elif domain == "sensor" and dc == "humidity" and aid:
+        elif domain == "sensor" and dc == "humidity" and aid and _ambient(eid, st, reg):
             h = _num(state)
             if h is not None and 0 <= h <= 100:
                 rooms[aid]["hums"].append(h)
@@ -413,7 +424,7 @@ def _device(eid: str, st: dict, room: str, aname: str) -> dict | None:
         vol = _num(attrs.get("volume_level"))
         sources = [str(x) for x in (attrs.get("source_list") or [])][:40] if isinstance(attrs.get("source_list"), list) else []
         title = " – ".join(str(attrs[k]) for k in ("media_artist", "media_title") if attrs.get(k))
-        return {**base, "tv": attrs.get("device_class") == "tv", "on": state not in ("off", "standby"), "playing": state == "playing",
+        return {**base, "mirror": bool(attrs.get("mass_player_type")), "tv": attrs.get("device_class") == "tv", "on": state not in ("off", "standby"), "playing": state == "playing",
                 "state": state, "title": title, "source": str(attrs.get("source") or ""), "sources": sources if has["source"] else [],
                 "vol": None if vol is None else round(vol, 2), "muted": bool(attrs.get("is_volume_muted")),
                 "can": {"power": has["on"] or has["off"], "step": has["vol_step"], "vol": has["vol_set"], "mute": has["mute"],
@@ -461,7 +472,13 @@ def _devices(states: dict[str, dict], reg: Registry, cfg: dict, area_names: dict
             out.append(d)
         if len(out) >= MAX_DEVICES:
             break
-    return out
+    # Ein Fernseher taucht in HA oft mehrfach auf (Music-Assistant-Spiegel, Cast, zweite Integration). Gibt es im Raum einen echten
+    # Fernseher (device_class tv), bleiben nur er und Geräte mit anderem Namen übrig.
+    tvs: dict[str, set[str]] = {}
+    for d in out:
+        if d["kind"] == "media_player" and d["tv"]:
+            tvs.setdefault(d["room"], set()).add(d["name"].lower())
+    return [d for d in out if not (d["kind"] == "media_player" and not d["tv"] and d["room"] in tvs and (d["mirror"] or d["name"].lower() in tvs[d["room"]]))]
 
 
 class HomeError(Exception):
