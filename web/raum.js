@@ -1,8 +1,9 @@
 import { esc, fmt } from './util.js';
-import { layoutFor, gridHtml, setFireplaceRoom } from './layout.js';
+import { layoutFor, gridHtml, setFireplaceRoom, setDeviceRooms } from './layout.js';
 import { ico, card, homeData, roomBar } from './start.js';
+import { geraeteCard } from './geraete.js';
 
-// Raumseite: Klima, Lichter, Rollos und (im Wohnzimmer) der Kamin samt Kaminsteuerung.
+// Raumseite: Klima, Lichter, Rollos, Geräte (Fernseher, Schalter …) und (im Wohnzimmer) der Kamin samt Kaminsteuerung.
 // Die Karten liegen im Layout-Raster (Seite "raum") und sind im Layout-Editor änderbar.
 
 const num = (v, d = 1) => (v == null ? '–' : fmt(v, d));
@@ -114,7 +115,7 @@ function tempBar(f) {
 <div class="rm-tbl"><span>${lo} °</span><span>${t == null ? '' : `jetzt ${num(t)} °C`}</span><span>${hi} °</span></div><div class="rm-tbm">${esc(msg)}</div></div>`;
 }
 
-const CARDS = { klima, lichter, rollos, kamin };
+const CARDS = { klima, lichter, rollos, kamin, geraete: geraeteCard };
 
 export function raumHtml(slug, S, ui, profile = 'tablet') {
   const D = homeData(S);
@@ -127,6 +128,7 @@ export function raumHtml(slug, S, ui, profile = 'tablet') {
   // Kamin-Karten nur im Raum des Kamins; sonst bleibt die Stelle leer.
   const here = D.fireplace && D.fireplace.room === room.slug;
   setFireplaceRoom(D.fireplace?.room);
+  setDeviceRooms(D.devices);
   const grid = gridHtml(profile, layoutFor(profile, `raum-${room.slug}`), (id) => {
     if (id === 'kamin') return here ? kamin(S, D, ui) : '';
     return CARDS[id](D, room, ui);

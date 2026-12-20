@@ -983,3 +983,71 @@ def test_sonnenautomatik_bedingungen_und_einstellungen(monkeypatch):
     for bad in ({"open_elevation": 99}, {"enabled": "ja"}, {"open_not_before": "7:00"}, {"exclude": ["light.x"]}, {"exclude": "cover.a"}, {"unbekannt": 1}):
         with pytest.raises(ValueError):
             validate({"sun_blinds": bad})
+
+
+def test_raum_geraete_liste_und_steuerung():
+    """Geräte im Raum (Fernseher, Schalter …): nur sichtbare, passende Aktionen, sonst nichts."""
+    import asyncio
+    from app import home
+    from app.home import Registry
+    reg = Registry()
+    reg.load(
+        [{"area_id": "wohnzimmer", "name": "Wohnzimmer"}],
+        [{"id": "ofen", "area_id": "wohnzimmer", "labels": []}],
+        [{"entity_id": e, "area_id": "wohnzimmer", "labels": []} for e in (
+            "media_player.tv", "switch.ambilight", "select.stimmung", "number.hell", "scene.film", "script.aus", "switch.nicht_da", "light.l")]
+        + [{"entity_id": "switch.neustart", "area_id": "wohnzimmer", "labels": [], "entity_category": "config"},
+           {"entity_id": "switch.aduro_h3_power", "device_id": "ofen", "labels": []}, {"entity_id": "switch.ofen_extra", "device_id": "ofen", "labels": []},
+           {"entity_id": "switch.versteckt", "area_id": "wohnzimmer", "labels": ["no_dboard"]}],
+    )
+    st = lambda e, s, **a: {"entity_id": e, "state": s, "attributes": a}  # noqa: E731
+    states = {s["entity_id"]: s for s in [
+        st("media_player.tv", "on", device_class="tv", friendly_name="Wohnzimmer Fernseher", source="HDMI 1", source_list=["HDMI 1", "HDMI 2"], volume_level=0.3, supported_features=155581),
+        st("switch.ambilight", "off"), st("switch.neustart", "off"), st("switch.aduro_h3_power", "off"), st("switch.ofen_extra", "off"), st("switch.versteckt", "on"),
+        st("switch.nicht_da", "unavailable"), st("select.stimmung", "Hell", options=["Hell", "Film"]), st("number.hell", "50", min=0, max=100, step=10),
+        st("scene.film", "unknown"), st("script.aus", "off"), st("light.l", "on"),
+    ]}
+
+    class FakeHA:
+        def __init__(self):
+            self.states, self.calls = states, []
+
+        async def call_service(self, domain, service, data=None):
+            self.calls.append((domain, service, data))
+
+    cfg = {"system": {"control_enabled": True}, "home": {}}
+    h = home.build(states, reg, cfg)
+    ids = {d["id"] for d in h["devices"]}
+    assert ids == {"media_player.tv", "switch.ambilight", "select.stimmung", "number.hell", "scene.film", "script.aus"}   # Konfiguration, Kamin, versteckt, nicht erreichbar fehlen
+    tv = next(d for d in h["devices"] if d["id"] == "media_player.tv")
+    assert tv["tv"] and tv["on"] and tv["sources"] == ["HDMI 1", "HDMI 2"] and tv["can"]["step"] and tv["can"]["power"]
+    ha = FakeHA()
+    run = lambda i, o, v=None: asyncio.run(home.device_act(ha, reg, cfg, i, o, v))  # noqa: E731
+    run("media_player.tv", "power", False)
+    run("media_player.tv", "vol_step", 1)
+    run("media_player.tv", "source", "HDMI 2")
+    run("switch.ambilight", "power", True)
+    run("select.stimmung", "option", "Film")
+    run("number.hell", "value", 63)
+    run("scene.film", "run")
+    assert ha.calls == [
+        ("media_player", "turn_off", {"entity_id": "media_player.tv"}),
+        ("media_player", "volume_up", {"entity_id": "media_player.tv"}),
+        ("media_player", "select_source", {"entity_id": "media_player.tv", "source": "HDMI 2"}),
+        ("switch", "turn_on", {"entity_id": "switch.ambilight"}),
+        ("select", "select_option", {"entity_id": "select.stimmung", "option": "Film"}),
+        ("number", "set_value", {"entity_id": "number.hell", "value": 60}),
+        ("scene", "turn_on", {"entity_id": "scene.film"}),
+    ]
+    n = len(ha.calls)
+    bad = [("switch.neustart", "power", True), ("switch.aduro_h3_power", "power", True), ("light.l", "power", False), ("switch.nicht_da", "power", True),
+           ("media_player.tv", "source", "HDMI 9"), ("media_player.tv", "vol_step", 5), ("media_player.tv", "mute", "ja"), ("select.stimmung", "option", "Nacht"),
+           ("number.hell", "value", 500), ("number.hell", "value", True), ("switch.ambilight", "value", 1), ("scene.film", "power", True),
+           (["switch.ambilight"], "power", True), ("switch.ambilight", 1, True)]
+    for i, o, v in bad:
+        with pytest.raises(home.HomeError):
+            run(i, o, v)
+    assert len(ha.calls) == n
+    cfg["system"]["control_enabled"] = False
+    with pytest.raises(home.HomeError):
+        run("switch.ambilight", "power", False)

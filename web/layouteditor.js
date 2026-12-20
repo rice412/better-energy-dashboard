@@ -1,7 +1,7 @@
 // Layout-Editor: Karten je Seite und Gerät verschieben, in der Größe ändern, ausblenden und wieder einblenden.
 // Gespeichert wird in settings.yaml (display.layout). Der Server prüft alles noch einmal.
 import { esc } from './util.js';
-import { LAYOUT_PAGES, SUB, cardPx, defaultFor, fineGeom, hasCustom, isRoomPage, layoutFor, roomPages, setCustomLayout, setFireplaceRoom } from './layout.js';
+import { LAYOUT_PAGES, SUB, cardPx, defaultFor, fineGeom, hasCustom, isRoomPage, layoutFor, roomPages, setCustomLayout, setDeviceRooms, setFireplaceRoom } from './layout.js';
 import { homeData } from './start.js';
 import { INNER, INNER_COLS, INNER_ROWS, hasCustomInner, innerArea, innerKeyFor, innerLayout, setCustomInner } from './inner.js';
 import { FLOW_COLS, FLOW_DEFAULT, FLOW_NODES, FLOW_ROWS, flowGridHtml, flowPaths, flowNodes, flowShape, hasCustomFlow, setCustomFlow } from './flow.js';
@@ -10,7 +10,7 @@ const PHONE_MAX_ROWS = 60 * SUB;
 const SWAP_MS = 380; // so lange ruhig über einer anderen Karte halten, dann tauschen beide die Plätze
 
 const pageInfo = (id, rooms = []) => LAYOUT_PAGES.find((p) => p[0] === id) || roomPages(rooms).find((p) => p[0] === id) || LAYOUT_PAGES[0];
-const roomsOf = (ui) => { const D = ui.S ? homeData(ui.S) : null; setFireplaceRoom(D?.fireplace?.room); return D?.rooms || []; };
+const roomsOf = (ui) => { const D = ui.S ? homeData(ui.S) : null; setFireplaceRoom(D?.fireplace?.room); setDeviceRooms(D?.devices); return D?.rooms || []; };
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
 function state(ui) {

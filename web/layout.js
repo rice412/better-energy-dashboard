@@ -127,6 +127,11 @@ const COARSE_LAYOUT = {
       { id: 'kamin', x: 8, y: 1, w: 5, h: 8 },
     ],
     'raum-ohne-kamin': [{ id: 'klima', x: 1, y: 1, w: 12, h: 2 }, { id: 'lichter', x: 1, y: 3, w: 6, h: 6 }, { id: 'rollos', x: 7, y: 3, w: 6, h: 6 }],
+    'raum-kamin-geraete': [
+      { id: 'klima', x: 1, y: 1, w: 4, h: 2 }, { id: 'lichter', x: 1, y: 3, w: 4, h: 6 }, { id: 'geraete', x: 5, y: 1, w: 4, h: 5 },
+      { id: 'rollos', x: 5, y: 6, w: 4, h: 3 }, { id: 'kamin', x: 9, y: 1, w: 4, h: 8 },
+    ],
+    'raum-geraete': [{ id: 'klima', x: 1, y: 1, w: 12, h: 2 }, { id: 'lichter', x: 1, y: 3, w: 4, h: 6 }, { id: 'rollos', x: 5, y: 3, w: 4, h: 6 }, { id: 'geraete', x: 9, y: 3, w: 4, h: 6 }],
     'liste-lichter': [{ id: 'an', x: 1, y: 1, w: 6, h: 8 }, { id: 'aus', x: 7, y: 1, w: 6, h: 8 }],
     'liste-rollos': [{ id: 'gruppen', x: 1, y: 1, w: 12, h: 1 }, { id: 'offen', x: 1, y: 2, w: 4, h: 7 }, { id: 'zu', x: 5, y: 2, w: 4, h: 7 }, { id: 'steuerung', x: 9, y: 2, w: 4, h: 7 }],
     'liste-sicherheit': [{ id: 'unsicher', x: 1, y: 1, w: 6, h: 8 }, { id: 'sicher', x: 7, y: 1, w: 6, h: 8 }],
@@ -195,6 +200,11 @@ const COARSE_LAYOUT = {
       { id: 'lichter', x: 1, y: 17, w: 4, h: 5 }, { id: 'rollos', x: 1, y: 22, w: 4, h: 5 },
     ],
     'raum-ohne-kamin': [{ id: 'klima', x: 1, y: 1, w: 4, h: 2 }, { id: 'lichter', x: 1, y: 3, w: 4, h: 5 }, { id: 'rollos', x: 1, y: 8, w: 4, h: 5 }],
+    'raum-kamin-geraete': [
+      { id: 'klima', x: 1, y: 1, w: 4, h: 2 }, { id: 'geraete', x: 1, y: 3, w: 4, h: 9 }, { id: 'kamin', x: 1, y: 12, w: 4, h: 14 },
+      { id: 'lichter', x: 1, y: 26, w: 4, h: 5 }, { id: 'rollos', x: 1, y: 31, w: 4, h: 5 },
+    ],
+    'raum-geraete': [{ id: 'klima', x: 1, y: 1, w: 4, h: 2 }, { id: 'geraete', x: 1, y: 3, w: 4, h: 9 }, { id: 'lichter', x: 1, y: 12, w: 4, h: 5 }, { id: 'rollos', x: 1, y: 17, w: 4, h: 5 }],
     'liste-lichter': [{ id: 'an', x: 1, y: 1, w: 4, h: 6 }, { id: 'aus', x: 1, y: 7, w: 4, h: 6 }],
     'liste-rollos': [{ id: 'gruppen', x: 1, y: 1, w: 4, h: 2 }, { id: 'steuerung', x: 1, y: 3, w: 4, h: 9 }, { id: 'offen', x: 1, y: 12, w: 4, h: 6 }, { id: 'zu', x: 1, y: 18, w: 4, h: 5 }],
     'liste-sicherheit': [{ id: 'unsicher', x: 1, y: 1, w: 4, h: 5 }, { id: 'sicher', x: 1, y: 6, w: 4, h: 6 }],
@@ -221,11 +231,14 @@ export function setCustomLayout(v) { custom = v && typeof v === 'object' ? v : {
 export const isRoomPage = (page) => /^raum-[a-z0-9-]+$/.test(String(page));
 let fireRoom = null;
 export function setFireplaceRoom(slug) { fireRoom = slug || null; }
-export const ROOM_CARDS = { klima: 'Klima', lichter: 'Lichter', rollos: 'Rollos', kamin: 'Kamin mit Kaminsteuerung' };
+let deviceRooms = new Set();
+export function setDeviceRooms(devices) { deviceRooms = new Set((devices || []).map((d) => d.room)); }
+export const ROOM_CARDS = { klima: 'Klima', lichter: 'Lichter', rollos: 'Rollos', geraete: 'Geräte (Fernseher, Schalter …)', kamin: 'Kamin mit Kaminsteuerung' };
 /** Seiten für Räume im Layout-Editor: [id, Name, Karten]. */
 export const roomPages = (rooms) => (rooms || []).map((r) => {
   const cards = { ...ROOM_CARDS };
   if (!fireRoom || fireRoom !== r.slug) delete cards.kamin;
+  if (!deviceRooms.has(r.slug)) delete cards.geraete;
   return [`raum-${r.slug}`, r.name, cards];
 });
 
@@ -233,7 +246,8 @@ export const roomPages = (rooms) => (rooms || []).map((r) => {
 export function defaultFor(profile, page) {
   if (isRoomPage(page)) {
     const slug = String(page).slice(5);
-    return DEFAULT_LAYOUT[profile][slug === fireRoom ? 'raum' : 'raum-ohne-kamin'];
+    const fire = slug === fireRoom, dev = deviceRooms.has(slug);
+    return DEFAULT_LAYOUT[profile][fire ? (dev ? 'raum-kamin-geraete' : 'raum') : (dev ? 'raum-geraete' : 'raum-ohne-kamin')];
   }
   return DEFAULT_LAYOUT[profile][page];
 }

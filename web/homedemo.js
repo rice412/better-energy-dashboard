@@ -122,3 +122,12 @@ DEMO_HOME.sun_blinds = {
   sun: { elevation: 12.4, azimuth: 134, rising: true, next_rising: null, next_setting: null },
   open_now: true, close_now: false, last: { open: { at: Math.floor(Date.now() / 1000) - 3 * 3600, count: 18 } }, error: '',
 };
+
+DEMO_HOME.devices = [
+  { id: 'media_player.demo_tv', room: 'wohnzimmer', name: 'Fernseher', kind: 'media_player', tv: true, on: true, playing: false, state: 'on', title: '', source: 'HDMI 1', sources: ['Fernsehen', 'HDMI 1', 'HDMI 2', 'HDMI 3'], vol: 0.25, muted: false, can: { power: true, step: true, vol: true, mute: true, play: true, skip: false } },
+  { id: 'media_player.demo_soundbar', room: 'wohnzimmer', name: 'Soundbar', kind: 'media_player', tv: false, on: true, playing: true, state: 'playing', title: 'Beispielband – Beispiellied', source: '', sources: [], vol: 0.4, muted: false, can: { power: false, step: false, vol: true, mute: true, play: true, skip: true } },
+  { id: 'switch.demo_ambilight', room: 'wohnzimmer', name: 'Ambilight + Hue', kind: 'switch', on: false },
+  { id: 'select.demo_szene', room: 'wohnzimmer', name: 'Lichtstimmung', kind: 'select', value: 'Gemütlich', options: ['Gemütlich', 'Hell', 'Film'] },
+  { id: 'number.demo_helligkeit', room: 'wohnzimmer', name: 'Displayhelligkeit', kind: 'number', v: 60, min: 0, max: 100, step: 10, unit: '%' },
+  { id: 'scene.demo_film', room: 'wohnzimmer', name: 'Filmabend', kind: 'scene' },
+];

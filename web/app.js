@@ -12,6 +12,7 @@ import { setCustomFlow } from './flow.js';
 import { autoHtml, wbAction, carAction } from './auto.js';
 import { raumHtml, fireplaceAction } from './raum.js';
 import { sonneAction } from './sonne.js';
+import { deviceAction } from './geraete.js';
 import { startHtml, listeHtml, listAction, schoolAck, kartePageHtml, homeData } from './start.js';
 import { syncMaps, mapAction } from './maps.js';
 import { kalenderHtml, calAction } from './kalender.js';
@@ -235,6 +236,8 @@ const release = () => {
 $view.addEventListener('pointerup', release);
 $view.addEventListener('pointercancel', () => { held = null; });
 $view.addEventListener('change', (e) => {
+  const dv = e.target.closest?.('[data-dvsel]');
+  if (dv) { deviceAction(ui, homeData(ui.S), 'option', { id: dv.dataset.dvsel, val: dv.value }, draw); draw(); return; }
   const st = e.target.closest?.('[data-suntime]');
   if (st && /^(\d\d:\d\d)?$/.test(st.value)) { sonneAction(ui, homeData(ui.S), st.dataset.suntime, { val: st.value }, draw); draw(); return; }
   const t = e.target.closest?.('[data-fptime]');
@@ -256,6 +259,7 @@ $view.addEventListener('click', (e) => {
   if (kind === 'map') { mapAction(id); return; }
   if (kind === 'cal') { calAction(ui, id); draw(); return; }
   if (kind === 'sch') { schoolAck(ui, ui.S).then(draw); return; }
+  if (kind === 'dv') { deviceAction(ui, homeData(ui.S), id, a.dataset, draw); draw(); return; }
   if (kind === 'sun') { sonneAction(ui, homeData(ui.S), id, a.dataset, draw); draw(); return; }
   if (kind === 'fp') { fireplaceAction(ui, ui.S, id, a.dataset, draw); draw(); return; }
   if (kind === 'lst') { listAction(ui, ui.S, id, a.dataset); draw(); return; }
