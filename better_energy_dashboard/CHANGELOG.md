@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.21.0
+
+- **Sonnenautomatik für die Rollos:** Neue Karte „Sonnenautomatik“ auf der Rollos-Seite. Alle Rollläden werden anhand der Sonnenhöhe automatisch geöffnet (morgens ab einer einstellbaren Höhe, optional nicht vor einer Uhrzeit) und geschlossen (abends unter einer einstellbaren Höhe). Mit Live-Sonnenstand, Anzeige der Schwellen, letzter Auslösung, Ausnahmen pro Rollo und Knöpfen „Jetzt alle öffnen/schließen“. Die Automatik ist standardmäßig aus, löst nur beim Überschreiten der Schwelle einmal aus und steuert nur Rollos aus der Rollo-Liste (keine Gruppen).
+- Neuer Knopf „Alle öffnen“ in der Rollos-Liste.
+- Layout: Die neue Karte heißt im Editor „Sonnenautomatik“. Wurde die Seite „Liste · Rollos“ bereits angepasst gespeichert, muss die Karte einmalig aus „Ausgeblendet“ hinzugefügt werden.
+
 ## 0.20.2
 
 - **Jeder Raum im Layout-Editor:** Unter „Räume“ gibt es für jeden Raum eine eigene Seite (Wohnzimmer, Küche, …), die einzeln angeordnet, vergrößert, getauscht und ausgeblendet werden kann, für Tablet und Smartphone. Neue Räume aus Home Assistant erscheinen dort automatisch. Räume ohne Kamin haben ein eigenes Standardlayout ohne Lücke. Gespeicherte Layouts bleiben beim Update erhalten.

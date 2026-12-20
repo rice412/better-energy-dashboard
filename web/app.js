@@ -11,6 +11,7 @@ import { setCustomInner } from './inner.js';
 import { setCustomFlow } from './flow.js';
 import { autoHtml, wbAction, carAction } from './auto.js';
 import { raumHtml, fireplaceAction } from './raum.js';
+import { sonneAction } from './sonne.js';
 import { startHtml, listeHtml, listAction, schoolAck, kartePageHtml, homeData } from './start.js';
 import { syncMaps, mapAction } from './maps.js';
 import { kalenderHtml, calAction } from './kalender.js';
@@ -120,7 +121,7 @@ function viewHtml(cur) {
   }
   if (cur === 'start') return startHtml(ui.S, ui.H, ui, phone ? 'phone' : 'tablet');
   if (cur === 'raum') return raumHtml(roomSlug(), ui.S, ui, phone ? 'phone' : 'tablet');
-  if (cur === 'liste') return listeHtml(listKind(), ui.S, phone ? 'phone' : 'tablet');
+  if (cur === 'liste') return listeHtml(listKind(), ui.S, phone ? 'phone' : 'tablet', ui);
   if (cur === 'karte') return kartePageHtml(karteId(), ui.S);
   if (cur === 'kalender') return kalenderHtml(homeData(ui.S), ui, phone ? 'phone' : 'tablet');
   if (cur === 'uebersicht') return overviewHtml(ui.S, ui.H, ui, phone ? 'phone' : 'tablet');
@@ -234,6 +235,8 @@ const release = () => {
 $view.addEventListener('pointerup', release);
 $view.addEventListener('pointercancel', () => { held = null; });
 $view.addEventListener('change', (e) => {
+  const st = e.target.closest?.('[data-suntime]');
+  if (st && /^(\d\d:\d\d)?$/.test(st.value)) { sonneAction(ui, homeData(ui.S), st.dataset.suntime, { val: st.value }, draw); draw(); return; }
   const t = e.target.closest?.('[data-fptime]');
   if (!t || !/^\d\d:\d\d$/.test(t.value)) return;
   fireplaceAction(ui, ui.S, t.dataset.fptime, { val: t.value }, draw);
@@ -253,6 +256,7 @@ $view.addEventListener('click', (e) => {
   if (kind === 'map') { mapAction(id); return; }
   if (kind === 'cal') { calAction(ui, id); draw(); return; }
   if (kind === 'sch') { schoolAck(ui, ui.S).then(draw); return; }
+  if (kind === 'sun') { sonneAction(ui, homeData(ui.S), id, a.dataset, draw); draw(); return; }
   if (kind === 'fp') { fireplaceAction(ui, ui.S, id, a.dataset, draw); draw(); return; }
   if (kind === 'lst') { listAction(ui, ui.S, id, a.dataset); draw(); return; }
   if (kind === 'ww') { autoAction(ui, ui.S, id, a.dataset, sendWw); draw(); return; }
