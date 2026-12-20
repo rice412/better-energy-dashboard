@@ -38,7 +38,7 @@ DEFAULTS: dict[str, Any] = {
         "grid_v": 2,
     },
     # Startseite: je Person Kürzel und Farbe ({person.xyz: {initials, color}}), Schwelle für "Batterie schwach".
-    "home": {"persons": {}, "battery_low": 20, "school": {}, "fuel": {}, "calendars": [], "map_tiles": "", "fireplace": {}},
+    "home": {"persons": {}, "battery_low": 20, "school": {}, "fuel": {}, "calendars": [], "map_tiles": "", "fireplace": {}, "room_temp": {}},
     "system": {
         "pv_kwp": 11.1,
         # false = die App zeigt nur an und schaltet nichts
@@ -532,6 +532,15 @@ def validate(patch: Any) -> dict:
                             raise ValueError(f"home.fireplace.{k}: ungültige Entity-ID")
                         fp[k] = v
                     clean[key] = fp
+                elif key == "room_temp":
+                    # fester Temperatursensor je Raum: {raum-slug: sensor.<name>}, leer = Durchschnitt aller Sensoren des Raums
+                    if not isinstance(val, dict) or len(val) > 60:
+                        raise ValueError("home.room_temp: Zuordnung Raum -> Sensor erwartet")
+                    clean[key] = {}
+                    for k, v in val.items():
+                        if not isinstance(k, str) or not re.match(r"^[a-z0-9-]{1,40}$", k) or not isinstance(v, str) or not (v == "" or re.match(r"^sensor\.[a-z0-9_]+$", v)):
+                            raise ValueError("home.room_temp: Raum-Slug und sensor.<name> erwartet")
+                        clean[key][k] = v
                 elif key == "calendars":
                     if not isinstance(val, list) or len(val) > 8 or not all(isinstance(i, str) and re.match(r"^calendar\.[a-z0-9_]+$", i) for i in val):
                         raise ValueError("home.calendars: Liste mit bis zu 8 Kalendern (calendar.<name>)")

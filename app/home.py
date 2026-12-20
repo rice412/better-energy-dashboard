@@ -101,6 +101,11 @@ async def run(ha: HAClient, reg: Registry) -> None:
         await asyncio.sleep(5 if not reg.ready else REFRESH_S)
 
 
+# Feste Temperatursensoren je Raum (Raum-Slug -> sensor). Ohne Eintrag zählt der Durchschnitt aller Temperatursensoren des Raums.
+# In settings.yaml unter home.room_temp änderbar, ein leerer Eintrag schaltet den festen Sensor für den Raum ab.
+ROOM_TEMP_DEFAULTS: dict[str, str] = {"wohnzimmer": "sensor.wohnzimmer_blu_ht_temperature"}
+
+
 def _num(v: Any) -> float | None:
     try:
         f = float(v)
@@ -275,10 +280,14 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
             if t is not None:
                 rooms[aid]["temps"].append(t)
 
+    fixed = {**ROOM_TEMP_DEFAULTS, **((cfg.get("home") or {}).get("room_temp") or {})}
     out_rooms = []
     for aid, r in rooms.items():
         temps = r.pop("temps")
         r["temp"] = round(sum(temps) / len(temps), 1) if temps else None
+        t_fix = _num((states.get(fixed.get(r["slug"]) or "") or {}).get("state"))
+        if t_fix is not None and -40 < t_fix < 60:  # fester Sensor des Raums, sofern er gerade einen Wert liefert
+            r["temp"] = round(t_fix, 1)
         hums = r.pop("hums")
         r["hum"] = round(sum(hums) / len(hums)) if hums else None
         out_rooms.append(r)

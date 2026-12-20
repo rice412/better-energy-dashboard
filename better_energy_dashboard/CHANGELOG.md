@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.22.1
+
+- **Raumtemperatur im Wohnzimmer:** Dort zählt jetzt nur der Sensor `sensor.wohnzimmer_blu_ht_temperature` statt des Durchschnitts aller Temperatursensoren im Raum (Aduro-Schacht- und Rauchgastemperatur flossen bisher mit ein). Liefert der Sensor keinen Wert, wird wie bisher gemittelt. Für weitere Räume lässt sich ein fester Sensor in `settings.yaml` unter `home.room_temp` eintragen (Raum-Name in Kleinbuchstaben, z. B. `kueche: sensor.kueche_temperatur`); ein leerer Eintrag schaltet den festen Sensor ab.
+
 ## 0.22.0
 
 - **Geräte auf den Raumseiten:** Jeder Raum bekommt eine Karte „Geräte“ mit allem, was sich in Home Assistant im Raum steuern lässt. Fernseher und Lautsprecher: Ein/Aus, Quelle, Lautstärke, Stumm, Wiedergabe und Titelwechsel (nur was das Gerät kann). Dazu Schalter, Ventilatoren, Auswahlfelder, Zahlenwerte, Thermostate, Szenen und Skripte. Nicht erreichbare Geräte sowie Konfigurations- und Diagnose-Entitäten (Neustart, Firmware …) und der Kamin (hat seine eigene Karte) werden ausgeblendet; Geräte mit dem Label `no-dboard` bleiben versteckt.
