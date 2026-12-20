@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.24.0
+
+- **Raum-Badges frei anordnen:** Die Badges im Abschnitt „Räume“ der Startseite (alle Räume plus Energie, Heizung und Tavascan) haben im Layout-Editor jetzt den Knopf „Anordnen ▸“. Jedes Badge lässt sich frei verschieben, in der Größe ändern, mit einem anderen tauschen oder ausblenden. Neue Räume tauchen im Editor automatisch auf. Ohne eigene Anordnung bleibt die Leiste wie bisher, auf dem Smartphone und über den Reitern der Raumseiten ebenfalls. Gespeicherte Anordnungen bleiben beim Update erhalten.
+
 ## 0.23.0
 
 - **Elemente der Raumkarten anordnen:** Im Layout-Editor hat jede Karte einer Raumseite (Klima, Lichter, Rollos, Geräte, Kamin) jetzt den Knopf „Anordnen ▸“, wie bei den anderen Seiten. Die Elemente (zum Beispiel Titel, Temperatur, Luftfeuchte, Fernseher, Schalter, Heizstufe, Kaminsteuerung) lassen sich frei verschieben, vergrößern, tauschen und ausblenden. Jeder Raum hat dafür seine eigene Anordnung. Auf dem Smartphone bleibt die Karte wie bisher.

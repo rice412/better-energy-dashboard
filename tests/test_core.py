@@ -564,6 +564,7 @@ def test_inner_parts_match_frontend():
     root = Path(__file__).resolve().parent.parent
     out = subprocess.run([node, "-e", "import('./web/inner.js').then(m=>{const o={};for(const [k,v] of Object.entries(m.INNER))o[k]=Object.keys(v.parts);console.log(JSON.stringify(o))})"], cwd=root, capture_output=True, text=True, check=True).stdout
     js = json.loads(out)
+    assert js.pop("start.raeume") == []  # Badges kommen je nach Räumen zur Laufzeit
     assert {k: tuple(v) for k, v in js.items()} == INNER_PARTS
 
 
@@ -1113,5 +1114,20 @@ def test_raum_elemente_anordnen():
     assert validate({"display": {"inner": ok}})["display"]["inner"]["raum-kinderzimmer.lichter"][1]["id"] == "kopf"
     for bad in ({"raum-kueche.gibtsnicht": []}, {"raum-.lichter": []}, {"raum-Küche.lichter": []}, {"raum-kueche.lichter": [{"id": "temp", "x": 1, "y": 1, "w": 4, "h": 4}]},
                 {"raum-kueche.lichter": [{"id": "kopf", "x": 1, "y": 1, "w": 10, "h": 10}, {"id": "liste", "x": 5, "y": 5, "w": 10, "h": 10}]}):
+        with pytest.raises(ValueError):
+            _inner(bad)
+
+
+def test_start_raumbadges_anordnen():
+    """Die Badges der Raumleiste lassen sich auf der Startseite anordnen (Elemente nach Raum-Name, nicht fest)."""
+    import pytest
+    from app.settings import _inner, validate
+    ok = {"start.raeume": [{"id": "r-wohnzimmer", "x": 1, "y": 1, "w": 12, "h": 6}, {"id": "e-energie", "x": 13, "y": 1, "w": 12, "h": 6}]}
+    assert _inner(ok)["start.raeume"][1]["id"] == "e-energie"
+    assert validate({"display": {"inner": ok}})["display"]["inner"]["start.raeume"][0]["id"] == "r-wohnzimmer"
+    for bad in ({"start.raeume": [{"id": "wohnzimmer", "x": 1, "y": 1, "w": 4, "h": 4}]},
+                {"start.raeume": [{"id": "e-sonstiges", "x": 1, "y": 1, "w": 4, "h": 4}]},
+                {"start.raeume": [{"id": "r-A b", "x": 1, "y": 1, "w": 4, "h": 4}]},
+                {"start.raeume": [{"id": "r-a", "x": 1, "y": 1, "w": 10, "h": 10}, {"id": "r-b", "x": 5, "y": 5, "w": 10, "h": 10}]}):
         with pytest.raises(ValueError):
             _inner(bad)
