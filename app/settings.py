@@ -50,7 +50,7 @@ DEFAULTS: dict[str, Any] = {
     },
     # Warmwasser nach Strompreis: bei günstigem Strom wird die Solltemperatur auf "boost_temp" angehoben,
     # sonst gilt "base_temp". Geschaltet wird nur number.boiler_wwseltemp (Freigabeliste und Grenzen gelten).
-    "sun_blinds": {"enabled": False, "open_enabled": None, "close_enabled": None, "open_elevation": 3.0, "open_not_before": "06:30", "close_elevation": -3.0, "exclude": []},
+    "sun_blinds": {"enabled": False, "open_enabled": None, "close_enabled": None, "exclude_open": None, "exclude_close": None, "open_elevation": 3.0, "open_not_before": "06:30", "close_elevation": -3.0, "exclude": []},
     "ww_auto": {
         "enabled": False,
         "limit_ct": 25.0,      # günstig = Strompreis höchstens so viele ct/kWh
@@ -651,10 +651,13 @@ def validate(patch: Any) -> dict:
                     if not isinstance(val, str) or not (val == "" or _TIME_RE.match(val)):
                         raise ValueError("sun_blinds.open_not_before: Uhrzeit wie 06:30 oder leer")
                     clean[key] = val
-                elif key == "exclude":
-                    if not isinstance(val, list) or len(val) > 80 or not all(isinstance(i, str) and re.match(r"^cover\.[a-z0-9_]+$", i) for i in val):
-                        raise ValueError("sun_blinds.exclude: Liste mit cover.<name>")
-                    clean[key] = sorted(set(val))
+                elif key in ("exclude", "exclude_open", "exclude_close"):
+                    if val is None and key != "exclude":
+                        clean[key] = None  # keine eigene Liste: es gilt die gemeinsame
+                    elif not isinstance(val, list) or len(val) > 80 or not all(isinstance(i, str) and re.match(r"^cover\.[a-z0-9_]+$", i) for i in val):
+                        raise ValueError(f"sun_blinds.{key}: Liste mit cover.<name>")
+                    else:
+                        clean[key] = sorted(set(val))
             elif section == "ww_auto":
                 if key == "enabled":
                     if not isinstance(val, bool):

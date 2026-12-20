@@ -64,9 +64,16 @@ def active(cfg: dict, op: str) -> bool:
     return bool(s["enabled"] if own is None else own)
 
 
-def targets(home: dict | None, cfg: dict) -> list[str]:
-    """Rollos, die die Automatik bedient: alle aus der Liste außer Gruppen und Ausnahmen."""
-    skip = set(cfg["sun_blinds"]["exclude"])
+def skipped(cfg: dict, op: str) -> set[str]:
+    """Ausnahmen für Öffnen („open“) oder Schließen („close“). Ohne eigene Liste gilt die frühere gemeinsame."""
+    s = cfg["sun_blinds"]
+    own = s.get(f"exclude_{op}")
+    return set(s["exclude"] if own is None else own)
+
+
+def targets(home: dict | None, cfg: dict, op: str = "open") -> list[str]:
+    """Rollos, die die Automatik bedient: alle aus der Liste außer Gruppen und den Ausnahmen der Richtung."""
+    skip = skipped(cfg, op)
     return [c["id"] for c in (home or {}).get("covers", []) if not c.get("group") and c["id"] not in skip]
 
 
@@ -100,7 +107,7 @@ class SunBlinds:
         opening = closing = None
         if sun:
             opening, closing = conditions(cfg, sun, _now_hm())
-        return {"open_on": active(cfg, "open"), "close_on": active(cfg, "close"), "sun": sun, "open_now": opening, "close_now": closing, "last": self.mem.get("last") or {}, "error": self.error}
+        return {"exclude_open": sorted(skipped(cfg, "open")), "exclude_close": sorted(skipped(cfg, "close")), "open_on": active(cfg, "open"), "close_on": active(cfg, "close"), "sun": sun, "open_now": opening, "close_now": closing, "last": self.mem.get("last") or {}, "error": self.error}
 
     async def fire(self, op: str, ids: list[str]) -> None:
         if not ids:
@@ -129,11 +136,11 @@ class SunBlinds:
         go_open = opening and not (prev or {}).get("open") and active(cfg, "open")
         go_close = closing and not (prev or {}).get("close") and active(cfg, "close")
         if prev is not None and (go_open or go_close) and cfg["system"].get("control_enabled", True):
-            ids = targets(homemod.build(self.ha.states, self.reg, cfg), cfg)
+            home = homemod.build(self.ha.states, self.reg, cfg)
             if go_open:
-                await self.fire("open", ids)
+                await self.fire("open", targets(home, cfg, "open"))
             if go_close:
-                await self.fire("close", ids)
+                await self.fire("close", targets(home, cfg, "close"))
         self._save()
 
     async def run(self) -> None:
