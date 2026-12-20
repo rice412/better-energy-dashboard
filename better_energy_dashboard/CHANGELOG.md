@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.26.0
+
+- **Raum-Badges mit weniger Rand und größer:** Bei eigener Anordnung der Raum-Badges ist der Rand um die Karte „Räume“ deutlich kleiner geworden (Badges reichen bis fast an die Kartenränder und an die Ränder der Seite). Dadurch passen höhere Badges in die Karte. Schrift und Symbol sind größer. Die Höhe stellst du im Layout-Editor ein (Anordnen ▸ bei „Räume“) oder über eine höhere Karte „Räume“ im Start-Layout.
+
 ## 0.25.1
 
 - **Entfernte Badges im Layout-Editor:** Hatte eine gespeicherte Anordnung der Raum-Badges noch Einträge für Heizung, Tavascan oder ausgeblendete Räume, tauchten sie im Editor weiter auf. Solche Einträge werden jetzt ignoriert und beim nächsten Speichern entfernt. Der Rest der Anordnung bleibt erhalten.

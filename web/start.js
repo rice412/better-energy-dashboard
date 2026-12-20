@@ -129,7 +129,7 @@ export function badgeItems(D) {
 
 export function roomBar(D, cur = null, ctx = null) {
   const all = badgeItems(D);
-  const badge = (r, fill = false) => `<a class="nav3d st-b${r.lights ? ' lit' : ''}${r.sp ? ' sp' : ''}" href="${r.href}" aria-current="${r.slug && r.slug === cur ? 'page' : 'false'}"${r.lights ? ` title="${r.lights} Licht${r.lights === 1 ? '' : 'er'} an"` : ''}${fill ? ' style="height:100%;width:100%;justify-content:center;min-width:0;padding:0 6px;box-sizing:border-box"' : ''}><span class="st-bi">${ico(r.icon, 15)}</span>${esc(r.name)}</a>`;
+  const badge = (r, fill = false) => `<a class="nav3d st-b${r.lights ? ' lit' : ''}${r.sp ? ' sp' : ''}" href="${r.href}" aria-current="${r.slug && r.slug === cur ? 'page' : 'false'}"${r.lights ? ` title="${r.lights} Licht${r.lights === 1 ? '' : 'er'} an"` : ''}${fill ? ' style="height:100%;width:100%;justify-content:center;min-width:0;padding:0 6px;box-sizing:border-box;font-size:15px;border-radius:14px"' : ''}><span class="st-bi">${ico(r.icon, fill ? 20 : 15)}</span>${esc(r.name)}</a>`;
   const own = ctx && innerGrid('start.raeume', Object.fromEntries(all.map((r) => [r.id, badge(r, true)])), ctx);
   if (own) return own;
   return `<div class="st-bar">${all.map((r) => badge(r)).join('')}</div>`;
