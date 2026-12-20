@@ -73,7 +73,7 @@ html.phone .st-p { flex-direction: column; gap: 4px; text-align: center; }
 html.phone .st-pt { align-items: center; }
 
 /* Listenseiten (Lichter, Rollos) */
-.st-tiles { flex: 1 1 0; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; gap: 8px; align-content: start; padding-right: 2px; }
+.st-tiles { flex: 1 1 0; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); grid-auto-rows: min-content; gap: 8px; align-content: start; padding-right: 2px; }
 .st-t { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 12px; border-radius: 14px; background: var(--tile); border: 1px solid var(--line); }
 .st-t.on { border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 .st-ti { width: 32px; height: 32px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.07); color: var(--mute2); }
@@ -81,6 +81,9 @@ html.phone .st-pt { align-items: center; }
 .st-ti.cv.on { background: rgba(90,169,255,.22); color: #5AA9FF; }
 .st-tt { display: flex; flex-direction: column; min-width: 0; flex: 1 1 0; line-height: 1.25; }
 .st-tt b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Listen (Lichter, Rollos): Namen dürfen auf zwei Zeilen umbrechen, damit man sie lesen kann */
+.st-tiles .st-tt b, .st-lgroups .st-tt b { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.st-tiles .st-tt .k, .st-lgroups .st-tt .k { white-space: normal; }
 .st-sw { width: 46px; height: 28px; flex: none; border-radius: 999px; border: 1px solid var(--line); background: var(--track); position: relative; padding: 0; transition: background .15s ease; }
 .st-sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s ease; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
 .st-sw.on { background: var(--accent); }
