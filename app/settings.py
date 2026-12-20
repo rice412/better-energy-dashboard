@@ -268,7 +268,15 @@ ROOM_INNER_PARTS: dict[str, tuple[str, ...]] = {
 ROOM_INNER_KEY = re.compile(r"^raum-[a-z0-9-]{1,40}\.([a-z]+)$")
 
 
+# Badges der Raumleiste auf der Startseite: Räume wechseln, deshalb Elemente per Name statt fester Liste
+BADGE_KEY = "start.raeume"
+BADGE_ID = re.compile(r"^(e-(energie|heizung|tavascan)|r-[a-z0-9-]{1,40})$")
+BADGE_MAX = 40
+
+
 def _inner_ids(key: Any) -> tuple[str, ...] | None:
+    if key == BADGE_KEY:
+        return ()
     if key in INNER_PARTS:
         return INNER_PARTS[key]
     m = ROOM_INNER_KEY.match(key) if isinstance(key, str) else None
@@ -284,7 +292,8 @@ def _inner(val: Any) -> dict:
         ids = _inner_ids(key)
         if ids is None:
             raise ValueError(f"inner: unbekannte Karte {str(key)[:30]}")
-        if not isinstance(items, list) or len(items) > len(ids):
+        badges = key == BADGE_KEY
+        if not isinstance(items, list) or len(items) > (BADGE_MAX if badges else len(ids)):
             raise ValueError(f"inner.{key}: Liste von Elementen erwartet")
         seen: set[str] = set()
         taken: set[tuple[int, int]] = set()
@@ -292,7 +301,7 @@ def _inner(val: Any) -> dict:
         for c in items:
             if not isinstance(c, dict) or set(c) != {"id", "x", "y", "w", "h"}:
                 raise ValueError(f"inner.{key}: Element braucht id, x, y, w, h")
-            if c["id"] not in ids or c["id"] in seen:
+            if not isinstance(c["id"], str) or (not BADGE_ID.match(c["id"]) if badges else c["id"] not in ids) or c["id"] in seen:
                 raise ValueError(f"inner.{key}: unbekanntes oder doppeltes Element")
             vals = [c[k] for k in ("x", "y", "w", "h")]
             if any(isinstance(v, bool) or not isinstance(v, int) for v in vals):

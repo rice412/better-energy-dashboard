@@ -134,6 +134,14 @@ const startEntry = (card, label, inset, parts, def) => { INNER[`start.${card}`] 
 startEntry('personen', 'Personen', [26, 14], { p0: 'Person 1', p1: 'Person 2', p2: 'Person 3', p3: 'Person 4' }, [P('p0', 1, 1, 8, 24), P('p1', 9, 1, 8, 24), P('p2', 17, 1, 8, 24)]); // vierte Person bei Bedarf über „Ausgeblendet“ dazunehmen
 startEntry('status', 'Status', [18, 18], { s0: 'Lichter', s1: 'Rollos', s2: 'Unsicher', s3: 'Batterien' }, [P('s0', 1, 1, 6, 24), P('s1', 7, 1, 6, 24), P('s2', 13, 1, 6, 24), P('s3', 19, 1, 6, 24)]);
 startEntry('uhr', 'Uhr und Spritpreise', [30, 14], { zeit: 'Uhrzeit und Datum', sprit: 'Spritpreise' }, [P('zeit', 1, 1, 14, 24), P('sprit', 15, 1, 10, 24)]);
+startEntry('raeume', 'Räume', [0, 0], {}, []); // Elemente = Badges der Räume, kommen aus setBadgeParts
+/** Badges der Raumleiste (Räume wechseln): {id, name}. Setzt Elementliste und Standardanordnung (8 pro Reihe, Reihen teilen die Höhe). */
+export function setBadgeParts(list) {
+  const e = INNER['start.raeume'];
+  e.parts = Object.fromEntries(list.map((b) => [b.id, b.name]));
+  const rows = Math.max(1, Math.ceil(list.length / 8)), h = Math.floor(INNER_ROWS / rows);
+  e.def = list.map((b, i) => ({ id: b.id, x: (i % 8) * 6 + 1, y: Math.floor(i / 8) * h + 1, w: 6, h }));
+}
 startEntry('vertretung', 'Vertretungsplan', [30, 22], { kopf: 'Titel und Status', plan: 'Vertretungen', meldungen: 'Meldungen' }, [P('kopf', 1, 1, 24, 4), P('plan', 1, 5, 12, 20), P('meldungen', 13, 5, 12, 20)]);
 startEntry('kalender', 'Termine', [30, 22], { kopf: 'Titel', liste: 'Terminliste' }, [P('kopf', 1, 1, 24, 3), P('liste', 1, 4, 24, 21)]);
 startEntry('preis', 'Strompreis', [30, 20], { kopf: 'Titel', diagramm: 'Diagramm' }, [P('kopf', 1, 1, 24, 3), P('diagramm', 1, 4, 24, 21)]);
