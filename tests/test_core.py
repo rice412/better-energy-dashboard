@@ -1131,3 +1131,22 @@ def test_start_raumbadges_anordnen():
                 {"start.raeume": [{"id": "r-a", "x": 1, "y": 1, "w": 10, "h": 10}, {"id": "r-b", "x": 5, "y": 5, "w": 10, "h": 10}]}):
         with pytest.raises(ValueError):
             _inner(bad)
+
+
+def test_raeume_umbenennen_und_ausblenden():
+    """Standardnamen (Wohnen, Kind, ...), ausgeblendeter Raum „unklar“, Überschreiben über home.rooms."""
+    import pytest
+    from app.home import build
+    from app.settings import validate
+    reg, states = _home_fixture()
+    reg.areas["a_unklar"] = {"name": "unklar"}
+    reg.areas["a_wz2"] = {"name": "Schlafzimmer"}
+    rooms = lambda cfg: {r["slug"]: r["name"] for r in build(states, reg, cfg)["rooms"]}  # noqa: E731
+    r = rooms({"home": {}})
+    assert "unklar" not in r and r["wohnzimmer"] == "Wohnen" and r["schlafzimmer"] == "Schlafen"
+    r = rooms({"home": {"rooms": {"wohnzimmer": {"name": "Stube"}, "unklar": {"hidden": False}}}})
+    assert r["wohnzimmer"] == "Stube" and r["unklar"] == "unklar"
+    assert validate({"home": {"rooms": {"kueche": {"name": "Kochen", "hidden": False}}}})["home"]["rooms"]["kueche"]["name"] == "Kochen"
+    for bad in ({"Küche": {"name": "x"}}, {"kueche": {"name": 5}}, {"kueche": {"hidden": "ja"}}, {"kueche": {"farbe": "rot"}}, []):
+        with pytest.raises(ValueError):
+            validate({"home": {"rooms": bad}})

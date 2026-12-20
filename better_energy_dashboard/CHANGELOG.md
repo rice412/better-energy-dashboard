@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.25.0
+
+- **Räume umbenennen und ausblenden:** Neu in `settings.yaml` unter `home.rooms` (je Raum `name` und `hidden`). Voreingestellt: „Wohnzimmer“ heißt jetzt „Wohnen“, „Kinderzimmer“ „Kind“, „Schlafzimmer“ „Schlafen“ und „Bastelraum“ „Basteln“. Der Raum „unklar“ ist ausgeblendet, samt Badge, Raumseite und Eintrag im Layout-Editor. Die Slugs bleiben gleich, gespeicherte Layouts und Links gelten weiter.
+- Die Badges „Heizung“ und „Tavascan“ sind aus der Raumleiste entfernt. Die Seiten Auto und Wärmepumpe bleiben über das Hauptmenü erreichbar.
+
 ## 0.24.0
 
 - **Raum-Badges frei anordnen:** Die Badges im Abschnitt „Räume“ der Startseite (alle Räume plus Energie, Heizung und Tavascan) haben im Layout-Editor jetzt den Knopf „Anordnen ▸“. Jedes Badge lässt sich frei verschieben, in der Größe ändern, mit einem anderen tauschen oder ausblenden. Neue Räume tauchen im Editor automatisch auf. Ohne eigene Anordnung bleibt die Leiste wie bisher, auf dem Smartphone und über den Reitern der Raumseiten ebenfalls. Gespeicherte Anordnungen bleiben beim Update erhalten.
