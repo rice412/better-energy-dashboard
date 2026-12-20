@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.27.0
+
+- **Rollos: Öffnen und Schließen getrennt:** Die Sonnenautomatik hat jetzt zwei eigene Schalter, „Öffnen automatisch“ und „Schließen automatisch“, mit je eigenen Einstellungen. Du kannst zum Beispiel nur abends automatisch schließen und morgens von Hand öffnen. Der gemeinsame Schalter oben ist weg. Wer die Automatik bisher an hatte, behält sie für beides, bis er einen der Schalter ändert. Neue Einstellungen `sun_blinds.open_enabled` und `sun_blinds.close_enabled` in `settings.yaml`.
+
 ## 0.26.0
 
 - **Raum-Badges mit weniger Rand und größer:** Bei eigener Anordnung der Raum-Badges ist der Rand um die Karte „Räume“ deutlich kleiner geworden (Badges reichen bis fast an die Kartenränder und an die Ränder der Seite). Dadurch passen höhere Badges in die Karte. Schrift und Symbol sind größer. Die Höhe stellst du im Layout-Editor ein (Anordnen ▸ bei „Räume“) oder über eine höhere Karte „Räume“ im Start-Layout.

@@ -979,9 +979,22 @@ def test_sonnenautomatik_bedingungen_und_einstellungen(monkeypatch):
     asyncio.run(b2.tick())
     assert ha.calls[-1] == ("cover", "close_cover", {"entity_id": ["cover.a"]})
 
-    assert validate({"sun_blinds": {"enabled": True, "open_elevation": 3.2, "open_not_before": "", "exclude": ["cover.b", "cover.a", "cover.b"]}})["sun_blinds"] == {
-        "enabled": True, "open_elevation": 3.0, "open_not_before": "", "exclude": ["cover.a", "cover.b"]}
-    for bad in ({"open_elevation": 99}, {"enabled": "ja"}, {"open_not_before": "7:00"}, {"exclude": ["light.x"]}, {"exclude": "cover.a"}, {"unbekannt": 1}):
+    # Öffnen und Schließen getrennt: nur Schließen eingeschaltet
+    cfg["sun_blinds"].update(open_enabled=False, close_enabled=True)
+    assert (sb.active(cfg, "open"), sb.active(cfg, "close")) == (False, True)
+    n = len(ha.calls)
+    states["sun.sun"]["attributes"].update(elevation=4.0, rising=True)
+    asyncio.run(b2.tick())                                                       # Öffnen ist aus: keine Aktion
+    assert len(ha.calls) == n
+    states["sun.sun"]["attributes"].update(elevation=-4.0, rising=False)
+    asyncio.run(b2.tick())
+    assert ha.calls[-1][1] == "close_cover" and len(ha.calls) == n + 1
+    cfg["sun_blinds"].update(open_enabled=None, close_enabled=None, enabled=False)  # ohne eigene Schalter gilt der alte gemeinsame
+    assert (sb.active(cfg, "open"), sb.active(cfg, "close")) == (False, False)
+
+    assert validate({"sun_blinds": {"enabled": True, "open_enabled": False, "open_elevation": 3.2, "open_not_before": "", "exclude": ["cover.b", "cover.a", "cover.b"]}})["sun_blinds"] == {
+        "enabled": True, "open_enabled": False, "open_elevation": 3.0, "open_not_before": "", "exclude": ["cover.a", "cover.b"]}
+    for bad in ({"close_enabled": "ja"}, {"open_elevation": 99}, {"enabled": "ja"}, {"open_not_before": "7:00"}, {"exclude": ["light.x"]}, {"exclude": "cover.a"}, {"unbekannt": 1}):
         with pytest.raises(ValueError):
             validate({"sun_blinds": bad})
 

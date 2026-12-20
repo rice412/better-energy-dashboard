@@ -3,6 +3,7 @@
 Gelesen wird nur sun.sun (Höhe, Richtung, steigt/sinkt). Geschaltet werden ausschließlich die Rollos aus der Rollo-Liste
 (home.build, ohne Gruppen und ohne die eingestellten Ausnahmen) über cover.open_cover / cover.close_cover.
 
+Öffnen und Schließen lassen sich getrennt ein- und ausschalten.
 Die Automatik schaltet genau dann, wenn eine Bedingung von „nein“ auf „ja“ wechselt (einmal je Übergang, auch nach einem
 Neustart nur dann). Wer ein Rollo zwischendurch von Hand bedient, wird deshalb nicht überstimmt.
 """
@@ -56,6 +57,13 @@ def conditions(cfg: dict, sun: dict, hm: str) -> tuple[bool, bool]:
     return opening, closing
 
 
+def active(cfg: dict, op: str) -> bool:
+    """Ist Öffnen („open“) oder Schließen („close“) eingeschaltet? Ohne eigene Einstellung gilt der frühere gemeinsame Schalter."""
+    s = cfg["sun_blinds"]
+    own = s.get(f"{op}_enabled")
+    return bool(s["enabled"] if own is None else own)
+
+
 def targets(home: dict | None, cfg: dict) -> list[str]:
     """Rollos, die die Automatik bedient: alle aus der Liste außer Gruppen und Ausnahmen."""
     skip = set(cfg["sun_blinds"]["exclude"])
@@ -92,7 +100,7 @@ class SunBlinds:
         opening = closing = None
         if sun:
             opening, closing = conditions(cfg, sun, _now_hm())
-        return {"sun": sun, "open_now": opening, "close_now": closing, "last": self.mem.get("last") or {}, "error": self.error}
+        return {"open_on": active(cfg, "open"), "close_on": active(cfg, "close"), "sun": sun, "open_now": opening, "close_now": closing, "last": self.mem.get("last") or {}, "error": self.error}
 
     async def fire(self, op: str, ids: list[str]) -> None:
         if not ids:
@@ -118,12 +126,13 @@ class SunBlinds:
         opening, closing = conditions(cfg, sun, _now_hm())
         prev = self.mem.get("cond")
         self.mem["cond"] = {"open": opening, "close": closing}
-        if prev is not None and cfg["sun_blinds"]["enabled"] and cfg["system"].get("control_enabled", True):
-            home = homemod.build(self.ha.states, self.reg, cfg)
-            ids = targets(home, cfg)
-            if opening and not prev.get("open"):
+        go_open = opening and not (prev or {}).get("open") and active(cfg, "open")
+        go_close = closing and not (prev or {}).get("close") and active(cfg, "close")
+        if prev is not None and (go_open or go_close) and cfg["system"].get("control_enabled", True):
+            ids = targets(homemod.build(self.ha.states, self.reg, cfg), cfg)
+            if go_open:
                 await self.fire("open", ids)
-            if closing and not prev.get("close"):
+            if go_close:
                 await self.fire("close", ids)
         self._save()
 
