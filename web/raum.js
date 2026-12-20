@@ -1,7 +1,8 @@
 import { esc, fmt } from './util.js';
-import { layoutFor, gridHtml, setFireplaceRoom, setDeviceRooms } from './layout.js';
+import { layoutFor, gridHtml, setFireplaceRoom, setDeviceRooms, setGateRooms } from './layout.js';
 import { ico, card, homeData, roomBar } from './start.js';
 import { geraeteCard } from './geraete.js';
+import { torCard } from './tor.js';
 import { innerGrid } from './inner.js';
 
 // Raumseite: Klima, Lichter, Rollos, Geräte (Fernseher, Schalter …) und (im Wohnzimmer) der Kamin samt Kaminsteuerung.
@@ -131,7 +132,7 @@ function tempBar(f) {
 <div class="rm-tbl"><span>${lo} °</span><span>${t == null ? '' : `jetzt ${num(t)} °C`}</span><span>${hi} °</span></div><div class="rm-tbm">${esc(msg)}</div></div>`;
 }
 
-const CARDS = { klima, lichter, rollos, kamin, geraete: geraeteCard };
+const CARDS = { klima, lichter, rollos, kamin, geraete: geraeteCard, tor: torCard };
 
 export function raumHtml(slug, S, ui, profile = 'tablet') {
   const D = homeData(S);
@@ -145,6 +146,7 @@ export function raumHtml(slug, S, ui, profile = 'tablet') {
   const here = D.fireplace && D.fireplace.room === room.slug;
   setFireplaceRoom(D.fireplace?.room);
   setDeviceRooms(D.devices);
+  setGateRooms(D.gates);
   const grid = gridHtml(profile, layoutFor(profile, `raum-${room.slug}`), (id, ctx) => {
     if (id === 'kamin') return here ? kamin(S, D, ui, room, ctx) : '';
     return CARDS[id](D, room, ui, ctx);

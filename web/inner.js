@@ -160,6 +160,7 @@ export const ROOM_INNER = {
   kamin: roomEntry('kamin', 'Kamin', { kopf: 'Name, Status, Ein/Aus', stufe: 'Heizstufe', soll: 'Solltemperatur', werte: 'Raum, Rauchgas, Leistung', pellets: 'Pellets', steuerung: 'Kaminsteuerung' },
     [P('kopf', 1, 1, 24, 3), P('stufe', 1, 4, 24, 2), P('soll', 1, 6, 24, 2), P('werte', 1, 8, 24, 3), P('pellets', 1, 11, 24, 2), P('steuerung', 1, 13, 24, 12)]),
 };
+ROOM_INNER.tor = roomEntry('tor', 'Tor', { kopf: 'Name und Status', bild: 'Tor-Animation', steuerung: 'Tasten' }, [P('kopf', 1, 1, 24, 3), P('bild', 1, 4, 24, 15), P('steuerung', 1, 19, 24, 6)]);
 const ROOM_KEY = /^(raum-[a-z0-9-]{1,40})\.([a-z]+)$/;
 const roomCache = {};
 /** Beschreibung einer Karte: feste Karten aus INNER, Raumkarten aus ROOM_INNER. */
