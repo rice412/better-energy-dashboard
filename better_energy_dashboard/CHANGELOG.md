@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.22.2
+
+- **Raumtemperatur und Luftfeuchte für alle Räume:** Technische Temperaturen zählen nicht mehr zur Raumluft (Prozessor, Funkmodul, Server, Gateway, Ofen, Wechselrichter …) und auch keine Diagnose-Entitäten. Das betraf zum Beispiel Büro, HWR und ControlRoom, wo Gerätetemperaturen in den Durchschnitt flossen. Räume ohne Sensor zeigen weiter „–“.
+- **Fernseher nur einmal:** Taucht ein Fernseher in Home Assistant mehrfach auf (Music-Assistant-Spiegel, Cast, zweite Integration), zeigt die Geräte-Karte nur den echten Fernseher (device_class tv) des Raums. Lautsprecher mit anderem Namen, etwa ein Echo, bleiben erhalten.
+
 ## 0.22.1
 
 - **Raumtemperatur im Wohnzimmer:** Dort zählt jetzt nur der Sensor `sensor.wohnzimmer_blu_ht_temperature` statt des Durchschnitts aller Temperatursensoren im Raum (Aduro-Schacht- und Rauchgastemperatur flossen bisher mit ein). Liefert der Sensor keinen Wert, wird wie bisher gemittelt. Für weitere Räume lässt sich ein fester Sensor in `settings.yaml` unter `home.room_temp` eintragen (Raum-Name in Kleinbuchstaben, z. B. `kueche: sensor.kueche_temperatur`); ein leerer Eintrag schaltet den festen Sensor ab.
