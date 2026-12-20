@@ -281,12 +281,12 @@ export const LAYOUT_PAGES = [
 export function cardPx(profile, page, id) {
   const c = layoutFor(profile, page).find((x) => x.id === id);
   if (!c) return null;
-  const m = metrics(profile, pageRows(page), false);
+  const m = metrics(profile, pageRows(page), profile === 'tablet' && isRoomPage(page)); // Raumseiten haben eine Reiterleiste
   const px = (m.col + m.gap) / SUB, py = ((profile === 'phone' ? m.col : m.row) + m.gap) / SUB;
   return { w: Math.round(c.w * px - m.gap), h: Math.round(c.h * py - m.gap) };
 }
 
-const INNER_PAGES = (page) => String(page).startsWith('wp-') || page === 'einst-themes';
+const INNER_PAGES = (page) => String(page).startsWith('wp-') || page === 'einst-themes' || isRoomPage(page);
 /** Maße des feinen Rasters einer Seite in echten px (Bühne 1280 breit, Handy 390): Zellbreite px, Zellhöhe py, Spalten, Zeilen. */
 export function fineGeom(profile, page) {
   if (profile === 'phone') {

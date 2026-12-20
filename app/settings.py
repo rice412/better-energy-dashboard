@@ -257,15 +257,33 @@ INNER_PARTS: dict[str, tuple[str, ...]] = {
 }
 
 
+# Raumseiten: Schlüssel "raum-<slug>.<karte>", gleiche Elemente für jeden Raum. Muss zu web/inner.js (ROOM_INNER) passen.
+ROOM_INNER_PARTS: dict[str, tuple[str, ...]] = {
+    "klima": ("kopf", "temp", "hum", "chips"),
+    "lichter": ("kopf", "liste"),
+    "rollos": ("kopf", "liste"),
+    "geraete": ("kopf", "medien", "schalter", "regler"),
+    "kamin": ("kopf", "stufe", "soll", "werte", "pellets", "steuerung"),
+}
+ROOM_INNER_KEY = re.compile(r"^raum-[a-z0-9-]{1,40}\.([a-z]+)$")
+
+
+def _inner_ids(key: Any) -> tuple[str, ...] | None:
+    if key in INNER_PARTS:
+        return INNER_PARTS[key]
+    m = ROOM_INNER_KEY.match(key) if isinstance(key, str) else None
+    return ROOM_INNER_PARTS.get(m.group(1)) if m else None
+
+
 def _inner(val: Any) -> dict:
     """Prüft display.inner: {Schlüssel: [{id, x, y, w, h}]}, ganze Zahlen im Raster, keine Überlappung. Leere Liste = Standard."""
     if not isinstance(val, dict):
         raise ValueError("inner: Objekt erwartet")
     out: dict[str, list] = {}
     for key, items in val.items():
-        if key not in INNER_PARTS:
+        ids = _inner_ids(key)
+        if ids is None:
             raise ValueError(f"inner: unbekannte Karte {str(key)[:30]}")
-        ids = INNER_PARTS[key]
         if not isinstance(items, list) or len(items) > len(ids):
             raise ValueError(f"inner.{key}: Liste von Elementen erwartet")
         seen: set[str] = set()

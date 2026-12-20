@@ -3,7 +3,7 @@
 import { esc } from './util.js';
 import { LAYOUT_PAGES, SUB, cardPx, defaultFor, fineGeom, hasCustom, isRoomPage, layoutFor, roomPages, setCustomLayout, setDeviceRooms, setFireplaceRoom } from './layout.js';
 import { homeData } from './start.js';
-import { INNER, INNER_COLS, INNER_ROWS, hasCustomInner, innerArea, innerKeyFor, innerLayout, setCustomInner } from './inner.js';
+import { INNER_COLS, INNER_ROWS, hasCustomInner, innerArea, innerInfo, innerKeyFor, innerLayout, setCustomInner } from './inner.js';
 import { FLOW_COLS, FLOW_DEFAULT, FLOW_NODES, FLOW_ROWS, flowGridHtml, flowPaths, flowNodes, flowShape, hasCustomFlow, setCustomFlow } from './flow.js';
 
 const PHONE_MAX_ROWS = 60 * SUB;
@@ -106,7 +106,7 @@ ${hiddenHtml}
 // --- Karte: Elemente anordnen (generisch) -------------------------------------------------------
 
 function innerGeom(le, phoneView) {
-  const I = INNER[le.ikey];
+  const I = innerInfo(le.ikey);
   const px = cardPx('tablet', I.page, I.card) || { w: 500, h: 300 };
   // genau die Fläche, die das Raster in der Karte bekommt (ohne Kartenrand)
   const { W0, H0 } = innerArea(le.ikey, px.w, px.h);
@@ -121,7 +121,7 @@ function innerFits(le, c, ignoreId) {
 }
 
 function innerEditorHtml(ui, le, phoneView) {
-  const I = INNER[le.ikey];
+  const I = innerInfo(le.ikey);
   if (!le.idraft) le.idraft = clone(innerLayout(le.ikey));
   const g = innerGeom(le, phoneView);
   const cw = g.W0 / INNER_COLS, ch = g.H0 / INNER_ROWS;
@@ -236,7 +236,7 @@ export async function layoutAction(ui, id, d, draw) {
   if (id === 'iback') { le.mode = null; le.idraft = null; draw(); return; }
   if (id === 'inrm') { le.idraft = le.idraft.filter((n) => n.id !== d.v); le.idirty = true; draw(); return; }
   if (id === 'inadd') {
-    const def = INNER[le.ikey].def.find((n) => n.id === d.v) || { w: 6, h: 6 };
+    const def = innerInfo(le.ikey).def.find((n) => n.id === d.v) || { w: 6, h: 6 };
     let spot = null;
     for (let h = def.h; h >= 1 && !spot; h -= 1) {
       for (let w = def.w; w >= 1 && !spot; w -= 1) {

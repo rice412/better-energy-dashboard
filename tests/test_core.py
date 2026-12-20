@@ -1094,3 +1094,24 @@ def test_raumsensoren_ohne_technik_und_fernseher_ohne_duplikate():
     bu = next(r for r in h["rooms"] if r["slug"] == "buero")
     assert bu["temp"] == 20.4 and bu["hum"] == 68
     assert sorted(d["id"] for d in h["devices"]) == ["media_player.kz_echo", "media_player.kz_tv"]
+
+
+def test_raum_elemente_anordnen():
+    """Jede Raumseite kann die Elemente ihrer Karten anordnen; Elemente in web/inner.js und app/settings.py stimmen überein."""
+    import json, shutil, subprocess
+    from pathlib import Path
+    import pytest
+    from app.settings import ROOM_INNER_PARTS, _inner, validate
+    node = shutil.which("node")
+    if node:
+        root = Path(__file__).resolve().parent.parent
+        out = subprocess.run([node, "-e", "import('./web/inner.js').then(m=>{const o={};for(const [k,v] of Object.entries(m.ROOM_INNER))o[k]=Object.keys(v.parts);console.log(JSON.stringify(o))})"],
+                             cwd=root, capture_output=True, text=True, check=True).stdout
+        assert {k: tuple(v) for k, v in json.loads(out).items()} == ROOM_INNER_PARTS
+    ok = {"raum-kinderzimmer.lichter": [{"id": "liste", "x": 1, "y": 1, "w": 48, "h": 40}, {"id": "kopf", "x": 1, "y": 41, "w": 48, "h": 8}]}
+    assert _inner(ok)["raum-kinderzimmer.lichter"][0]["id"] == "liste"
+    assert validate({"display": {"inner": ok}})["display"]["inner"]["raum-kinderzimmer.lichter"][1]["id"] == "kopf"
+    for bad in ({"raum-kueche.gibtsnicht": []}, {"raum-.lichter": []}, {"raum-Küche.lichter": []}, {"raum-kueche.lichter": [{"id": "temp", "x": 1, "y": 1, "w": 4, "h": 4}]},
+                {"raum-kueche.lichter": [{"id": "kopf", "x": 1, "y": 1, "w": 10, "h": 10}, {"id": "liste", "x": 5, "y": 5, "w": 10, "h": 10}]}):
+        with pytest.raises(ValueError):
+            _inner(bad)

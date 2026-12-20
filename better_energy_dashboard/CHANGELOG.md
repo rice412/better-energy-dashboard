@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.23.0
+
+- **Elemente der Raumkarten anordnen:** Im Layout-Editor hat jede Karte einer Raumseite (Klima, Lichter, Rollos, Geräte, Kamin) jetzt den Knopf „Anordnen ▸“, wie bei den anderen Seiten. Die Elemente (zum Beispiel Titel, Temperatur, Luftfeuchte, Fernseher, Schalter, Heizstufe, Kaminsteuerung) lassen sich frei verschieben, vergrößern, tauschen und ausblenden. Jeder Raum hat dafür seine eigene Anordnung. Auf dem Smartphone bleibt die Karte wie bisher.
+- Gespeicherte Anordnungen bleiben beim Update erhalten. Im Editor entspricht die Größe der Raumkarten jetzt genau der echten Seite (Reiterleiste mit eingerechnet).
+
 ## 0.22.2
 
 - **Raumtemperatur und Luftfeuchte für alle Räume:** Technische Temperaturen zählen nicht mehr zur Raumluft (Prozessor, Funkmodul, Server, Gateway, Ofen, Wechselrichter …) und auch keine Diagnose-Entitäten. Das betraf zum Beispiel Büro, HWR und ControlRoom, wo Gerätetemperaturen in den Durchschnitt flossen. Räume ohne Sensor zeigen weiter „–“.
