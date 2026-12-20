@@ -50,7 +50,7 @@ DEFAULTS: dict[str, Any] = {
     },
     # Warmwasser nach Strompreis: bei günstigem Strom wird die Solltemperatur auf "boost_temp" angehoben,
     # sonst gilt "base_temp". Geschaltet wird nur number.boiler_wwseltemp (Freigabeliste und Grenzen gelten).
-    "sun_blinds": {"enabled": False, "open_enabled": None, "close_enabled": None, "exclude_open": None, "exclude_close": None, "open_elevation": 3.0, "open_not_before": "06:30", "close_elevation": -3.0, "exclude": []},
+    "sun_blinds": {"enabled": False, "open_enabled": None, "close_enabled": None, "exclude_open": None, "exclude_close": None, "open_elevation": 3.0, "open_not_before": "06:30", "open_days": [0, 1, 2, 3, 4, 5, 6], "close_days": [0, 1, 2, 3, 4, 5, 6], "open_times": {}, "close_elevation": -3.0, "exclude": []},
     "ww_auto": {
         "enabled": False,
         "limit_ct": 25.0,      # günstig = Strompreis höchstens so viele ct/kWh
@@ -648,6 +648,15 @@ def validate(patch: Any) -> dict:
                     clean[key] = round(_num(val, -10, 30, key) * 2) / 2
                 elif key == "close_elevation":
                     clean[key] = round(_num(val, -20, 20, key) * 2) / 2
+                elif key in ("open_days", "close_days"):
+                    if not isinstance(val, list) or len(val) > 7 or not all(isinstance(i, int) and not isinstance(i, bool) and 0 <= i <= 6 for i in val):
+                        raise ValueError(f"sun_blinds.{key}: Liste mit Wochentagen 0 (Montag) bis 6 (Sonntag)")
+                    clean[key] = sorted(set(val))
+                elif key == "open_times":
+                    # eigene früheste Öffnen-Uhrzeit je Wochentag {"0": "06:30", ...}, leer = keine Grenze, fehlt = allgemeine Zeit
+                    if not isinstance(val, dict) or not all(k in {"0", "1", "2", "3", "4", "5", "6"} and isinstance(v, str) and (v == "" or _TIME_RE.match(v)) for k, v in val.items()):
+                        raise ValueError("sun_blinds.open_times: Wochentag 0 bis 6 mit Uhrzeit wie 06:30 oder leer")
+                    clean[key] = dict(sorted(val.items()))
                 elif key == "open_not_before":
                     if not isinstance(val, str) or not (val == "" or _TIME_RE.match(val)):
                         raise ValueError("sun_blinds.open_not_before: Uhrzeit wie 06:30 oder leer")

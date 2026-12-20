@@ -240,7 +240,7 @@ $view.addEventListener('change', (e) => {
   const dv = e.target.closest?.('[data-dvsel]');
   if (dv) { deviceAction(ui, homeData(ui.S), 'option', { id: dv.dataset.dvsel, val: dv.value }, draw); draw(); return; }
   const st = e.target.closest?.('[data-suntime]');
-  if (st && /^(\d\d:\d\d)?$/.test(st.value)) { sonneAction(ui, homeData(ui.S), st.dataset.suntime, { val: st.value }, draw); draw(); return; }
+  if (st && /^(\d\d:\d\d)?$/.test(st.value)) { sonneAction(ui, homeData(ui.S), st.dataset.suntime, { val: st.value, day: st.dataset.day }, draw); draw(); return; }
   const t = e.target.closest?.('[data-fptime]');
   if (!t || !/^\d\d:\d\d$/.test(t.value)) return;
   fireplaceAction(ui, ui.S, t.dataset.fptime, { val: t.value }, draw);

@@ -14,7 +14,7 @@ import contextlib
 import json
 import logging
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -28,12 +28,22 @@ SUN = "sun.sun"
 INTERVAL_S = 30
 
 
-def _now_hm() -> str:
+def _now() -> datetime:
     try:
         from zoneinfo import ZoneInfo
-        return datetime.now(ZoneInfo("Europe/Berlin")).strftime("%H:%M")
+        return datetime.now(ZoneInfo("Europe/Berlin"))
     except Exception:  # noqa: BLE001  (keine Zeitzonendaten im Container)
-        return datetime.now().strftime("%H:%M")
+        return datetime.now()
+
+
+def _now_hm() -> str:
+    return _now().strftime("%H:%M")
+
+
+def _now_days() -> tuple[int, int]:
+    """(Wochentag heute, Wochentag für das Schließen), Montag = 0. Nach Mitternacht zählt für das Schließen noch der Vorabend."""
+    n = _now()
+    return n.weekday(), (n - timedelta(hours=3)).weekday()
 
 
 def sun_state(states: dict[str, dict]) -> dict | None:
@@ -49,11 +59,21 @@ def sun_state(states: dict[str, dict]) -> dict | None:
             "next_rising": a.get("next_rising"), "next_setting": a.get("next_setting")}
 
 
-def conditions(cfg: dict, sun: dict, hm: str) -> tuple[bool, bool]:
-    """(Öffnen-Bedingung, Schließen-Bedingung). Öffnen nur morgens (Sonne steigt), Schließen nur abends (Sonne sinkt)."""
+def not_before(cfg: dict, wd: int) -> str:
+    """Früheste Öffnen-Uhrzeit für einen Wochentag (Montag = 0): eigene Zeit des Tages, sonst die allgemeine. Leer = keine Grenze."""
     s = cfg["sun_blinds"]
-    opening = sun["rising"] and sun["elevation"] >= s["open_elevation"] and (not s["open_not_before"] or hm >= s["open_not_before"])
-    closing = (not sun["rising"]) and sun["elevation"] <= s["close_elevation"]
+    t = (s.get("open_times") or {}).get(str(wd))
+    return s["open_not_before"] if t is None else t
+
+
+def conditions(cfg: dict, sun: dict, hm: str, days: tuple[int, int] | None = None) -> tuple[bool, bool]:
+    """(Öffnen-Bedingung, Schließen-Bedingung). Öffnen nur morgens (Sonne steigt), Schließen nur abends (Sonne sinkt).
+    days = (Wochentag heute, Wochentag fürs Schließen); None = jeder Tag."""
+    s = cfg["sun_blinds"]
+    day_o, day_c = days if days else (None, None)
+    nb = s["open_not_before"] if day_o is None else not_before(cfg, day_o)
+    opening = sun["rising"] and sun["elevation"] >= s["open_elevation"] and (not nb or hm >= nb) and (day_o is None or day_o in s["open_days"])
+    closing = (not sun["rising"]) and sun["elevation"] <= s["close_elevation"] and (day_c is None or day_c in s["close_days"])
     return opening, closing
 
 
@@ -106,7 +126,7 @@ class SunBlinds:
         sun = sun_state(self.ha.states)
         opening = closing = None
         if sun:
-            opening, closing = conditions(cfg, sun, _now_hm())
+            opening, closing = conditions(cfg, sun, _now_hm(), _now_days())
         return {"exclude_open": sorted(skipped(cfg, "open")), "exclude_close": sorted(skipped(cfg, "close")), "open_on": active(cfg, "open"), "close_on": active(cfg, "close"), "sun": sun, "open_now": opening, "close_now": closing, "last": self.mem.get("last") or {}, "error": self.error}
 
     async def fire(self, op: str, ids: list[str]) -> None:
@@ -130,7 +150,7 @@ class SunBlinds:
         sun = sun_state(self.ha.states)
         if sun is None:
             return
-        opening, closing = conditions(cfg, sun, _now_hm())
+        opening, closing = conditions(cfg, sun, _now_hm(), _now_days())
         prev = self.mem.get("cond")
         self.mem["cond"] = {"open": opening, "close": closing}
         go_open = opening and not (prev or {}).get("open") and active(cfg, "open")

@@ -118,7 +118,7 @@ DEMO_HOME.fireplace = {
 };
 
 DEMO_HOME.sun_blinds = {
-  enabled: true, open_on: true, close_on: true, open_elevation: 3, open_not_before: '06:30', close_elevation: -3, exclude: [], exclude_open: [], exclude_close: [],
+  enabled: true, open_on: true, close_on: true, open_elevation: 3, open_not_before: '06:30', open_days: [0, 1, 2, 3, 4, 5, 6], close_days: [0, 1, 2, 3, 4, 5, 6], open_times: { 5: '08:30', 6: '09:00' }, close_elevation: -3, exclude: [], exclude_open: [], exclude_close: [],
   sun: { elevation: 12.4, azimuth: 134, rising: true, next_rising: null, next_setting: null },
   open_now: true, close_now: false, last: { open: { at: Math.floor(Date.now() / 1000) - 3 * 3600, count: 18 } }, error: '',
 };

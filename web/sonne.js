@@ -28,6 +28,19 @@ function stepper(key, v, label, min, max) {
   return `<div class="rm-row"><span class="rm-rl">${label}</span><span class="rm-step"><button class="nav3d" data-act="sun:${key}" data-dir="-1" aria-label="${esc(label)} senken" ${v <= min ? 'disabled' : ''}>−</button><b class="num">${num(v)}<span class="rm-unit">°</span></b><button class="nav3d" data-act="sun:${key}" data-dir="1" aria-label="${esc(label)} erhöhen" ${v >= max ? 'disabled' : ''}>+</button></span></div>`;
 }
 
+const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+const today = () => (new Date().getDay() + 6) % 7;   // Montag = 0, wie im Server
+/** Wochentage als Reihe: Tippen schaltet den Tag. Mit withTime steht darunter die früheste Uhrzeit des Tages. */
+function dayRow(s, op, withTime) {
+  const days = new Set(s[`${op}_days`] || []);
+  const cols = DAYS.map((n, i) => {
+    const on = days.has(i);
+    const t = (s.open_times || {})[String(i)] ?? s.open_not_before ?? '';
+    return `<div class="so-d${on ? '' : ' off'}"><button class="so-dc${on ? ' on' : ''}${i === today() ? ' today' : ''}" aria-pressed="${on}" aria-label="${n} ${op === 'open' ? 'öffnen' : 'schließen'}" data-act="sun:${op}day" data-d="${i}">${n}</button>${withTime ? `<input class="so-dt" lang="de-DE" type="time" value="${esc(t)}" data-suntime="open_time" data-day="${i}" aria-label="${n} nicht öffnen vor" ${on ? '' : 'disabled'}>` : ''}</div>`;
+  }).join('');
+  return `<div class="so-days">${cols}</div>`;
+}
+
 const block = (op, title, on, body) => `<div class="rm-auto so-blk"><div class="rm-row"><span class="rm-rl" style="font-weight:600">${title} automatisch</span><button class="st-sw${on ? ' on' : ''}" role="switch" aria-checked="${!!on}" aria-label="${title} automatisch" data-act="sun:${op}_enabled" data-val="${on ? 0 : 1}"></button></div><div class="rm-auto${on ? '' : ' dim'}">${body}</div></div>`;
 
 /** Karte „Sonnenautomatik“. Öffnen und Schließen sind getrennt schaltbar. */
@@ -43,8 +56,9 @@ export function sonneCard(D, ui) {
   let msg = 'Automatik ist aus';
   if (on && !sun) msg = 'Wartet auf den Sonnenstand';
   else if (on) {
-    if (sun.rising) msg = !s.open_on ? 'Öffnen ist aus' : s.open_now ? 'Öffnen-Bedingung erfüllt: Rollos sind offen oder wurden geöffnet' : `Öffnet ab ${num(s.open_elevation)}° Sonnenhöhe${s.open_not_before ? `, nicht vor ${s.open_not_before} Uhr` : ''}`;
-    else msg = !s.close_on ? 'Schließen ist aus' : s.close_now ? 'Schließen-Bedingung erfüllt: Rollos sind zu oder wurden geschlossen' : `Schließt unter ${num(s.close_elevation)}° Sonnenhöhe`;
+    const td = today();
+    if (sun.rising) msg = !s.open_on ? 'Öffnen ist aus' : !(s.open_days || []).includes(td) ? `Öffnen ist heute (${DAYS[td]}) aus` : s.open_now ? 'Öffnen-Bedingung erfüllt: Rollos sind offen oder wurden geöffnet' : `Öffnet ab ${num(s.open_elevation)}° Sonnenhöhe${s.open_not_before ? `, nicht vor ${s.open_not_before} Uhr` : ''}`;
+    else msg = !s.close_on ? 'Schließen ist aus' : !(s.close_days || []).includes(td) ? `Schließen ist heute (${DAYS[td]}) aus` : s.close_now ? 'Schließen-Bedingung erfüllt: Rollos sind zu oder wurden geschlossen' : `Schließt unter ${num(s.close_elevation)}° Sonnenhöhe`;
   }
   const last = s.last || {};
   const lastLine = `<div class="k" style="font-size:11.5px">Zuletzt geöffnet: ${when(last.open?.at)}${last.open ? ` (${last.open.count})` : ''}<br>Zuletzt geschlossen: ${when(last.close?.at)}${last.close ? ` (${last.close.count})` : ''}</div>`;
@@ -62,8 +76,9 @@ export function sonneCard(D, ui) {
 ${live}${gauge(s)}
 <div class="k so-msg">${esc(msg)}</div>
 ${block('open', 'Öffnen', s.open_on, `${stepper('open_elevation', s.open_elevation, 'Ab Sonnenhöhe', -10, 30)}
-<div class="rm-row"><span class="rm-rl">Nicht vor</span><label class="rm-time" style="flex:0 0 130px"><input type="time" value="${esc(s.open_not_before || '')}" data-suntime="open_not_before" aria-label="Nicht öffnen vor"></label></div>`)}
-${block('close', 'Schließen', s.close_on, stepper('close_elevation', s.close_elevation, 'Unter Sonnenhöhe', -20, 20))}
+<div class="k" style="font-size:11px;margin-bottom:-4px">An diesen Tagen, nicht vor (leer = keine Grenze)</div>${dayRow(s, 'open', true)}`)}
+${block('close', 'Schließen', s.close_on, `${stepper('close_elevation', s.close_elevation, 'Unter Sonnenhöhe', -20, 20)}
+<div class="k" style="font-size:11px;margin-bottom:-4px">An diesen Tagen</div>${dayRow(s, 'close', false)}`)}
 <div class="so-btns"><button class="nav3d" data-act="lst:all" data-do="allopen" ${open ? '' : 'disabled'}>Jetzt alle öffnen</button><button class="nav3d" data-act="lst:all" data-do="allclose" ${shut ? '' : 'disabled'}>Jetzt alle schließen</button></div>
 <button class="nav3d so-exb" data-act="sun:exlist" aria-expanded="${!!ui?.sunEx}">Ausnahmen${nEx ? ` (${nEx})` : ''} ${ui?.sunEx ? '▴' : '▾'}</button>${exList}
 ${lastLine}${err}`, 'display:flex;flex-direction:column;gap:9px;padding:12px 16px;overflow-y:auto');
@@ -83,6 +98,16 @@ export function sonneAction(ui, D, key, ds, draw) {
     if (set.has(ds.id)) set.delete(ds.id); else set.add(ds.id);
     value = [...set].sort();
     key = k;
+  } else if (key === 'openday' || key === 'closeday') {
+    const k = key === 'openday' ? 'open_days' : 'close_days';
+    const set = new Set(s[k] || []);
+    const d = Number(ds.d);
+    if (set.has(d)) set.delete(d); else set.add(d);
+    value = [...set].sort();
+    key = k;
+  } else if (key === 'open_time') {
+    value = { ...(s.open_times || {}), [String(Number(ds.day))]: ds.val };
+    key = 'open_times';
   } else if (ds.dir) {
     const lim = key === 'open_elevation' ? [-10, 30] : [-20, 20];
     value = Math.max(lim[0], Math.min(lim[1], s[key] + Number(ds.dir)));
