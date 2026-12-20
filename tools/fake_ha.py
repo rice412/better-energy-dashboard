@@ -197,6 +197,7 @@ for _s in (
     _st("automation.wohnzimmer_kaminsteuerung", "on"), _st("light.wohnzimmer_dimmer_kaminlicht", "off", friendly_name="Kaminlicht"),
     _st("input_datetime.kamin_start", "05:00:00"), _st("input_datetime.kamin_ende", "21:30:00"),
     _st("input_number.kamin_temp_ein", "22.0", "°C", min=10, max=30, step=0.5), _st("input_number.kamin_temp_aus", "23.5", "°C", min=10, max=30, step=0.5),
+    _st("sun.sun", "above_horizon", elevation=12.4, azimuth=134.2, rising=True),
     _st("sensor.fake_vertretung", "2", friendly_name="Vertretungsplan", plan_date="Dienstag · 15. Dezember 2026", last_update="x", vertretungen=[
         {"stunde": "3-4", "fach": "Ge", "raum": "R 234", "info": "für Ge, Vertretung, Aufgaben erteilt"}, {"stunde": "7-8", "fach": "---", "raum": "", "info": "Sp fällt aus"}]),
     _st("binary_sensor.fake_schule_neu", "on", friendly_name="Schule Änderung offen"),

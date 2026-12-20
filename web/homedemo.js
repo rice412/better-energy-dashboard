@@ -116,3 +116,9 @@ DEMO_HOME.fireplace = {
   start: '05:00', end: '21:30',
   temp_on: { v: 21, min: 10, max: 30, step: 0.5 }, temp_off: { v: 23.5, min: 10, max: 30, step: 0.5 },
 };
+
+DEMO_HOME.sun_blinds = {
+  enabled: true, open_elevation: 3, open_not_before: '06:30', close_elevation: -3, exclude: [],
+  sun: { elevation: 12.4, azimuth: 134, rising: true, next_rising: null, next_setting: null },
+  open_now: true, close_now: false, last: { open: { at: Math.floor(Date.now() / 1000) - 3 * 3600, count: 18 } }, error: '',
+};

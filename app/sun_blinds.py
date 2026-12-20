@@ -1,0 +1,138 @@
+"""Sonnenautomatik für Rollos: alle Rollos nach Sonnenhöhe öffnen und schließen.
+
+Gelesen wird nur sun.sun (Höhe, Richtung, steigt/sinkt). Geschaltet werden ausschließlich die Rollos aus der Rollo-Liste
+(home.build, ohne Gruppen und ohne die eingestellten Ausnahmen) über cover.open_cover / cover.close_cover.
+
+Die Automatik schaltet genau dann, wenn eine Bedingung von „nein“ auf „ja“ wechselt (einmal je Übergang, auch nach einem
+Neustart nur dann). Wer ein Rollo zwischendurch von Hand bedient, wird deshalb nicht überstimmt.
+"""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import logging
+import time
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from . import home as homemod
+from .ha import HAClient
+from .settings import Settings
+
+log = logging.getLogger("bed.sun")
+
+SUN = "sun.sun"
+INTERVAL_S = 30
+
+
+def _now_hm() -> str:
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("Europe/Berlin")).strftime("%H:%M")
+    except Exception:  # noqa: BLE001  (keine Zeitzonendaten im Container)
+        return datetime.now().strftime("%H:%M")
+
+
+def sun_state(states: dict[str, dict]) -> dict | None:
+    """Sonnenhöhe und -richtung aus sun.sun, None wenn nicht lesbar."""
+    st = states.get(SUN)
+    if not st or str(st.get("state")) == "unavailable":
+        return None
+    a = st.get("attributes") or {}
+    elev, az = homemod._num(a.get("elevation")), homemod._num(a.get("azimuth"))
+    if elev is None:
+        return None
+    return {"elevation": round(elev, 1), "azimuth": None if az is None else round(az), "rising": bool(a.get("rising")),
+            "next_rising": a.get("next_rising"), "next_setting": a.get("next_setting")}
+
+
+def conditions(cfg: dict, sun: dict, hm: str) -> tuple[bool, bool]:
+    """(Öffnen-Bedingung, Schließen-Bedingung). Öffnen nur morgens (Sonne steigt), Schließen nur abends (Sonne sinkt)."""
+    s = cfg["sun_blinds"]
+    opening = sun["rising"] and sun["elevation"] >= s["open_elevation"] and (not s["open_not_before"] or hm >= s["open_not_before"])
+    closing = (not sun["rising"]) and sun["elevation"] <= s["close_elevation"]
+    return opening, closing
+
+
+def targets(home: dict | None, cfg: dict) -> list[str]:
+    """Rollos, die die Automatik bedient: alle aus der Liste außer Gruppen und Ausnahmen."""
+    skip = set(cfg["sun_blinds"]["exclude"])
+    return [c["id"] for c in (home or {}).get("covers", []) if not c.get("group") and c["id"] not in skip]
+
+
+class SunBlinds:
+    def __init__(self, ha: HAClient, settings: Settings, reg: homemod.Registry, state_dir: Path):
+        self.ha, self.settings, self.reg = ha, settings, reg
+        self.file = Path(state_dir) / ".sun_blinds.json"
+        self.mem: dict[str, Any] = self._load()
+        self.error = ""
+        self._poke = asyncio.Event()
+
+    def _load(self) -> dict:
+        try:
+            data = json.loads(self.file.read_text())
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def _save(self) -> None:
+        try:
+            self.file.write_text(json.dumps(self.mem))
+        except OSError as exc:
+            log.warning("Zustand nicht speicherbar: %s", exc)
+
+    def poke(self) -> None:
+        self._poke.set()
+
+    def status(self) -> dict:
+        cfg = self.settings.get()
+        sun = sun_state(self.ha.states)
+        opening = closing = None
+        if sun:
+            opening, closing = conditions(cfg, sun, _now_hm())
+        return {"sun": sun, "open_now": opening, "close_now": closing, "last": self.mem.get("last") or {}, "error": self.error}
+
+    async def fire(self, op: str, ids: list[str]) -> None:
+        if not ids:
+            return
+        service = "open_cover" if op == "open" else "close_cover"
+        log.info("Sonnenautomatik: %s %d Rollos", op, len(ids))
+        try:
+            await self.ha.call_service("cover", service, {"entity_id": ids})
+            self.error = ""
+        except Exception as exc:  # noqa: BLE001
+            self.error = "Home Assistant hat den Befehl nicht angenommen"
+            log.warning("Sonnenautomatik: %s", exc)
+            return
+        self.mem.setdefault("last", {})[op] = {"at": int(time.time()), "count": len(ids)}
+
+    async def tick(self) -> None:
+        if not self.ha.connected:
+            return
+        cfg = self.settings.get()
+        sun = sun_state(self.ha.states)
+        if sun is None:
+            return
+        opening, closing = conditions(cfg, sun, _now_hm())
+        prev = self.mem.get("cond")
+        self.mem["cond"] = {"open": opening, "close": closing}
+        if prev is not None and cfg["sun_blinds"]["enabled"] and cfg["system"].get("control_enabled", True):
+            home = homemod.build(self.ha.states, self.reg, cfg)
+            ids = targets(home, cfg)
+            if opening and not prev.get("open"):
+                await self.fire("open", ids)
+            if closing and not prev.get("close"):
+                await self.fire("close", ids)
+        self._save()
+
+    async def run(self) -> None:
+        while True:
+            try:
+                await self.tick()
+            except Exception:  # noqa: BLE001
+                log.exception("Sonnenautomatik: Fehler im Ablauf")
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(self._poke.wait(), timeout=INTERVAL_S)
+            self._poke.clear()

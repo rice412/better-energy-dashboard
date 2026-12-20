@@ -922,3 +922,64 @@ def test_layout_raumseiten_je_raum():
             validate({"display": {"layout": {"tablet": {bad: cards}}}})
     with pytest.raises(ValueError):                                     # nur die Karten der Raumseite
         validate({"display": {"layout": {"tablet": {"raum-kueche": [{"id": "fluss", "x": 1, "y": 1, "w": 4, "h": 4}]}}}})
+
+
+def test_sonnenautomatik_bedingungen_und_einstellungen(monkeypatch):
+    import asyncio
+    import tempfile
+    from pathlib import Path
+    import pytest
+    from app import sun_blinds as sb
+    from app.settings import DEFAULTS, validate
+    cfg = {"sun_blinds": {**DEFAULTS["sun_blinds"], "open_elevation": 3.0, "open_not_before": "06:30", "close_elevation": -3.0}, "system": {"control_enabled": True}}
+    sun = lambda e, rising: {"elevation": e, "rising": rising}  # noqa: E731
+    assert sb.conditions(cfg, sun(5, True), "07:00") == (True, False)
+    assert sb.conditions(cfg, sun(5, True), "06:00") == (False, False)          # nicht vor der Uhrzeit
+    assert sb.conditions(cfg, sun(1, True), "07:00") == (False, False)          # Sonne noch zu tief
+    assert sb.conditions(cfg, sun(5, False), "17:00") == (False, False)         # abends: erst unter der Grenze
+    assert sb.conditions(cfg, sun(-4, False), "17:00") == (False, True)
+    assert sb.conditions(cfg, sun(-4, True), "05:00") == (False, False)         # morgens dunkel: nicht schließen
+    home = {"covers": [{"id": "cover.a", "pos": 0}, {"id": "cover.b", "pos": 0}, {"id": "cover.alle", "pos": 0, "group": True}]}
+    cfg["sun_blinds"]["exclude"] = ["cover.b"]
+    assert sb.targets(home, cfg) == ["cover.a"]                                  # keine Gruppen, keine Ausnahmen
+
+    states = {"sun.sun": {"state": "above_horizon", "attributes": {"elevation": 5.04, "azimuth": 101.2, "rising": True}}}
+    assert sb.sun_state(states) == {"elevation": 5.0, "azimuth": 101, "rising": True, "next_rising": None, "next_setting": None}
+    assert sb.sun_state({}) is None
+
+    class FakeHA:
+        connected = True
+        def __init__(self):
+            self.states, self.calls = states, []
+        async def call_service(self, domain, service, data=None):
+            self.calls.append((domain, service, data))
+
+    class FakeSettings:
+        def get(self):
+            return cfg
+    ha = FakeHA()
+    d = tempfile.mkdtemp()
+    b = sb.SunBlinds(ha, FakeSettings(), None, Path(d))
+    monkeypatch.setattr(sb.homemod, "build", lambda *a, **k: home)
+    cfg["sun_blinds"]["enabled"] = True
+    states["sun.sun"]["attributes"].update(elevation=1.0)
+    asyncio.run(b.tick())                                                        # erster Lauf merkt sich nur den Stand
+    assert ha.calls == []
+    states["sun.sun"]["attributes"].update(elevation=4.0)
+    monkeypatch.setattr(sb, "_now_hm", lambda: "07:00")
+    asyncio.run(b.tick())
+    assert ha.calls == [("cover", "open_cover", {"entity_id": ["cover.a"]})]
+    asyncio.run(b.tick())                                                        # gleiche Lage: nicht noch einmal
+    assert len(ha.calls) == 1
+    b2 = sb.SunBlinds(ha, FakeSettings(), None, Path(d))                        # Neustart: ebenfalls nicht noch einmal
+    asyncio.run(b2.tick())
+    assert len(ha.calls) == 1
+    states["sun.sun"]["attributes"].update(elevation=-4.0, rising=False)
+    asyncio.run(b2.tick())
+    assert ha.calls[-1] == ("cover", "close_cover", {"entity_id": ["cover.a"]})
+
+    assert validate({"sun_blinds": {"enabled": True, "open_elevation": 3.2, "open_not_before": "", "exclude": ["cover.b", "cover.a", "cover.b"]}})["sun_blinds"] == {
+        "enabled": True, "open_elevation": 3.0, "open_not_before": "", "exclude": ["cover.a", "cover.b"]}
+    for bad in ({"open_elevation": 99}, {"enabled": "ja"}, {"open_not_before": "7:00"}, {"exclude": ["light.x"]}, {"exclude": "cover.a"}, {"unbekannt": 1}):
+        with pytest.raises(ValueError):
+            validate({"sun_blinds": bad})

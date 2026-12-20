@@ -1,5 +1,6 @@
 import { esc, fmt } from './util.js';
 import { layoutFor, gridHtml } from './layout.js';
+import { sonneCard } from './sonne.js';
 import { innerGrid } from './inner.js';
 import { flowGridHtml, flowNodes, priceLevel } from './flow.js';
 import { priceChartCard } from './pricechart.js';
@@ -44,6 +45,7 @@ const ICONS = {
   power: 'M12 3v9M6.3 6.8a8 8 0 1 0 11.4 0',
   hopper: 'M4 5h16l-5 7v7h-6v-7z',
   gauge: 'M4 16a8 8 0 1 1 16 0M12 16l4-5',
+  sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
   pin: 'M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
 };
 export const ico = (name, size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name] || ICONS.house}"/></svg>`;
@@ -196,6 +198,7 @@ export function listAction(ui, S, id, ds) {
   if (op === 'alloff') D.lights.forEach((l) => { l.on = false; });
   else if (op === 'roomoff') D.lights.filter((l) => l.room === ds.room).forEach((l) => { l.on = false; });
   else if (op === 'allclose') D.covers.forEach((c) => { c.pos = 0; });
+  else if (op === 'allopen') D.covers.forEach((c) => { c.pos = 100; });
   else {
     const l = D.lights.find((x) => x.id === id);
     const c = D.covers.find((x) => x.id === id);
@@ -217,6 +220,7 @@ async function sendAction(ui, D, id, op, room = '') {
   const body = op === 'alloff' ? { do: 'off', ids: D.lights.filter((l) => l.on).map((l) => l.id) }
     : op === 'roomoff' ? { do: 'off', ids: D.lights.filter((l) => l.on && l.room === room).map((l) => l.id) }
     : op === 'allclose' ? { do: 'close', ids: D.covers.filter((c) => c.pos > 0 && !c.group).map((c) => c.id) }
+    : op === 'allopen' ? { do: 'open', ids: D.covers.filter((c) => c.pos < 100 && !c.group).map((c) => c.id) }
       : { do: op, ids: [id] };
   if (!body.ids.length) return;
   try {
@@ -264,7 +268,7 @@ function listeInfoHtml(kind, S, profile) {
 }
 
 /** Seite mit allen Lichtern bzw. Rollos, getrennt nach An/Aus bzw. Offen/Geschlossen. */
-export function listeHtml(kind, S, profile = 'tablet') {
+export function listeHtml(kind, S, profile = 'tablet', ui = null) {
   if (kind === 'sicherheit' || kind === 'batterien') return listeInfoHtml(kind, S, profile);
   const D = homeData(S);
   const isL = kind !== 'rollos';
@@ -287,11 +291,11 @@ export function listeHtml(kind, S, profile = 'tablet') {
   };
   const bulk = isL
     ? `<button class="nav3d" data-act="lst:all" data-do="alloff" ${A.length ? '' : 'disabled'} style="height:36px;padding:0 14px;border-radius:12px;margin-left:auto">Alle ausschalten</button>`
-    : `<button class="nav3d" data-act="lst:all" data-do="allclose" ${A.length ? '' : 'disabled'} style="height:36px;padding:0 14px;border-radius:12px;margin-left:auto">Alle schließen</button>`;
+    : `<button class="nav3d" data-act="lst:all" data-do="allopen" ${B.length ? '' : 'disabled'} style="height:36px;padding:0 14px;border-radius:12px;margin-left:auto">Alle öffnen</button><button class="nav3d" data-act="lst:all" data-do="allclose" ${A.length ? '' : 'disabled'} style="height:36px;padding:0 14px;border-radius:12px">Alle schließen</button>`;
   const arrow = (d) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   const gtile = (g) => `<div class="st-t${g.pos > 0 ? ' on' : ''}" style="flex:1 1 220px;min-width:0"><span class="st-ti${g.pos > 0 ? ' on' : ''} cv">${ico('blind', 16)}</span><span class="st-tt"><b>${esc(g.name)}</b><span class="k">${g.members ? `${g.members} Rollos · ` : ''}${g.pos > 0 ? (g.pos < 100 ? `${g.pos} % offen` : 'offen') : 'geschlossen'}</span></span><span class="st-cb"><button class="nav3d" aria-label="Öffnen" data-act="lst:${g.id}" data-do="open" ${g.pos >= 100 ? 'disabled' : ''}>${arrow('M6 15l6-6 6 6')}</button><button class="nav3d" aria-label="Schließen" data-act="lst:${g.id}" data-do="close" ${g.pos <= 0 ? 'disabled' : ''}>${arrow('M6 9l6 6 6-6')}</button></span></div>`;
   const top = groups.length ? `<section class="card st-lgroups" style="flex:1 1 0;min-height:0;overflow:auto;display:flex;flex-wrap:wrap;align-content:flex-start;gap:10px;padding:10px">${groups.sort((a, b) => a.name.localeCompare(b.name, 'de')).map(gtile).join('')}</section>` : '';
   const colA = listCol(lblA, A, isL ? 'rgba(245,183,59,.28)' : 'rgba(90,169,255,.28)', tile), colB = listCol(lblB, B, 'var(--tile)', tile);
   return listShell(isL ? 'liste-lichter' : 'liste-rollos', profile, isL ? 'Lichter' : 'Rollos', `${A.length} ${lblA.toLowerCase()} · ${B.length} ${lblB.toLowerCase()}`, D.demo, bulk,
-    isL ? { an: colA, aus: colB } : { gruppen: top, offen: colA, zu: colB });
+    isL ? { an: colA, aus: colB } : { gruppen: top, offen: colA, zu: colB, steuerung: sonneCard(D, ui) });
 }

@@ -50,6 +50,7 @@ DEFAULTS: dict[str, Any] = {
     },
     # Warmwasser nach Strompreis: bei günstigem Strom wird die Solltemperatur auf "boost_temp" angehoben,
     # sonst gilt "base_temp". Geschaltet wird nur number.boiler_wwseltemp (Freigabeliste und Grenzen gelten).
+    "sun_blinds": {"enabled": False, "open_elevation": 3.0, "open_not_before": "06:30", "close_elevation": -3.0, "exclude": []},
     "ww_auto": {
         "enabled": False,
         "limit_ct": 25.0,      # günstig = Strompreis höchstens so viele ct/kWh
@@ -205,7 +206,7 @@ LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
     "einst-themes": (8, ("design",)),
     "raum": (8, ("klima", "lichter", "rollos", "kamin")),
     "liste-lichter": (8, ("an", "aus")),
-    "liste-rollos": (8, ("gruppen", "offen", "zu")),
+    "liste-rollos": (8, ("gruppen", "offen", "zu", "steuerung")),
     "liste-sicherheit": (8, ("unsicher", "sicher")),
     "liste-batterien": (8, ("schwach", "ok")),
     "kalender": (8, ("monat", "tag")),
@@ -584,6 +585,23 @@ def validate(patch: Any) -> dict:
                     if not isinstance(val, bool):
                         raise ValueError(f"{key}: true oder false")
                     clean[key] = val
+            elif section == "sun_blinds":
+                if key == "enabled":
+                    if not isinstance(val, bool):
+                        raise ValueError("sun_blinds.enabled: true oder false")
+                    clean[key] = val
+                elif key == "open_elevation":
+                    clean[key] = round(_num(val, -10, 30, key) * 2) / 2
+                elif key == "close_elevation":
+                    clean[key] = round(_num(val, -20, 20, key) * 2) / 2
+                elif key == "open_not_before":
+                    if not isinstance(val, str) or not (val == "" or _TIME_RE.match(val)):
+                        raise ValueError("sun_blinds.open_not_before: Uhrzeit wie 06:30 oder leer")
+                    clean[key] = val
+                elif key == "exclude":
+                    if not isinstance(val, list) or len(val) > 80 or not all(isinstance(i, str) and re.match(r"^cover\.[a-z0-9_]+$", i) for i in val):
+                        raise ValueError("sun_blinds.exclude: Liste mit cover.<name>")
+                    clean[key] = sorted(set(val))
             elif section == "ww_auto":
                 if key == "enabled":
                     if not isinstance(val, bool):

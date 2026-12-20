@@ -16,6 +16,7 @@ from . import agenda, compute, config, control, history, home, hp_history, tiles
 from .guard import IngressOnly
 from .ha import HAClient
 from .settings import Settings
+from .sun_blinds import SunBlinds
 from .wblimit import WbLimit
 from .ww_auto import WwAuto
 
@@ -27,6 +28,7 @@ ha = HAClient(config.HA_WS_URL, config.HA_REST_URL, config.HA_TOKEN)
 ww = WwAuto(ha, settings, config.CONFIG_DIR)
 wb_limit = WbLimit(config.CONFIG_DIR)
 registry = home.Registry()
+sunblinds = SunBlinds(ha, settings, registry, config.CONFIG_DIR)
 plan = agenda.Agenda()
 clients: set[WebSocket] = set()
 _last: dict = {"json": ""}
@@ -38,6 +40,8 @@ def snapshot() -> dict:
     data["ww_auto"] = {**cfg["ww_auto"], **ww.status()}
     data["wallbox"]["limit_a"] = wb_limit.update(data)
     data["home"] = home.build(ha.states, registry, cfg, plan.events)
+    if data["home"] is not None:
+        data["home"]["sun_blinds"] = {**cfg["sun_blinds"], **sunblinds.status()}
     return data
 
 
@@ -66,7 +70,7 @@ async def _broadcast_loop() -> None:
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI):
-    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(_broadcast_loop()), asyncio.create_task(ww.run()), asyncio.create_task(home.run(ha, registry)), asyncio.create_task(agenda.run(ha, plan, settings.get, home._today))]
+    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(_broadcast_loop()), asyncio.create_task(ww.run()), asyncio.create_task(sunblinds.run()), asyncio.create_task(home.run(ha, registry)), asyncio.create_task(agenda.run(ha, plan, settings.get, home._today))]
     log.info("Einstellungen: %s", settings.path)
     try:
         yield
@@ -222,6 +226,7 @@ async def put_settings(patch: dict = Body(...)) -> dict:
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     ww.poke()
+    sunblinds.poke()
     ha.changed.set()
     return new
 
