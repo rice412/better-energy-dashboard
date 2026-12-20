@@ -1051,3 +1051,20 @@ def test_raum_geraete_liste_und_steuerung():
     cfg["system"]["control_enabled"] = False
     with pytest.raises(home.HomeError):
         run("switch.ambilight", "power", False)
+
+
+def test_raumtemperatur_fester_sensor():
+    """Im Wohnzimmer zählt nur der eingestellte Sensor, andere Räume mitteln weiter, leerer Eintrag schaltet ab."""
+    from app.home import build
+    from app.settings import validate
+    reg, states = _home_fixture()
+    states["sensor.wohnzimmer_blu_ht_temperature"] = {"entity_id": "sensor.wohnzimmer_blu_ht_temperature", "state": "22.8", "attributes": {}}
+    wz = lambda cfg: next(r for r in build(states, reg, cfg)["rooms"] if r["slug"] == "wohnzimmer")["temp"]  # noqa: E731
+    assert wz({"home": {}}) == 22.8                                              # Voreinstellung: Blu HT
+    assert wz({"home": {"room_temp": {"wohnzimmer": ""}}}) == 21.5               # abgeschaltet: Durchschnitt wie vorher
+    states["sensor.wohnzimmer_blu_ht_temperature"]["state"] = "unavailable"
+    assert wz({"home": {}}) == 21.5                                              # Sensor ohne Wert: Rückfall auf Durchschnitt
+    assert validate({"home": {"room_temp": {"kueche": "sensor.kueche_temp"}}})["home"]["room_temp"] == {"kueche": "sensor.kueche_temp"}
+    for bad in ({"Küche": "sensor.x"}, {"kueche": "light.x"}, {"kueche": 5}, []):
+        with pytest.raises(ValueError):
+            validate({"home": {"room_temp": bad}})
