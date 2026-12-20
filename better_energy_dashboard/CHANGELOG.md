@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.28.0
+
+- **Rollos: Ausnahmen getrennt für Öffnen und Schließen:** In der Ausnahmenliste der Sonnenautomatik hat jedes Rollo jetzt zwei Schalter, einen für „Öffnen“ und einen für „Schließen“. So kann ein Rollo zum Beispiel abends mitschließen, morgens aber geschlossen bleiben. Bisherige Ausnahmen gelten weiter für beide Richtungen, bis du einen Schalter änderst. Neue Einstellungen `sun_blinds.exclude_open` und `sun_blinds.exclude_close`.
+
 ## 0.27.0
 
 - **Rollos: Öffnen und Schließen getrennt:** Die Sonnenautomatik hat jetzt zwei eigene Schalter, „Öffnen automatisch“ und „Schließen automatisch“, mit je eigenen Einstellungen. Du kannst zum Beispiel nur abends automatisch schließen und morgens von Hand öffnen. Der gemeinsame Schalter oben ist weg. Wer die Automatik bisher an hatte, behält sie für beides, bis er einen der Schalter ändert. Neue Einstellungen `sun_blinds.open_enabled` und `sun_blinds.close_enabled` in `settings.yaml`.

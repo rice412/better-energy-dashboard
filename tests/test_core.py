@@ -943,6 +943,10 @@ def test_sonnenautomatik_bedingungen_und_einstellungen(monkeypatch):
     home = {"covers": [{"id": "cover.a", "pos": 0}, {"id": "cover.b", "pos": 0}, {"id": "cover.alle", "pos": 0, "group": True}]}
     cfg["sun_blinds"]["exclude"] = ["cover.b"]
     assert sb.targets(home, cfg) == ["cover.a"]                                  # keine Gruppen, keine Ausnahmen
+    cfg["sun_blinds"].update(exclude_open=["cover.a"], exclude_close=[])         # Ausnahmen getrennt je Richtung
+    assert sb.targets(home, cfg, "open") == ["cover.b"] and sb.targets(home, cfg, "close") == ["cover.a", "cover.b"]
+    cfg["sun_blinds"].update(exclude_open=None, exclude_close=None)               # ohne eigene Liste gilt die gemeinsame
+    assert sb.targets(home, cfg, "open") == sb.targets(home, cfg, "close") == ["cover.a"]
 
     states = {"sun.sun": {"state": "above_horizon", "attributes": {"elevation": 5.04, "azimuth": 101.2, "rising": True}}}
     assert sb.sun_state(states) == {"elevation": 5.0, "azimuth": 101, "rising": True, "next_rising": None, "next_setting": None}
@@ -994,7 +998,8 @@ def test_sonnenautomatik_bedingungen_und_einstellungen(monkeypatch):
 
     assert validate({"sun_blinds": {"enabled": True, "open_enabled": False, "open_elevation": 3.2, "open_not_before": "", "exclude": ["cover.b", "cover.a", "cover.b"]}})["sun_blinds"] == {
         "enabled": True, "open_enabled": False, "open_elevation": 3.0, "open_not_before": "", "exclude": ["cover.a", "cover.b"]}
-    for bad in ({"close_enabled": "ja"}, {"open_elevation": 99}, {"enabled": "ja"}, {"open_not_before": "7:00"}, {"exclude": ["light.x"]}, {"exclude": "cover.a"}, {"unbekannt": 1}):
+    assert validate({"sun_blinds": {"exclude_open": ["cover.b", "cover.a"], "exclude_close": None}})["sun_blinds"] == {"exclude_open": ["cover.a", "cover.b"], "exclude_close": None}
+    for bad in ({"exclude_close": ["light.x"]}, {"exclude_open": "cover.a"}, {"close_enabled": "ja"}, {"open_elevation": 99}, {"enabled": "ja"}, {"open_not_before": "7:00"}, {"exclude": ["light.x"]}, {"exclude": "cover.a"}, {"unbekannt": 1}):
         with pytest.raises(ValueError):
             validate({"sun_blinds": bad})
 
