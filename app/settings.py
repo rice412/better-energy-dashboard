@@ -50,7 +50,7 @@ DEFAULTS: dict[str, Any] = {
     },
     # Warmwasser nach Strompreis: bei günstigem Strom wird die Solltemperatur auf "boost_temp" angehoben,
     # sonst gilt "base_temp". Geschaltet wird nur number.boiler_wwseltemp (Freigabeliste und Grenzen gelten).
-    "sun_blinds": {"enabled": False, "open_elevation": 3.0, "open_not_before": "06:30", "close_elevation": -3.0, "exclude": []},
+    "sun_blinds": {"enabled": False, "open_enabled": None, "close_enabled": None, "open_elevation": 3.0, "open_not_before": "06:30", "close_elevation": -3.0, "exclude": []},
     "ww_auto": {
         "enabled": False,
         "limit_ct": 25.0,      # günstig = Strompreis höchstens so viele ct/kWh
@@ -638,6 +638,10 @@ def validate(patch: Any) -> dict:
                 if key == "enabled":
                     if not isinstance(val, bool):
                         raise ValueError("sun_blinds.enabled: true oder false")
+                    clean[key] = val
+                elif key in ("open_enabled", "close_enabled"):
+                    if val is not None and not isinstance(val, bool):
+                        raise ValueError(f"sun_blinds.{key}: true oder false")
                     clean[key] = val
                 elif key == "open_elevation":
                     clean[key] = round(_num(val, -10, 30, key) * 2) / 2

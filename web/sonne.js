@@ -28,7 +28,9 @@ function stepper(key, v, label, min, max) {
   return `<div class="rm-row"><span class="rm-rl">${label}</span><span class="rm-step"><button class="nav3d" data-act="sun:${key}" data-dir="-1" aria-label="${esc(label)} senken" ${v <= min ? 'disabled' : ''}>−</button><b class="num">${num(v)}<span class="rm-unit">°</span></b><button class="nav3d" data-act="sun:${key}" data-dir="1" aria-label="${esc(label)} erhöhen" ${v >= max ? 'disabled' : ''}>+</button></span></div>`;
 }
 
-/** Karte „Sonnenautomatik“. */
+const block = (op, title, on, body) => `<div class="rm-auto so-blk"><div class="rm-row"><span class="rm-rl" style="font-weight:600">${title} automatisch</span><button class="st-sw${on ? ' on' : ''}" role="switch" aria-checked="${!!on}" aria-label="${title} automatisch" data-act="sun:${op}_enabled" data-val="${on ? 0 : 1}"></button></div><div class="rm-auto${on ? '' : ' dim'}">${body}</div></div>`;
+
+/** Karte „Sonnenautomatik“. Öffnen und Schließen sind getrennt schaltbar. */
 export function sonneCard(D, ui) {
   const s = D.sun_blinds;
   if (!s) return '';
@@ -37,11 +39,13 @@ export function sonneCard(D, ui) {
   const live = sun
     ? `<div class="so-live"><span class="rm-bi" style="width:38px;height:38px">${ico('sun', 20)}</span><span><b class="num" style="font-size:24px">${num(sun.elevation)}°</b><span class="k" style="display:block">Sonnenhöhe${sun.azimuth != null ? ` · ${dir(sun.azimuth)} ${sun.azimuth}°` : ''} · ${sun.rising ? 'steigt' : 'sinkt'}</span></span></div>`
     : '<div class="k">Sonnenstand nicht verfügbar (sun.sun)</div>';
+  const on = s.open_on || s.close_on;
   let msg = 'Automatik ist aus';
-  if (s.enabled && sun) {
-    if (sun.rising) msg = s.open_now ? 'Öffnen-Bedingung erfüllt: Rollos sind offen oder wurden geöffnet' : `Öffnet ab ${num(s.open_elevation)}° Sonnenhöhe${s.open_not_before ? `, nicht vor ${s.open_not_before} Uhr` : ''}`;
-    else msg = s.close_now ? 'Schließen-Bedingung erfüllt: Rollos sind zu oder wurden geschlossen' : `Schließt unter ${num(s.close_elevation)}° Sonnenhöhe`;
-  } else if (s.enabled) msg = 'Wartet auf den Sonnenstand';
+  if (on && !sun) msg = 'Wartet auf den Sonnenstand';
+  else if (on) {
+    if (sun.rising) msg = !s.open_on ? 'Öffnen ist aus' : s.open_now ? 'Öffnen-Bedingung erfüllt: Rollos sind offen oder wurden geöffnet' : `Öffnet ab ${num(s.open_elevation)}° Sonnenhöhe${s.open_not_before ? `, nicht vor ${s.open_not_before} Uhr` : ''}`;
+    else msg = !s.close_on ? 'Schließen ist aus' : s.close_now ? 'Schließen-Bedingung erfüllt: Rollos sind zu oder wurden geschlossen' : `Schließt unter ${num(s.close_elevation)}° Sonnenhöhe`;
+  }
   const last = s.last || {};
   const lastLine = `<div class="k" style="font-size:11.5px">Zuletzt geöffnet: ${when(last.open?.at)}${last.open ? ` (${last.open.count})` : ''}<br>Zuletzt geschlossen: ${when(last.close?.at)}${last.close ? ` (${last.close.count})` : ''}</div>`;
   const covers = D.covers.filter((c) => !c.group).sort((a, b) => a.name.localeCompare(b.name, 'de'));
@@ -50,14 +54,12 @@ export function sonneCard(D, ui) {
     ? `<div class="so-ex">${covers.map((c) => `<label class="so-exr"><span>${esc(c.name)}</span><button class="st-sw${ex.has(c.id) ? '' : ' on'}" role="switch" aria-checked="${!ex.has(c.id)}" aria-label="${esc(c.name)} mitmachen" data-act="sun:excl" data-id="${esc(c.id)}"></button></label>`).join('')}</div>`
     : '';
   const open = covers.some((c) => c.pos < 100), shut = covers.some((c) => c.pos > 0);
-  return card('rm-card', `<div class="rm-h"><span class="rm-hi">${ico('sun', 18)}</span><span class="lbl" style="font-size:12px">Sonnenautomatik</span><span style="margin-left:auto"><button class="st-sw${s.enabled ? ' on' : ''}" role="switch" aria-checked="${s.enabled}" aria-label="Sonnenautomatik" data-act="sun:enabled" data-val="${s.enabled ? 0 : 1}"></button></span></div>
+  return card('rm-card', `<div class="rm-h"><span class="rm-hi">${ico('sun', 18)}</span><span class="lbl" style="font-size:12px">Sonnenautomatik</span></div>
 ${live}${gauge(s)}
 <div class="k so-msg">${esc(msg)}</div>
-<div class="rm-auto ${s.enabled ? '' : 'dim'}">
-${stepper('open_elevation', s.open_elevation, 'Öffnen ab Sonnenhöhe', -10, 30)}
-<div class="rm-row"><span class="rm-rl">Nicht vor</span><label class="rm-time" style="flex:0 0 130px"><input type="time" value="${esc(s.open_not_before || '')}" data-suntime="open_not_before" aria-label="Nicht öffnen vor"></label></div>
-${stepper('close_elevation', s.close_elevation, 'Schließen unter Sonnenhöhe', -20, 20)}
-</div>
+${block('open', 'Öffnen', s.open_on, `${stepper('open_elevation', s.open_elevation, 'Ab Sonnenhöhe', -10, 30)}
+<div class="rm-row"><span class="rm-rl">Nicht vor</span><label class="rm-time" style="flex:0 0 130px"><input type="time" value="${esc(s.open_not_before || '')}" data-suntime="open_not_before" aria-label="Nicht öffnen vor"></label></div>`)}
+${block('close', 'Schließen', s.close_on, stepper('close_elevation', s.close_elevation, 'Unter Sonnenhöhe', -20, 20))}
 <div class="so-btns"><button class="nav3d" data-act="lst:all" data-do="allopen" ${open ? '' : 'disabled'}>Jetzt alle öffnen</button><button class="nav3d" data-act="lst:all" data-do="allclose" ${shut ? '' : 'disabled'}>Jetzt alle schließen</button></div>
 <button class="nav3d so-exb" data-act="sun:exlist" aria-expanded="${!!ui?.sunEx}">Ausnahmen${ex.size ? ` (${ex.size})` : ''} ${ui?.sunEx ? '▴' : '▾'}</button>${exList}
 ${lastLine}${err}`, 'display:flex;flex-direction:column;gap:9px;padding:12px 16px;overflow-y:auto');
@@ -70,7 +72,7 @@ export function sonneAction(ui, D, key, ds, draw) {
   if (key === 'exlist') { ui.sunEx = !ui.sunEx; return; }
   const before = JSON.parse(JSON.stringify(s));
   let value;
-  if (key === 'enabled') value = ds.val === '1';
+  if (key === 'open_enabled' || key === 'close_enabled') { value = ds.val === '1'; s[key.replace('_enabled', '_on')] = value; }
   else if (key === 'excl') {
     const set = new Set(s.exclude || []);
     if (set.has(ds.id)) set.delete(ds.id); else set.add(ds.id);
