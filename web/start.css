@@ -274,3 +274,13 @@ html.phone .rm-main { padding-bottom: 14px; }
 .gt-b.stop { color: #F5B73B; }
 .gt-b.ask { background: color-mix(in srgb, #F5B73B 28%, var(--tile)); border-color: #F5B73B; }
 @media (prefers-reduced-motion: reduce) { .gt-door { animation: none !important; transform: translateY(calc(var(--t) * -1.8px)) !important; } .gt-lamp.on circle { animation: none; } }
+
+/* Sonnenautomatik: Wochentage */
+.so-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.so-d { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.so-dc { height: 28px; border-radius: 8px; border: 1px solid var(--line); background: var(--track); color: var(--mute2); font-size: 12px; font-weight: 600; padding: 0; }
+.so-dc.on { background: color-mix(in srgb, var(--accent) 30%, var(--tile)); border-color: var(--accent); color: var(--text); }
+.so-dc.today { box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 45%, transparent); }
+.so-dt { width: 100%; min-width: 0; height: 24px; box-sizing: border-box; border-radius: 6px; border: 1px solid var(--line); background: var(--tile); color: var(--text); font: inherit; font-size: 11px; padding: 0 2px; text-align: center; }
+.so-dt::-webkit-calendar-picker-indicator { display: none; }
+.so-d.off .so-dt { opacity: .35; }

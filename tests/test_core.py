@@ -1204,3 +1204,30 @@ def test_garagentor_karte_und_steuerung():
     cfg["system"]["control_enabled"] = False
     with pytest.raises(HomeError):
         run("open")
+
+
+def test_sonnenautomatik_wochentage_und_zeiten():
+    """Öffnen und Schließen nur an gewählten Wochentagen, eigene früheste Uhrzeit je Tag (Montag = 0)."""
+    import pytest
+    from app import sun_blinds as sb
+    from app.settings import DEFAULTS, validate
+    cfg = {"sun_blinds": {**DEFAULTS["sun_blinds"], "open_elevation": 3.0, "open_not_before": "06:30", "close_elevation": -3.0}}
+    s = cfg["sun_blinds"]
+    up, down = {"elevation": 5, "rising": True}, {"elevation": -4, "rising": False}
+    assert sb.conditions(cfg, up, "07:00", (2, 2)) == (True, False)              # alle Tage Standard
+    s.update(open_days=[0, 1, 2, 3, 4], close_days=[4, 5, 6], open_times={"5": "09:00", "6": ""})
+    assert sb.conditions(cfg, up, "07:00", (5, 5))[0] is False                    # Samstag kein Öffnen
+    assert sb.conditions(cfg, up, "07:00", (0, 0))[0] is True
+    s["open_days"] = [0, 5, 6]
+    assert sb.conditions(cfg, up, "08:00", (5, 5))[0] is False                    # Samstag erst ab 09:00
+    assert sb.conditions(cfg, up, "09:00", (5, 5))[0] is True
+    assert sb.conditions(cfg, up, "05:00", (6, 6))[0] is True                     # Sonntag ohne Grenze
+    assert sb.conditions(cfg, up, "06:00", (0, 0))[0] is False                    # Montag: allgemeine Zeit 06:30
+    assert sb.conditions(cfg, down, "20:00", (1, 1))[1] is False                  # Dienstag kein Schließen
+    assert sb.conditions(cfg, down, "20:00", (4, 4))[1] is True
+    assert sb.conditions(cfg, down, "01:00", (5, 4))[1] is True                   # nach Mitternacht gilt der Vorabend
+    assert sb.not_before(cfg, 5) == "09:00" and sb.not_before(cfg, 6) == "" and sb.not_before(cfg, 1) == "06:30"
+    assert validate({"sun_blinds": {"open_days": [3, 1, 1], "open_times": {"1": "07:15", "6": ""}}})["sun_blinds"] == {"open_days": [1, 3], "open_times": {"1": "07:15", "6": ""}}
+    for bad in ({"open_days": [7]}, {"close_days": [True]}, {"open_days": "Mo"}, {"open_times": {"7": "06:00"}}, {"open_times": {"1": "6:00"}}, {"open_times": []}):
+        with pytest.raises(ValueError):
+            validate({"sun_blinds": bad})

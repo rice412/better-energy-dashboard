@@ -1,8 +1,12 @@
 # Änderungen
 
-## 0.29.2
+## 0.30.1
 
 - **Rollos- und Lichterliste lesbar:** Die Namen in den Listen waren abgeschnitten („R…“). Die Kacheln sind jetzt breiter (zwei nebeneinander nur, wenn sie wirklich Platz haben), Namen dürfen auf zwei Zeilen umbrechen, und die Pfeiltasten überdecken den Text nicht mehr. Bei den Rollos steht der Raum vorn und der Name des Rollos darunter, weil viele Rollos in Home Assistant gleich heißen. Auch die Gruppen oben (zum Beispiel „Alle Rollläden“) werden nicht mehr abgeschnitten.
+
+## 0.30.0
+
+- **Rollos: Wochentage und Uhrzeit je Tag:** In der Sonnenautomatik wählst du jetzt die Wochentage, an denen automatisch geöffnet und, getrennt davon, an denen geschlossen wird (Mo bis So antippen, der heutige Tag ist umrandet). Beim Öffnen steht unter jedem Tag seine eigene früheste Uhrzeit („nicht vor“), zum Beispiel unter der Woche 06:30 und am Wochenende 09:00. Leer bedeutet keine Grenze. Tage ohne eigene Zeit nutzen die bisherige allgemeine Zeit. Die Meldung in der Karte sagt, wenn Öffnen oder Schließen heute ausgeschaltet ist. Nach Mitternacht zählt für das Schließen noch der Vorabend. Neue Einstellungen `sun_blinds.open_days`, `close_days` und `open_times` in `settings.yaml`.
 
 ## 0.29.1
 
