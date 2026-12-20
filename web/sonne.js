@@ -48,12 +48,14 @@ export function sonneCard(D, ui) {
   }
   const last = s.last || {};
   const lastLine = `<div class="k" style="font-size:11.5px">Zuletzt geöffnet: ${when(last.open?.at)}${last.open ? ` (${last.open.count})` : ''}<br>Zuletzt geschlossen: ${when(last.close?.at)}${last.close ? ` (${last.close.count})` : ''}</div>`;
-  const covers = D.covers.filter((c) => !c.group).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  const roomName = (slug) => (D.rooms || []).find((r) => r.slug === slug)?.name || '';
+  const full = (c) => [roomName(c.room), c.name].filter(Boolean).join(' · ');   // viele Rollos heißen gleich, erst der Raum unterscheidet sie
+  const covers = D.covers.filter((c) => !c.group).sort((a, b) => full(a).localeCompare(full(b), 'de'));
   const exO = new Set(s.exclude_open || s.exclude || []), exC = new Set(s.exclude_close || s.exclude || []);
   const nEx = new Set([...exO, ...exC]).size;
   const sw = (on, id, act, name, what) => `<button class="st-sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(name)} ${what}" data-act="sun:${act}" data-id="${esc(id)}"></button>`;
   const exList = ui?.sunEx
-    ? `<div class="so-ex"><div class="so-exr k" style="font-size:11px"><span></span><span style="display:flex;gap:14px"><span style="width:56px;text-align:center">Öffnen</span><span style="width:56px;text-align:center">Schließen</span></span></div>${covers.map((c) => `<div class="so-exr"><span>${esc(c.name)}</span><span style="display:flex;gap:14px;width:126px;justify-content:space-around">${sw(!exO.has(c.id), c.id, 'exclo', c.name, 'beim Öffnen mitmachen')}${sw(!exC.has(c.id), c.id, 'exclc', c.name, 'beim Schließen mitmachen')}</span></div>`).join('')}</div>`
+    ? `<div class="so-ex"><div class="so-exr k" style="font-size:11px"><span></span><span style="display:flex;gap:14px"><span style="width:56px;text-align:center">Öffnen</span><span style="width:56px;text-align:center">Schließen</span></span></div>${covers.map((c) => `<div class="so-exr"><span><b style="font-weight:600">${esc(roomName(c.room) || c.name)}</b>${roomName(c.room) ? `<span class="k" style="margin-left:6px;font-size:11.5px">${esc(c.name)}</span>` : ''}</span><span style="display:flex;gap:14px;width:126px;justify-content:space-around">${sw(!exO.has(c.id), c.id, 'exclo', full(c), 'beim Öffnen mitmachen')}${sw(!exC.has(c.id), c.id, 'exclc', full(c), 'beim Schließen mitmachen')}</span></div>`).join('')}</div>`
     : '';
   const open = covers.some((c) => c.pos < 100), shut = covers.some((c) => c.pos > 0);
   return card('rm-card', `<div class="rm-h"><span class="rm-hi">${ico('sun', 18)}</span><span class="lbl" style="font-size:12px">Sonnenautomatik</span></div>

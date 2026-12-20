@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.29.1
+
+- **Ausnahmen der Rollos mit Raumnamen:** In der Ausnahmenliste der Sonnenautomatik steht jetzt zuerst der Raum und dahinter der Name des Rollos (zum Beispiel „Bastelraum · Tür“). Vorher zeigte die Liste nur den Namen, und viele Rollos heißen in Home Assistant gleich, etwa „Rollladen“. Die Liste ist nach Raum sortiert.
+
 ## 0.29.0
 
 - **Garagentor-Ansicht:** Die Raumseite der Garage hat jetzt eine Karte „Garagentor“ mit einem animierten Tor. Die Tor-Segmente fahren beim Öffnen und Schließen sichtbar nach oben und unten, eine Warnlampe blinkt während der Fahrt, dahinter leuchtet es warm, sobald das Tor offen ist. Darunter stehen die Tasten Öffnen, Schließen und Stopp, dazu „Lüften“ und „Halb öffnen“, wenn das Gerät sie hat (zum Beispiel Hörmann-Bridge). Öffnen, Lüften und Halb öffnen verlangen einen zweiten Tipp innerhalb von 5 Sekunden, Schließen und Stopp gehen sofort. Es werden nur Tore (Geräteklasse Garage oder Tor) und ihre eigenen Tasten bedient.
