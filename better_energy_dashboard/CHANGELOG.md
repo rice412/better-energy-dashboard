@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.29.2
+
+- **Rollos- und Lichterliste lesbar:** Die Namen in den Listen waren abgeschnitten („R…“). Die Kacheln sind jetzt breiter (zwei nebeneinander nur, wenn sie wirklich Platz haben), Namen dürfen auf zwei Zeilen umbrechen, und die Pfeiltasten überdecken den Text nicht mehr. Bei den Rollos steht der Raum vorn und der Name des Rollos darunter, weil viele Rollos in Home Assistant gleich heißen. Auch die Gruppen oben (zum Beispiel „Alle Rollläden“) werden nicht mehr abgeschnitten.
+
 ## 0.29.1
 
 - **Ausnahmen der Rollos mit Raumnamen:** In der Ausnahmenliste der Sonnenautomatik steht jetzt zuerst der Raum und dahinter der Name des Rollos (zum Beispiel „Bastelraum · Tür“). Vorher zeigte die Liste nur den Namen, und viele Rollos heißen in Home Assistant gleich, etwa „Rollladen“. Die Liste ist nach Raum sortiert.
