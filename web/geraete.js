@@ -1,5 +1,6 @@
 import { esc, fmt } from './util.js';
 import { ico, card } from './start.js';
+import { innerGrid } from './inner.js';
 
 // Karte „Geräte“ einer Raumseite: Fernseher und Lautsprecher (Ein/Aus, Quelle, Lautstärke, Wiedergabe),
 // Schalter, Auswahlfelder, Zahlen, Thermostate, Szenen und Skripte des Raums.
@@ -44,7 +45,7 @@ function runner(d) {
 }
 
 /** Karte „Geräte“. Leer, wenn der Raum keine Geräte hat. */
-export function geraeteCard(D, room, ui) {
+export function geraeteCard(D, room, ui, ctx = {}) {
   const list = (D.devices || []).filter((d) => d.room === room.slug)
     .sort((a, b) => (ORDER[a.kind] - ORDER[b.kind]) || (b.tv - a.tv) || a.name.localeCompare(b.name, 'de'));
   if (!list.length) return '';
@@ -53,7 +54,14 @@ export function geraeteCard(D, room, ui) {
   const meds = part((d) => d.kind === 'media_player');
   const tiles = part((d) => d.kind === 'switch' || d.kind === 'fan');
   const rows = part((d) => ['select', 'number', 'climate', 'scene', 'script'].includes(d.kind));
-  return card('rm-card', `${head('tv', 'Geräte')}<div class="dv-body">${meds}${tiles ? `<div class="rm-list">${tiles}</div>` : ''}${rows ? `<div class="dv-rows">${rows}</div>` : ''}</div>${err}`,
+  const parts = {
+    kopf: head('tv', 'Geräte') + err,
+    medien: meds ? `<div class="dv-body">${meds}</div>` : '',
+    schalter: tiles ? `<div class="rm-list">${tiles}</div>` : '',
+    regler: rows ? `<div class="dv-rows">${rows}</div>` : '',
+  };
+  const own = innerGrid(`raum-${room.slug}.geraete`, parts, ctx);
+  return card('rm-card', own || `${parts.kopf}<div class="dv-body">${meds}${parts.schalter}${parts.regler}</div>`,
     'display:flex;flex-direction:column;gap:8px;padding:12px 16px;overflow-y:auto');
 }
 

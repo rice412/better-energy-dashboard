@@ -138,15 +138,38 @@ startEntry('vertretung', 'Vertretungsplan', [30, 22], { kopf: 'Titel und Status'
 startEntry('kalender', 'Termine', [30, 22], { kopf: 'Titel', liste: 'Terminliste' }, [P('kopf', 1, 1, 24, 3), P('liste', 1, 4, 24, 21)]);
 startEntry('preis', 'Strompreis', [30, 20], { kopf: 'Titel', diagramm: 'Diagramm' }, [P('kopf', 1, 1, 24, 3), P('diagramm', 1, 4, 24, 21)]);
 
+// --- Raumseiten: jede Raumseite (raum-<slug>) hat ihre eigene Anordnung je Karte, Schlüssel "raum-<slug>.<karte>" ---
+// Die Elemente sind feste Teile der Karte (die Lichter eines Raums wechseln, deshalb ist die Liste ein Element).
+const roomEntry = (card, label, parts, def) => ({ card, label, inset: [34, 26], pad: 4, parts, def });
+export const ROOM_INNER = {
+  klima: roomEntry('klima', 'Klima', { kopf: 'Titel', temp: 'Temperatur', hum: 'Luftfeuchte', chips: 'Fenster, Lichter, Batterien' },
+    [P('kopf', 1, 1, 24, 4), P('temp', 1, 5, 12, 10), P('hum', 13, 5, 12, 10), P('chips', 1, 15, 24, 6)]),
+  lichter: roomEntry('lichter', 'Lichter', { kopf: 'Titel und Alle aus', liste: 'Lichter' }, [P('kopf', 1, 1, 24, 3), P('liste', 1, 4, 24, 21)]),
+  rollos: roomEntry('rollos', 'Rollos', { kopf: 'Titel', liste: 'Rollos' }, [P('kopf', 1, 1, 24, 3), P('liste', 1, 4, 24, 21)]),
+  geraete: roomEntry('geraete', 'Geräte', { kopf: 'Titel', medien: 'Fernseher und Lautsprecher', schalter: 'Schalter', regler: 'Auswahl, Zahlen, Szenen' },
+    [P('kopf', 1, 1, 24, 3), P('medien', 1, 4, 24, 10), P('schalter', 1, 14, 24, 6), P('regler', 1, 20, 24, 5)]),
+  kamin: roomEntry('kamin', 'Kamin', { kopf: 'Name, Status, Ein/Aus', stufe: 'Heizstufe', soll: 'Solltemperatur', werte: 'Raum, Rauchgas, Leistung', pellets: 'Pellets', steuerung: 'Kaminsteuerung' },
+    [P('kopf', 1, 1, 24, 3), P('stufe', 1, 4, 24, 2), P('soll', 1, 6, 24, 2), P('werte', 1, 8, 24, 3), P('pellets', 1, 11, 24, 2), P('steuerung', 1, 13, 24, 12)]),
+};
+const ROOM_KEY = /^(raum-[a-z0-9-]{1,40})\.([a-z]+)$/;
+const roomCache = {};
+/** Beschreibung einer Karte: feste Karten aus INNER, Raumkarten aus ROOM_INNER. */
+export function innerInfo(key) {
+  if (INNER[key]) return INNER[key];
+  const m = ROOM_KEY.exec(String(key));
+  if (!m || !ROOM_INNER[m[2]]) return null;
+  return (roomCache[key] ||= { ...ROOM_INNER[m[2]], page: m[1] });
+}
+
 let custom = {};
 export function setCustomInner(v) { custom = v && typeof v === 'object' ? v : {}; }
 export const hasCustomInner = (key) => Array.isArray(custom[key]) && custom[key].length > 0;
-export const innerLayout = (key) => (hasCustomInner(key) ? custom[key] : INNER[key].def);
-export const innerKeyFor = (page, card) => Object.keys(INNER).find((k) => INNER[k].page === page && INNER[k].card === card) || null;
+export const innerLayout = (key) => (hasCustomInner(key) ? custom[key] : innerInfo(key).def);
+export const innerKeyFor = (page, card) => (/^raum-/.test(String(page)) ? (ROOM_INNER[card] ? `${page}.${card}` : null) : Object.keys(INNER).find((k) => INNER[k].page === page && INNER[k].card === card) || null);
 
 /** Fläche (px), die das Raster einer Karte der Größe w x h tatsächlich bekommt. Der Editor zeichnet genau diese Fläche. */
 export function innerArea(key, w, h) {
-  const I = INNER[key] || {};
+  const I = innerInfo(key) || {};
   const inset = I.inset || [32, 28], pad = I.pad ?? 10;
   return { W0: Math.max(60, w - inset[0] - 2 * pad), H0: Math.max(40, h - inset[1] - 2 * pad), pad };
 }

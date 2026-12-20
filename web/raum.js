@@ -2,6 +2,7 @@ import { esc, fmt } from './util.js';
 import { layoutFor, gridHtml, setFireplaceRoom, setDeviceRooms } from './layout.js';
 import { ico, card, homeData, roomBar } from './start.js';
 import { geraeteCard } from './geraete.js';
+import { innerGrid } from './inner.js';
 
 // Raumseite: Klima, Lichter, Rollos, Geräte (Fernseher, Schalter …) und (im Wohnzimmer) der Kamin samt Kaminsteuerung.
 // Die Karten liegen im Layout-Raster (Seite "raum") und sind im Layout-Editor änderbar.
@@ -13,7 +14,7 @@ const BTN = 'height:38px;border-radius:12px;justify-content:center;padding:0 12p
 /** Kopfzeile einer Karte: Icon, Titel, rechts beliebiger Inhalt. */
 const head = (icon, title, right = '') => `<div class="rm-h"><span class="rm-hi">${ico(icon, 18)}</span><span class="lbl" style="font-size:12px">${esc(title)}</span><span style="margin-left:auto;display:flex;align-items:center;gap:8px">${right}</span></div>`;
 
-function klima(D, room, ctx) {
+function klima(D, room, ui, ctx = {}) {
   const cs = D.contacts.filter((c) => c.room === room.slug && c.type !== 'lock');
   const open = cs.filter((c) => c.open);
   const chip = (icon, txt, cls = '') => `<span class="rm-chip ${cls}">${ico(icon, 14)}${esc(txt)}</span>`;
@@ -22,23 +23,33 @@ function klima(D, room, ctx) {
   const bats = D.batteries.filter((b) => b.room === room.slug && b.pct <= D.battery_low);
   const bat = bats.length ? chip('battery', `${bats.length} Batterie schwach`, 'warn') : '';
   const lights = D.lights.filter((l) => l.room === room.slug && l.on).length;
-  return card('rm-card', `${head(room.icon || 'house', room.name)}
-<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-top:2px">${big('thermo', num(room.temp), ' °C', 'Temperatur')}${room.hum != null ? big('drop', num(room.hum, 0), ' %', 'Luftfeuchte') : ''}</div>
-<div class="rm-chips">${wnd}${chip('bulb', lights ? `${lights} Licht${lights === 1 ? '' : 'er'} an` : 'Lichter aus', lights ? 'lit' : '')}${bat}</div>`, 'display:flex;flex-direction:column;gap:10px;padding:12px 16px');
+  const parts = {
+    kopf: head(room.icon || 'house', room.name),
+    temp: big('thermo', num(room.temp), ' °C', 'Temperatur'),
+    hum: room.hum != null ? big('drop', num(room.hum, 0), ' %', 'Luftfeuchte') : '',
+    chips: `<div class="rm-chips">${wnd}${chip('bulb', lights ? `${lights} Licht${lights === 1 ? '' : 'er'} an` : 'Lichter aus', lights ? 'lit' : '')}${bat}</div>`,
+  };
+  const own = innerGrid(`raum-${room.slug}.klima`, parts, ctx);
+  return card('rm-card', own || `${parts.kopf}
+<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-top:2px">${parts.temp}${parts.hum}</div>${parts.chips}`, 'display:flex;flex-direction:column;gap:10px;padding:12px 16px');
 }
 
-function lichter(D, room) {
+function lichter(D, room, ui, ctx = {}) {
   const list = D.lights.filter((l) => l.room === room.slug).sort((a, b) => b.on - a.on || a.name.localeCompare(b.name, 'de'));
   const any = list.some((l) => l.on);
   const rows = list.map((x) => `<div class="st-t${x.on ? ' on' : ''}"><span class="st-ti${x.on ? ' on' : ''}">${ico('bulb', 16)}</span><span class="st-tt"><b>${esc(x.name)}</b></span><button class="st-sw${x.on ? ' on' : ''}" role="switch" aria-checked="${x.on}" aria-label="${esc(x.name)}" data-act="lst:${esc(x.id)}" data-do="toggle"></button></div>`).join('');
   const off = list.length > 1 ? `<button class="nav3d" data-act="lst:all" data-do="roomoff" data-room="${esc(room.slug)}" ${any ? '' : 'disabled'} style="height:30px;padding:0 10px;border-radius:10px;font-size:12px">Alle aus</button>` : '';
-  return card('rm-card', `${head('bulb', 'Lichter', off)}<div class="rm-list">${rows || '<span class="k">Keine Lichter in diesem Raum</span>'}</div>`, 'display:flex;flex-direction:column;gap:8px;padding:12px 16px');
+  const parts = { kopf: head('bulb', 'Lichter', off), liste: `<div class="rm-list">${rows || '<span class="k">Keine Lichter in diesem Raum</span>'}</div>` };
+  const own = innerGrid(`raum-${room.slug}.lichter`, parts, ctx);
+  return card('rm-card', own || `${parts.kopf}${parts.liste}`, 'display:flex;flex-direction:column;gap:8px;padding:12px 16px');
 }
 
-function rollos(D, room) {
+function rollos(D, room, ui, ctx = {}) {
   const list = D.covers.filter((c) => c.room === room.slug && !c.group).sort((a, b) => a.name.localeCompare(b.name, 'de'));
   const rows = list.map((x) => `<div class="st-t${x.pos > 0 ? ' on' : ''}"><span class="st-ti${x.pos > 0 ? ' on' : ''} cv">${ico('blind', 16)}</span><span class="st-tt"><b>${esc(x.name)}</b><span class="k">${x.pos <= 0 ? 'geschlossen' : x.pos >= 100 ? 'offen' : `${x.pos} % offen`}</span></span><span class="st-cb"><button class="nav3d" aria-label="Öffnen" data-act="lst:${esc(x.id)}" data-do="open" ${x.pos >= 100 ? 'disabled' : ''}>${arrow('M6 15l6-6 6 6')}</button><button class="nav3d" aria-label="Schließen" data-act="lst:${esc(x.id)}" data-do="close" ${x.pos <= 0 ? 'disabled' : ''}>${arrow('M6 9l6 6 6-6')}</button></span></div>`).join('');
-  return card('rm-card', `${head('blind', 'Rollos')}<div class="rm-list">${rows || '<span class="k">Keine Rollos in diesem Raum</span>'}</div>`, 'display:flex;flex-direction:column;gap:8px;padding:12px 16px');
+  const parts = { kopf: head('blind', 'Rollos'), liste: `<div class="rm-list">${rows || '<span class="k">Keine Rollos in diesem Raum</span>'}</div>` };
+  const own = innerGrid(`raum-${room.slug}.rollos`, parts, ctx);
+  return card('rm-card', own || `${parts.kopf}${parts.liste}`, 'display:flex;flex-direction:column;gap:8px;padding:12px 16px');
 }
 
 // --- Kamin -------------------------------------------------------------------------------
@@ -54,7 +65,7 @@ function stepper(key, spec, unit, label, dis) {
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 
-function kamin(S, D, ui) {
+function kamin(S, D, ui, room, ctx = {}) {
   const f = D.fireplace;
   if (!f) return '';
   const dis = !f.available;
@@ -66,11 +77,16 @@ function kamin(S, D, ui) {
   const metric = (icon, v, unit, label) => (v == null ? '' : `<div class="rm-m"><span class="rm-mi">${ico(icon, 16)}</span><span><b class="num">${v}</b><span class="rm-unit">${unit}</span><span class="k" style="display:block">${label}</span></span></div>`);
   const pel = f.pellets == null ? '' : `<div class="rm-pel"><div class="rm-pelh"><span class="k">${ico('hopper', 12)} Pellets</span><b class="num">${num(f.pellets, 0)} %</b></div><div class="rm-bar"><i style="width:${Math.max(0, Math.min(100, f.pellets))}%;${f.pellets < 15 ? 'background:#EF5350' : ''}"></i></div></div>`;
   const auto = kaminAuto(f);
-  return card(`rm-card rm-fp${glow}`, `
-<div class="rm-fphead"><span class="rm-fire${glow}">${ico('fireplace', 36)}</span><span style="min-width:0;flex:1 1 auto"><b style="font-size:20px">${esc(f.name)}</b><span class="rm-state${glow}">${esc(fpStatus(f))}</span></span><button class="nav3d rm-pw${glow}" data-act="fp:power" data-val="${f.on ? 0 : 1}" ${dis ? 'disabled' : ''} style="${BTN};height:44px;gap:6px;flex:none">${ico('power', 16)}${f.on ? 'Aus' : 'Ein'}</button></div>
-${levelRow}${stepper('target', f.target, ' °C', 'Solltemperatur', dis)}
-<div class="rm-ms">${metric('thermo', num(f.temp), ' °C', 'Raum')}${metric('flame', num(f.smoke, 0), ' °C', 'Rauchgas')}${metric('gauge', num(f.power_kw, 1), ' kW', 'Leistung')}</div>
-${pel}${auto}${err}`, 'display:flex;flex-direction:column;gap:8px;padding:12px 16px;overflow-y:auto');
+  const parts = {
+    kopf: `<div class="rm-fphead"><span class="rm-fire${glow}">${ico('fireplace', 36)}</span><span style="min-width:0;flex:1 1 auto"><b style="font-size:20px">${esc(f.name)}</b><span class="rm-state${glow}">${esc(fpStatus(f))}</span></span><button class="nav3d rm-pw${glow}" data-act="fp:power" data-val="${f.on ? 0 : 1}" ${dis ? 'disabled' : ''} style="${BTN};height:44px;gap:6px;flex:none">${ico('power', 16)}${f.on ? 'Aus' : 'Ein'}</button></div>${err}`,
+    stufe: levelRow,
+    soll: stepper('target', f.target, ' °C', 'Solltemperatur', dis),
+    werte: `<div class="rm-ms">${metric('thermo', num(f.temp), ' °C', 'Raum')}${metric('flame', num(f.smoke, 0), ' °C', 'Rauchgas')}${metric('gauge', num(f.power_kw, 1), ' kW', 'Leistung')}</div>`,
+    pellets: pel,
+    steuerung: auto,
+  };
+  const own = innerGrid(`raum-${room.slug}.kamin`, parts, ctx);
+  return card(`rm-card rm-fp${glow}`, own || Object.values(parts).join('\n'), 'display:flex;flex-direction:column;gap:8px;padding:12px 16px;overflow-y:auto');
 }
 
 /** 24-Stunden-Leiste mit dem Zeitfenster der Kaminsteuerung. */
@@ -129,9 +145,9 @@ export function raumHtml(slug, S, ui, profile = 'tablet') {
   const here = D.fireplace && D.fireplace.room === room.slug;
   setFireplaceRoom(D.fireplace?.room);
   setDeviceRooms(D.devices);
-  const grid = gridHtml(profile, layoutFor(profile, `raum-${room.slug}`), (id) => {
-    if (id === 'kamin') return here ? kamin(S, D, ui) : '';
-    return CARDS[id](D, room, ui);
+  const grid = gridHtml(profile, layoutFor(profile, `raum-${room.slug}`), (id, ctx) => {
+    if (id === 'kamin') return here ? kamin(S, D, ui, room, ctx) : '';
+    return CARDS[id](D, room, ui, ctx);
   }, { inner: true });
   return `<main class="rm-main" style="flex:${phone ? '0 0 auto' : '1'};display:flex;flex-direction:column;gap:${phone ? 10 : 6}px;padding:${phone ? 12 : 14}px 14px 14px;min-height:0">${bar}${grid}</main>`;
 }
