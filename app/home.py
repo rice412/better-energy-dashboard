@@ -106,6 +106,17 @@ async def run(ha: HAClient, reg: Registry) -> None:
 ROOM_TEMP_DEFAULTS: dict[str, str] = {"wohnzimmer": "sensor.wohnzimmer_blu_ht_temperature"}
 
 
+# Anzeigenamen und ausgeblendete Räume (Raum-Slug -> {name, hidden}). Die Slugs bleiben gleich, damit Layouts und Links weiter passen.
+# In settings.yaml unter home.rooms änderbar; ein Eintrag dort ersetzt den Standard des Raums.
+ROOM_DEFAULTS: dict[str, dict] = {
+    "unklar": {"hidden": True},
+    "wohnzimmer": {"name": "Wohnen"},
+    "kinderzimmer": {"name": "Kind"},
+    "schlafzimmer": {"name": "Schlafen"},
+    "bastelraum": {"name": "Basteln"},
+}
+
+
 # Sensoren, die zwar „Temperatur“ heißen, aber nichts über die Raumluft sagen (Prozessor, Server, Ofen, Heizung …)
 _NOT_AMBIENT = re.compile(r"cpu|radio|server|gateway|unraid|boiler|rauch|schacht|akku|batter|inverter|wechselricht|boost|gpu|ssd|nvme|disk|prozessor|vorlauf|rücklauf|ruecklauf|kessel|abgas|motor", re.I)
 
@@ -292,8 +303,14 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
                 rooms[aid]["temps"].append(t)
 
     fixed = {**ROOM_TEMP_DEFAULTS, **((cfg.get("home") or {}).get("room_temp") or {})}
+    room_cfg = {**ROOM_DEFAULTS, **((cfg.get("home") or {}).get("rooms") or {})}
     out_rooms = []
     for aid, r in rooms.items():
+        rc = room_cfg.get(r["slug"]) or {}
+        if rc.get("hidden"):
+            continue
+        if rc.get("name"):
+            r["name"] = rc["name"]  # Symbol bleibt nach dem ursprünglichen Namen gewählt
         temps = r.pop("temps")
         r["temp"] = round(sum(temps) / len(temps), 1) if temps else None
         t_fix = _num((states.get(fixed.get(r["slug"]) or "") or {}).get("state"))

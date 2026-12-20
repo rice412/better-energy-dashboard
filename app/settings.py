@@ -38,7 +38,7 @@ DEFAULTS: dict[str, Any] = {
         "grid_v": 2,
     },
     # Startseite: je Person Kürzel und Farbe ({person.xyz: {initials, color}}), Schwelle für "Batterie schwach".
-    "home": {"persons": {}, "battery_low": 20, "school": {}, "fuel": {}, "calendars": [], "map_tiles": "", "fireplace": {}, "room_temp": {}},
+    "home": {"persons": {}, "battery_low": 20, "school": {}, "fuel": {}, "calendars": [], "map_tiles": "", "fireplace": {}, "room_temp": {}, "rooms": {}},
     "system": {
         "pv_kwp": 11.1,
         # false = die App zeigt nur an und schaltet nichts
@@ -568,6 +568,19 @@ def validate(patch: Any) -> dict:
                         if not isinstance(k, str) or not re.match(r"^[a-z0-9-]{1,40}$", k) or not isinstance(v, str) or not (v == "" or re.match(r"^sensor\.[a-z0-9_]+$", v)):
                             raise ValueError("home.room_temp: Raum-Slug und sensor.<name> erwartet")
                         clean[key][k] = v
+                elif key == "rooms":
+                    # je Raum {name: Anzeigename, hidden: true/false}; Schlüssel ist der Raum-Slug
+                    if not isinstance(val, dict) or len(val) > 60:
+                        raise ValueError("home.rooms: Zuordnung Raum-Slug -> {name, hidden} erwartet")
+                    clean[key] = {}
+                    for k, v in val.items():
+                        if not isinstance(k, str) or not re.match(r"^[a-z0-9-]{1,40}$", k) or not isinstance(v, dict) or not set(v) <= {"name", "hidden"}:
+                            raise ValueError("home.rooms: Raum-Slug und {name, hidden} erwartet")
+                        if "name" in v and (not isinstance(v["name"], str) or len(v["name"]) > 30):
+                            raise ValueError("home.rooms: name ist Text bis 30 Zeichen")
+                        if "hidden" in v and not isinstance(v["hidden"], bool):
+                            raise ValueError("home.rooms: hidden ist true oder false")
+                        clean[key][k] = dict(v)
                 elif key == "calendars":
                     if not isinstance(val, list) or len(val) > 8 or not all(isinstance(i, str) and re.match(r"^calendar\.[a-z0-9_]+$", i) for i in val):
                         raise ValueError("home.calendars: Liste mit bis zu 8 Kalendern (calendar.<name>)")

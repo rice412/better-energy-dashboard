@@ -121,8 +121,6 @@ export function badgeItems(D) {
   const rooms = D.rooms.map((r) => ({ ...r, id: `r-${r.slug}`, href: `#/raum/${r.slug}` }));
   const extra = [
     { id: 'e-energie', name: 'Energie', icon: 'bolt', href: '#/uebersicht', sp: true },
-    { id: 'e-heizung', name: 'Heizung', icon: 'flame', href: '#/waermepumpe', sp: true },
-    { id: 'e-tavascan', name: 'Tavascan', icon: 'car', href: '#/auto', sp: true },
   ];
   const all = rooms.concat(extra);
   setBadgeParts(all);
