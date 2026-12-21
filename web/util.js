@@ -42,3 +42,14 @@ function patch(parent, ref) {
   }
   while (parent.childNodes.length > want.length) parent.removeChild(parent.lastChild);
 }
+
+/** Preisstufen für die Balken: unteres Drittel günstig (grün), mittleres mittel (gelb), oberes teuer (rot). */
+export const TIER = { lo: 'var(--p-lo)', mid: 'var(--p-mid)', hi: 'var(--p-hi)' };
+export function priceTier(values) {
+  const v = values.filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
+  if (v.length < 6 || v[v.length - 1] - v[0] < 1) return () => 'mid'; // kaum Unterschied: alles „mittel“
+  const lo = v[Math.floor(v.length / 3)], hi = v[Math.floor((v.length * 2) / 3)];
+  return (p) => (p <= lo ? 'lo' : p >= hi ? 'hi' : 'mid');
+}
+/** Kleine Legende der drei Stufen. */
+export const tierLegend = () => ['lo', 'mid', 'hi'].map((k, i) => `<span style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--soft)"><span style="width:9px;height:9px;border-radius:3px;background:${TIER[k]}"></span>${['günstig', 'mittel', 'teuer'][i]}</span>`).join('');

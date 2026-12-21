@@ -3,13 +3,14 @@
   --text: #E8EDF3; --mute: #8FA0B3; --mute2: #9FB0C2; --soft: #C5D0DC;
   --on-accent: #07111C;
   --tile: rgba(255,255,255,.04); --line: rgba(255,255,255,.07); --accent: #5AA9FF; --track: rgba(255,255,255,.09);
+  --p-lo: #3DD68C; --p-mid: #F2C14E; --p-hi: #F0635F; /* Strompreis: günstig, mittel, teuer */
 }
 [data-theme="nachtblau"] { --bg:#0A0E13; --card:#111823; --bar:#0D131B; --inner:#0F1620; --text:#E8EDF3; --mute:#8FA0B3; --mute2:#9FB0C2; --soft:#C5D0DC; --accent:#5AA9FF; }
 [data-theme="anthrazit"] { --bg:#121214; --card:#1C1C20; --bar:#16161A; --inner:#17171A; --text:#EDEDF0; --mute:#9A9AA5; --mute2:#A6A6B0; --soft:#CFCFD6; --accent:#FF9F43; }
 [data-theme="oled"] { --bg:#000; --card:#0C0C0E; --bar:#000; --inner:#050506; --text:#F2F2F4; --mute:#8A8A94; --mute2:#9A9AA4; --soft:#CACAD0; --tile:rgba(255,255,255,.06); --line:rgba(255,255,255,.1); }
 [data-theme="wald"] { --bg:#0A130E; --card:#112019; --bar:#0D1812; --inner:#0E1A14; --text:#E6F2EA; --mute:#86A092; --mute2:#97B1A3; --soft:#C2D6CB; --accent:#3DD68C; }
 [data-theme="glut"] { --bg:#150E0B; --card:#21160F; --bar:#1A110C; --inner:#1B120D; --text:#F4EAE4; --mute:#A8948A; --mute2:#B6A39A; --soft:#D6C7BE; --accent:#FF7A59; }
-[data-theme="hell"] { --bg:#EEF2F6; --card:#FFFFFF; --bar:#FFFFFF; --inner:#F4F7FA; --text:#101820; --mute:#5B6B7C; --mute2:#4A5968; --soft:#2E3C4A; --tile:rgba(16,24,32,.05); --line:rgba(16,24,32,.12); --track:rgba(16,24,32,.12); --accent:#1E6FE0; --on-accent:#FFFFFF; --btn-hi:rgba(255,255,255,.9); --btn-lo:rgba(16,24,32,.22); --btn-top:#FFFFFF; --btn-bot:#DDE4EC; }
+[data-theme="hell"] { --p-lo:#1FA86A; --p-mid:#E0A412; --p-hi:#DC4A46; --bg:#EEF2F6; --card:#FFFFFF; --bar:#FFFFFF; --inner:#F4F7FA; --text:#101820; --mute:#5B6B7C; --mute2:#4A5968; --soft:#2E3C4A; --tile:rgba(16,24,32,.05); --line:rgba(16,24,32,.12); --track:rgba(16,24,32,.12); --accent:#1E6FE0; --on-accent:#FFFFFF; --btn-hi:rgba(255,255,255,.9); --btn-lo:rgba(16,24,32,.22); --btn-top:#FFFFFF; --btn-bot:#DDE4EC; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }

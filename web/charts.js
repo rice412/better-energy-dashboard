@@ -1,4 +1,4 @@
-import { fmt } from './util.js';
+import { fmt, TIER, priceTier, tierLegend } from './util.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 export const AX = 34; // Platz links für die Y-Achse (px)
@@ -72,15 +72,15 @@ export function priceCard(S, U, plotH = 82, limit = null) {
   const sel = U.sel.price != null && U.sel.price < n ? U.sel.price : null;
   const zero = ((0 - ax.min) / range) * 100;
   const limitLine = limit != null ? `<div style="position:absolute;left:0;right:0;top:${(((ax.max - limit) / range) * 100).toFixed(2)}%;border-top:1px dashed #3DD68C;pointer-events:none"><span style="position:absolute;right:0;top:-14px;font-size:10px;color:#3DD68C;white-space:nowrap">Grenze ${fmt(limit, 1)} ct</span></div>` : '';
+  const tier = priceTier(q);
   const bars = q.map((p, i) => {
-    let c = '#3A4757';
-    if (i >= bestStart && i < bestStart + win) c = '#3DD68C';
-    if (i === peak) c = '#F5B73B';
+    let c = TIER[tier(p)];
+    const strong = (i >= bestStart && i < bestStart + win) || i === peak || i === nowI || i === sel;
     if (i === nowI) c = 'var(--accent)';
     if (i === sel) c = 'var(--text)';
     const bottom = p >= 0 ? zero : ((p - ax.min) / range) * 100;
     const h = (Math.abs(p) / range) * 100;
-    return `<div style="flex:1 1 0;min-width:0;position:relative;height:100%"><div style="position:absolute;left:0;right:0;bottom:${bottom.toFixed(2)}%;height:${h.toFixed(2)}%;min-height:2px;border-radius:2px;background:${c}"></div></div>`;
+    return `<div style="flex:1 1 0;min-width:0;position:relative;height:100%"><div style="position:absolute;left:0;right:0;bottom:${bottom.toFixed(2)}%;height:${h.toFixed(2)}%;min-height:2px;border-radius:2px;background:${c};opacity:${strong ? 1 : 0.8}"></div></div>`;
   }).join('');
   const ticks = [0, 3, 6, 9, 12, 15, 18, 21].map((h) => `<span style="position:absolute;left:${(h / 24) * 100}%;font-size:10px;color:var(--mute)">${pad(h)}</span>`).join('');
   let info;
@@ -91,8 +91,8 @@ export function priceCard(S, U, plotH = 82, limit = null) {
     info = `<span style="display:flex;align-items:center;gap:10px;font-size:12px;color:var(--soft);flex-wrap:wrap"><b style="color:var(--text)">${clock(sel, n)} – ${clock(sel + 1, n)} Uhr</b><b class="num" style="color:var(--text);font-size:14px">${fmt(p, 1)} ct/kWh</b><span>${diff >= 0 ? '+' : '−'}${fmt(Math.abs(diff), 1)} ct zum Ø</span><span>Rang ${rank} von ${n} (1 = günstigste)</span><span class="k">Antippen zum Schließen</span></span>`;
   } else {
     const tomorrowHint = tomorrowOk || day === 'tomorrow' ? '' : '<span class="k">Preise für morgen kommen am Nachmittag</span>';
-    info = `<span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--soft)"><span style="width:9px;height:9px;border-radius:3px;background:#3DD68C"></span>Bestpreis ${clock(bestStart, n)} – ${clock(bestStart + win, n)} Uhr · Ø ${fmt(bestAvg, 1)} ct</span>
-<span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--soft)"><span style="width:9px;height:9px;border-radius:3px;background:#F5B73B"></span>Spitze ${clock(peak, n)} Uhr · ${fmt(q[peak], 0)} ct</span>${tomorrowHint}<span class="k" style="margin-left:auto">Balken antippen für Details</span>`;
+    info = `<span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--soft)"><span style="width:9px;height:9px;border-radius:3px;background:var(--p-lo)"></span>Bestpreis ${clock(bestStart, n)} – ${clock(bestStart + win, n)} Uhr · Ø ${fmt(bestAvg, 1)} ct</span>
+<span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--soft)"><span style="width:9px;height:9px;border-radius:3px;background:var(--p-hi)"></span>Spitze ${clock(peak, n)} Uhr · ${fmt(q[peak], 0)} ct</span>${tomorrowHint}<span class="k" style="margin-left:auto">Balken antippen für Details</span>`;
   }
   return `<section class="card" style="flex:0 0 auto;display:flex;flex-direction:column;gap:6px">${head}
 <div style="position:relative;margin:14px 0 0 ${AX}px;height:${plotH}px">${gridHtml(ax, 'ct')}

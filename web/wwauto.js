@@ -1,6 +1,6 @@
 import { layoutFor, gridHtml } from './layout.js';
 import { innerGrid } from './inner.js';
-import { esc, fmt } from './util.js';
+import { esc, fmt, TIER, priceTier, tierLegend } from './util.js';
 
 // Reiter "Warmwasser": großes Vorschau-Diagramm (Strompreis und geplante Boost-Zeiten) mit Schalter und Einstellwerten.
 // Die Planung rechnet der Server (app/ww_auto.py, S.ww_auto.plan). Hier wird sie nur gezeichnet.
@@ -59,11 +59,12 @@ function chart(rows, A, limit, boostT, baseT, on) {
   const hi = Math.max(...prices, Number.isFinite(limit) ? limit : 0, 1), lo = Math.min(...prices, 0);
   const range = hi - lo || 1;
   const zero = ((0 - lo) / range) * 100;
+  const tier = priceTier(prices);
   const bars = rows.map((s) => {
     const bottom = s.p >= 0 ? zero : ((s.p - lo) / range) * 100;
     const h = (Math.abs(s.p) / range) * 100;
-    const col = s.code === 2 ? GREEN : s.code === 1 ? 'rgba(61,214,140,.55)' : '#3A4757';
-    const op = s.past ? 0.4 : 1;
+    const col = TIER[tier(s.p)];
+    const op = (s.code === 2 ? 1 : s.code === 1 ? 0.75 : 0.42) * (s.past ? 0.45 : 1); // kräftig = es wird geheizt, blass = nicht
     return `<div style="flex:1 1 0;min-width:0;position:relative;height:100%"><div style="position:absolute;left:0;right:0;bottom:${bottom.toFixed(2)}%;height:${h.toFixed(2)}%;min-height:2px;border-radius:2px;background:${col};opacity:${op}"></div></div>`;
   }).join('');
   const strip = rows.map((s) => `<div style="flex:1 1 0;min-width:0;height:100%;background:${s.code > 0 ? 'var(--accent)' : 'var(--tile)'};opacity:${s.past ? 0.35 : on ? 1 : 0.45}"></div>`).join('');
@@ -204,7 +205,7 @@ function previewCard(S, U, ctx = {}) {
     kopf: `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="lbl">Warmwasservorschau · heute und morgen</span>${on ? '' : '<span class="pill" style="background:rgba(245,183,59,.14);color:#F5B73B">Automatik aus: nur Vorschau</span>'}<span class="k" style="margin-left:auto;${ctx.phone ? 'flex:1 1 100%' : ''}">${rule}${pvTom != null ? ` · PV-Prognose morgen ${fmt(pvTom, 1)} kWh` : ''}</span></div>`,
     zeile: `<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--soft)"><b style="color:${GREEN}">Heute noch: ${todayTxt}</b><span>Morgen: ${tomTxt}</span></div>`,
     diagramm: `<div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column">${chartHtml}</div>`,
-    legende: `<div style="display:flex;gap:${ctx.phone ? 10 : 16}px;font-size:11px;color:var(--soft);align-items:center;flex-wrap:wrap"><span style="display:flex;align-items:center;gap:5px">${dot(GREEN)}günstigste Stunden</span><span style="display:flex;align-items:center;gap:5px">${dot('rgba(61,214,140,.55)')}unter Preisgrenze</span><span style="display:flex;align-items:center;gap:5px">${dot('#3A4757')}kein Heizen</span><span class="k" style="margin-left:auto;${ctx.phone ? 'flex:1 1 100%' : ''}">Streifen „Soll“: ${fmt(Number(val('boost_temp')), 0)} °C beim Heizen (hell), sonst ${fmt(Number(val('base_temp')), 0)} °C · PV-Überschuss und Umschaltsperre nicht eingerechnet</span></div>`,
+    legende: `<div style="display:flex;gap:${ctx.phone ? 10 : 16}px;font-size:11px;color:var(--soft);align-items:center;flex-wrap:wrap">${tierLegend()}<span>kräftig: Heizen geplant (am kräftigsten in den günstigsten Stunden) · blass: kein Heizen</span><span class="k" style="margin-left:auto;${ctx.phone ? 'flex:1 1 100%' : ''}">Streifen „Soll“: ${fmt(Number(val('boost_temp')), 0)} °C beim Heizen (hell), sonst ${fmt(Number(val('base_temp')), 0)} °C · PV-Überschuss und Umschaltsperre nicht eingerechnet</span></div>`,
   };
   const own = innerGrid('wp-ww.vorschau', parts, ctx);
   return `<section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:6px">

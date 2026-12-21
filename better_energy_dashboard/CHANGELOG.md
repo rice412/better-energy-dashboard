@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.31.0
+
+- **Strompreis-Balken nach Preisstufe eingefärbt:** In allen Preisdiagrammen (Energie-Seite, Startseite, Ladevorschau beim Auto, Warmwasservorschau) sind die Balken jetzt grün (günstiges Drittel), gelb (mittleres Drittel) und rot (teures Drittel). Die Stufen beziehen sich auf die gerade gezeigten Preise, bei „heute und morgen“ auf beide Tage zusammen. Das günstigste Vier-Stunden-Fenster und die Preisspitze sind kräftiger gezeichnet, der aktuelle Zeitpunkt bleibt in der Akzentfarbe. In den Vorschauen bedeutet kräftig „es wird geladen/geheizt“ und blass „nicht“. Unter dem Diagramm steht eine kleine Legende. Die Farben sind als `--p-lo`, `--p-mid` und `--p-hi` hinterlegt, im hellen Design etwas dunkler.
+
 ## 0.30.1
 
 - **Rollos- und Lichterliste lesbar:** Die Namen in den Listen waren abgeschnitten („R…“). Die Kacheln sind jetzt breiter (zwei nebeneinander nur, wenn sie wirklich Platz haben), Namen dürfen auf zwei Zeilen umbrechen, und die Pfeiltasten überdecken den Text nicht mehr. Bei den Rollos steht der Raum vorn und der Name des Rollos darunter, weil viele Rollos in Home Assistant gleich heißen. Auch die Gruppen oben (zum Beispiel „Alle Rollläden“) werden nicht mehr abgeschnitten.
