@@ -1,4 +1,4 @@
-import { fmt } from './util.js';
+import { fmt, TIER, priceTier, tierLegend } from './util.js';
 import { innerGrid } from './inner.js';
 import { AX, axisOf, gridHtml, chip, clock } from './charts.js';
 
@@ -85,16 +85,16 @@ export function priceChartCard(S, H, U, ctx = {}) {
   const nowI = Math.min(per - 1, Math.floor(((d.getHours() * 60 + d.getMinutes()) / 1440) * per));
   const sel = U.sel.price != null && U.sel.price < n ? U.sel.price : null;
 
+  const tier = priceTier(q);
   const bars = show.price ? q.map((p, i) => {
-    let c = '#3A4757';
-    if (inBest(i)) c = '#3DD68C';
-    if (i === peak) c = '#F5B73B';
+    let c = TIER[tier(p)];
+    const strong = inBest(i) || i === peak || i === nowI || i === sel;
     if (i === nowI) c = 'var(--accent)';
     if (i === sel) c = 'var(--text)';
     const bottom = p >= 0 ? zero : ((p - ax.min) / range) * 100;
     const h = (Math.abs(p) / range) * 100;
     const gap = i === per ? 'margin-left:3px;' : '';
-    return `<div style="${gap}flex:1 1 0;min-width:0;position:relative;height:100%"><div style="position:absolute;left:0;right:0;bottom:${bottom.toFixed(2)}%;height:${h.toFixed(2)}%;min-height:2px;border-radius:2px;background:${c};opacity:${i < nowI ? 0.55 : 1}"></div></div>`;
+    return `<div style="${gap}flex:1 1 0;min-width:0;position:relative;height:100%"><div style="position:absolute;left:0;right:0;bottom:${bottom.toFixed(2)}%;height:${h.toFixed(2)}%;min-height:2px;border-radius:2px;background:${c};opacity:${((strong ? 1 : 0.8) * (i < nowI ? 0.6 : 1)).toFixed(2)}"></div></div>`;
   }).join('') : '';
 
   // Linien und Flächen: x in 0..960 (Anteil des Tages), y in Prozent der kW-Achse
@@ -138,7 +138,7 @@ export function priceChartCard(S, H, U, ctx = {}) {
     const dot = (c) => `<span style="width:9px;height:9px;border-radius:3px;background:${c}"></span>`;
     const fc1 = fcDay.filter((p) => p.t <= t0 + DAY);
     const pvSum = fc1.length > 1 ? fc1.slice(1).reduce((a, p, i) => a + ((p.w + fc1[i].w) / 2) * ((p.t - fc1[i].t) / 3600000), 0) / 1000 : null;
-    info = `<span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--soft)">${dot('#3DD68C')}Bestpreis ${bests.map((b, k) => `${twoDays ? (k ? 'morgen ' : 'heute ') : ''}${clock(b % per, per)} – ${clock((b % per) + win, per)}`).join(' · ')} Uhr</span><span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--soft)">${dot('#F5B73B')}Spitze ${dayName(peak)}${clock(peak % per, per)} Uhr · ${fmt(q[peak], 0)} ct</span>${pvSum != null ? `<span style="font-size:11px;color:var(--soft)">PV-Prognose ${fmt(pvSum, 1)} kWh</span>` : ''}${hint}`;
+    info = `<span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--soft)">${dot('var(--p-lo)')}Bestpreis ${bests.map((b, k) => `${twoDays ? (k ? 'morgen ' : 'heute ') : ''}${clock(b % per, per)} – ${clock((b % per) + win, per)}`).join(' · ')} Uhr</span><span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--soft)">${dot('var(--p-hi)')}Spitze ${dayName(peak)}${clock(peak % per, per)} Uhr · ${fmt(q[peak], 0)} ct</span>${pvSum != null ? `<span style="font-size:11px;color:var(--soft)">PV-Prognose ${fmt(pvSum, 1)} kWh</span>` : ''}${hint}<span style="display:flex;gap:10px;margin-left:auto">${tierLegend()}</span>`;
   }
   const noFc = show.pv && fcDay.length < 2 ? '<div style="position:absolute;right:8px;top:6px;font-size:11px;color:var(--mute);pointer-events:none">Keine PV-Prognose-Kurve</div>' : '';
   const chartHtml = `<div style="position:relative;flex:1 1 0;min-height:0;margin:16px ${AXR}px 0 ${AX}px">${gridHtml(ax, 'ct')}${rightAxis}

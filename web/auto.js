@@ -1,6 +1,6 @@
 import { layoutFor, gridHtml } from './layout.js';
 import { innerGrid } from './inner.js';
-import { esc, fmt } from './util.js';
+import { esc, fmt, TIER, priceTier, tierLegend } from './util.js';
 import { clock } from './charts.js';
 
 // Seite "Auto": Fahrzeug und Wallbox, Ladeeinstellungen, Ladevorschau bis zur Abfahrt.
@@ -106,11 +106,12 @@ function chart(P) {
   const hi = Math.max(...prices, P.limit || 0, 1), lo = Math.min(...prices, 0);
   const range = hi - lo || 1;
   const zero = ((0 - lo) / range) * 100;
+  const tier = priceTier(prices);
   const bars = rows.map((s) => {
     const bottom = s.p >= 0 ? zero : ((s.p - lo) / range) * 100;
     const h = (Math.abs(s.p) / range) * 100;
-    const col = s.share > 0 ? GREEN : s.cheap ? 'rgba(61,214,140,.28)' : '#3A4757';
-    const op = s.share > 0 ? 0.45 + 0.55 * s.share : 1;
+    const col = TIER[tier(s.p)];
+    const op = s.share > 0 ? 0.55 + 0.45 * s.share : 0.42; // kräftig = es wird geladen, blass = nicht
     return `<div style="flex:1 1 0;min-width:0;position:relative;height:100%"><div style="position:absolute;left:0;right:0;bottom:${bottom.toFixed(2)}%;height:${h.toFixed(2)}%;min-height:2px;border-radius:2px;background:${col};opacity:${op.toFixed(2)}"></div></div>`;
   }).join('');
   const first = rows[0].t, span = rows[rows.length - 1].t + rows[rows.length - 1].dur * 3600000 - first;
@@ -151,7 +152,7 @@ function previewCard(S, ctx = {}) {
     kopf: `<div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Ladevorschau bis zur Abfahrt</span>${assume}<span class="k" style="margin-left:auto">${P.sofort ? 'Sofortladen: lädt sofort' : `lädt mit ${fmt(P.power, 1)} kW in allen Zeiten bis ${Number.isFinite(P.limit) ? fmt(P.limit, 1) : '–'} ct`}${pvTom != null ? ` · PV-Prognose morgen ${fmt(pvTom, 1)} kWh` : ''}</span></div>`,
     ergebnis: `<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--soft)"><b style="color:${ok ? GREEN : '#F5B73B'}">${esc(result)}</b>${cost}${when}</div>`,
     diagramm: `<div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column">${chartHtml}</div>`,
-    legende: `<div style="display:flex;gap:4px 16px;flex-wrap:wrap;font-size:11px;color:var(--soft);align-items:center"><span style="display:flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:3px;background:${GREEN}"></i>Laden geplant</span><span style="display:flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:3px;background:rgba(61,214,140,.28)"></i>günstig, nicht nötig</span><span style="display:flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:3px;background:#3A4757"></i>zu teuer</span>${ctx.phone ? '' : '<span class="k" style="margin-left:auto">PV-Überschuss und das Tibber-Bestpreisfenster kommen zusätzlich dazu und sind hier nicht eingerechnet.</span>'}</div>`,
+    legende: `<div style="display:flex;gap:4px 16px;flex-wrap:wrap;font-size:11px;color:var(--soft);align-items:center">${tierLegend()}<span>kräftig: Laden geplant · blass: nicht nötig oder zu teuer</span>${ctx.phone ? '' : '<span class="k" style="margin-left:auto">PV-Überschuss und das Tibber-Bestpreisfenster kommen zusätzlich dazu und sind hier nicht eingerechnet.</span>'}</div>`,
   };
   const own = innerGrid('auto.vorschau', parts, ctx);
   return `<section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:6px">
