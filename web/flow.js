@@ -38,7 +38,23 @@ function seg(x, y, len, vertical, forward, color, on, label) {
   return `<svg ${aria} width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;overflow:visible;fill:none;stroke-linecap:round">${top}${flow}</svg>`;
 }
 
-const icon = (name, size) => ICON[name].replace(/width="(\d+)" height="(\d+)"/, (_, w, h) => `width="${Math.round((w * size) / h)}" height="${size}"`);
+const iconStatic = (name, size) => ICON[name].replace(/width="(\d+)" height="(\d+)"/, (_, w, h) => `width="${Math.round((w * size) / h)}" height="${size}"`);
+
+/** Batterie mit echtem Füllstand: Spec "bat:<Prozent>:<1 lädt | -1 entlädt | 0>", Farbe nach Stand, vier Segmente, Blitz beim Laden. */
+function batIcon(spec, size) {
+  const [, rawSoc, rawDir] = spec.split(':');
+  const known = rawSoc !== '' && rawSoc != null && Number.isFinite(Number(rawSoc));
+  const soc = known ? Math.max(0, Math.min(100, Number(rawSoc))) : 0;
+  const col = !known ? '#7B8794' : soc <= 15 ? '#F0635F' : soc <= 30 ? '#F2C14E' : '#3DD68C';
+  const fillW = known && soc > 0 ? Math.max(2.5, (36 * soc) / 100) : 0;
+  const seg = [25, 50, 75].map((p) => `<path d="M${(7 + 0.36 * p).toFixed(1)} 14v20" stroke="#0B1018" stroke-width="1.6" opacity=".55"/>`).join('');
+  const bolt = Number(rawDir) > 0 ? '<path d="M27 15l-7 10h5l-2 9 8-11h-5z" fill="#fff" stroke="#0B1018" stroke-width="1" stroke-linejoin="round" opacity=".92"/>' : '';
+  const w = Math.round((54 * size) / 36);
+  return `<svg width="${w}" height="${size}" viewBox="1 6 54 36" aria-hidden="true" style="flex:none"><rect x="3" y="10" width="44" height="28" rx="6.5" fill="rgba(255,255,255,.04)" stroke="${col}" stroke-width="2.5"/><rect x="47" y="19" width="5" height="10" rx="2" fill="${col}"/>`
+    + (fillW ? `<rect x="7" y="14" width="${fillW.toFixed(1)}" height="20" rx="3" fill="${col}"/><rect x="7" y="14" width="${fillW.toFixed(1)}" height="6" rx="3" fill="#fff" opacity=".18"/>` : '')
+    + `${seg}${bolt}</svg>`;
+}
+const icon = (name, size) => (name.startsWith('bat') ? batIcon(name, size) : iconStatic(name, size));
 
 /** Quer: Symbol links, Text rechts (Quellen oben). */
 function nodeWide(x, y, w, h, rgb, label, value, sub, ic) {
@@ -95,7 +111,7 @@ export function flowHtml(S) {
   const RING = 172;
   const consumers = [
     { cx: 68, rgb: '255,122,89', color: '#FF7A59', label: 'Wärmepumpe', w: hp, sub: esc(S.heatpump?.activity || 'bereit'), ic: 'wp', fwd: true, on: hp > ON, aria: `Haus versorgt die Wärmepumpe mit ${kw(hp)} kW` },
-    { cx: 216, rgb: '61,214,140', color: '#3DD68C', label: 'Batterie', w: batOn ? (charging ? chg : dis) : 0, sub: batSub, ic: 'bat', fwd: charging, on: batOn, aria: charging ? `Haus lädt die Batterie mit ${kw(chg)} kW` : `Batterie liefert ${kw(dis)} kW` },
+    { cx: 216, rgb: '61,214,140', color: '#3DD68C', label: 'Batterie', w: batOn ? (charging ? chg : dis) : 0, sub: batSub, ic: `bat:${S.battery?.soc ?? ''}:${chg > ON ? 1 : dis > ON ? -1 : 0}`, fwd: charging, on: batOn, aria: charging ? `Haus lädt die Batterie mit ${kw(chg)} kW` : `Batterie liefert ${kw(dis)} kW` },
     { cx: 364, rgb: '45,212,191', color: '#2DD4BF', label: carName, w: wb, sub: wbSub, ic: 'car', fwd: true, on: wb > ON, aria: wb > ON ? `Wallbox lädt mit ${kw(wb)} kW` : 'Wallbox lädt gerade nicht' },
     { cx: 512, rgb: '167,139,250', color: '#A78BFA', label: 'Restliches Haus', w: rest, sub: 'Grundlast', ic: 'rest', fwd: true, on: rest > ON, aria: `Restliches Haus braucht ${kw(rest)} kW` },
   ];
@@ -215,7 +231,7 @@ function flowInfo(S) {
       pv: { rgb: '245,183,59', color: '#F5B73B', label: 'Photovoltaik', w: pv, sub: `${fmt(S.system?.pv_kwp, 1)} kWp`, ic: 'pv', toHouse: true, on: pv > ON, aria: `Photovoltaik liefert ${kw(pv)} kW ins Haus` },
       netz: { rgb: '90,169,255', color: '#5AA9FF', label: 'Netz', w: gridW, sub: `${gridIn ? 'Bezug' : 'Einspeisung'}${price != null ? ' · ' + fmt(price, 1) + ' ct/kWh' : ''}`, ic: 'grid', toHouse: gridIn, on: gridW > ON, aria: gridIn ? `Netz liefert ${kw(imp)} kW ins Haus` : `Haus speist ${kw(exp)} kW ins Netz ein` },
       wp: { rgb: '255,122,89', color: '#FF7A59', label: 'Wärmepumpe', w: hp, sub: esc(S.heatpump?.activity || 'bereit'), ic: 'wp', toHouse: false, on: hp > ON, aria: `Haus versorgt die Wärmepumpe mit ${kw(hp)} kW` },
-      bat: { rgb: '61,214,140', color: '#3DD68C', label: 'Batterie', w: batOn ? (charging ? chg : dis) : 0, sub: batSub, ic: 'bat', toHouse: !charging, on: batOn, aria: charging ? `Haus lädt die Batterie mit ${kw(chg)} kW` : `Batterie liefert ${kw(dis)} kW ins Haus` },
+      bat: { rgb: '61,214,140', color: '#3DD68C', label: 'Batterie', w: batOn ? (charging ? chg : dis) : 0, sub: batSub, ic: `bat:${S.battery?.soc ?? ''}:${chg > ON ? 1 : dis > ON ? -1 : 0}`, toHouse: !charging, on: batOn, aria: charging ? `Haus lädt die Batterie mit ${kw(chg)} kW` : `Batterie liefert ${kw(dis)} kW ins Haus` },
       auto: { rgb: '45,212,191', color: '#2DD4BF', label: carName, w: wb, sub: wbSub, ic: 'car', toHouse: false, on: wb > ON, aria: wb > ON ? `Wallbox lädt mit ${kw(wb)} kW` : 'Wallbox lädt gerade nicht' },
       rest: { rgb: '167,139,250', color: '#A78BFA', label: 'Restliches Haus', w: rest, sub: 'Grundlast', ic: 'rest', toHouse: false, on: rest > ON, aria: `Restliches Haus braucht ${kw(rest)} kW` },
     },

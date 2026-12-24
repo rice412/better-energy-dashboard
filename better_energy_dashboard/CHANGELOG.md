@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.31.1
+
+- **Batterie im Energiefluss mit sichtbarem Füllstand:** Das Batteriesymbol füllt sich jetzt passend zum Ladestand und ist größer. Vier Segmente helfen beim Ablesen, beim Laden erscheint ein Blitz. Die Farbe zeigt den Stand: grün über 30 %, gelb bis 30 %, rot ab 15 % abwärts, grau ohne Wert. Das gilt für alle Energiefluss-Ansichten (Energie-Seite, Startseite, eigene Anordnungen).
+
 ## 0.31.0
 
 - **Strompreis-Balken nach Preisstufe eingefärbt:** In allen Preisdiagrammen (Energie-Seite, Startseite, Ladevorschau beim Auto, Warmwasservorschau) sind die Balken jetzt grün (günstiges Drittel), gelb (mittleres Drittel) und rot (teures Drittel). Die Stufen beziehen sich auf die gerade gezeigten Preise, bei „heute und morgen“ auf beide Tage zusammen. Das günstigste Vier-Stunden-Fenster und die Preisspitze sind kräftiger gezeichnet, der aktuelle Zeitpunkt bleibt in der Akzentfarbe. In den Vorschauen bedeutet kräftig „es wird geladen/geheizt“ und blass „nicht“. Unter dem Diagramm steht eine kleine Legende. Die Farben sind als `--p-lo`, `--p-mid` und `--p-hi` hinterlegt, im hellen Design etwas dunkler.
