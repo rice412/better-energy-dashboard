@@ -148,6 +148,7 @@ DEFAULTS: dict[str, Any] = {
         "heatpump_controls": [
             "switch.boiler_wwactivated", "switch.boiler_wwonetime", "number.boiler_wwseltemp",
             "number.boiler_wwseltemplow", "select.boiler_wwcomfort1",
+            "select.boiler_wwcircmode", "switch.boiler_wwcirc",
             "switch.boiler_heatingactivated", "number.boiler_selflowtemp", "number.boiler_hpmaxpower",
             "select.boiler_silentmode", "number.boiler_silentfrom", "number.boiler_silentto", "select.boiler_hppumpmode",
             "switch.boiler_auxheateroff", "select.boiler_auxheatrmode", "select.boiler_maxheatheat",
@@ -244,7 +245,7 @@ INNER_PARTS: dict[str, tuple[str, ...]] = {
     "wp-modi.m2": ("kopf", "z0", "z1"),
     "wp-modi.m3": ("kopf", "z0", "z1", "z2"),
     "wp-modi.m4": ("kopf", "z0", "z1"),
-    "wp-ctl.g0": ("kopf", "z0", "z1", "z2", "z3", "z4"),
+    "wp-ctl.g0": ("kopf", "z0", "z1", "z2", "z3", "z4", "z5", "z6"),
     "wp-ctl.g1": ("kopf", "z0", "z1", "z2"),
     "wp-ctl.g2": ("kopf", "z0", "z1", "z2", "z3"),
     "start.personen": ("p0", "p1", "p2", "p3"),

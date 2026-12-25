@@ -5,7 +5,7 @@ import { innerGrid } from './inner.js';
 // Anordnung und deutsche Beschriftung der Regler. Welche Regler es überhaupt gibt,
 // bestimmt die Freigabeliste heatpump_controls in settings.yaml.
 const GROUPS = [
-  ['Warmwasser', ['switch.boiler_wwactivated', 'number.boiler_wwseltemp', 'number.boiler_wwseltemplow', 'select.boiler_wwcomfort1', 'switch.boiler_wwonetime']],
+  ['Warmwasser', ['switch.boiler_wwactivated', 'number.boiler_wwseltemp', 'number.boiler_wwseltemplow', 'select.boiler_wwcomfort1', 'switch.boiler_wwonetime', 'select.boiler_wwcircmode', 'switch.boiler_wwcirc']],
   ['Heizen', ['switch.boiler_heatingactivated', 'number.boiler_selflowtemp', 'number.boiler_hpmaxpower']],
   ['Silentmodus und Betrieb', ['select.boiler_silentmode', 'number.boiler_silentfrom', 'number.boiler_silentto', 'select.boiler_hppumpmode']],
   ['Zusatzheizer (Heizstab)', ['switch.boiler_auxheateroff', 'select.boiler_auxheatrmode', 'select.boiler_maxheatheat', 'select.boiler_maxheatcomp', 'select.boiler_wwmaxheat']],
@@ -27,6 +27,8 @@ const TEXT = {
   'number.boiler_wwseltemplow': ['Reduzierte Solltemperatur', 'Eco und Absenkung'],
   'select.boiler_wwcomfort1': ['Komfort-Modus', ''],
   'switch.boiler_wwonetime': ['Einmalladung', 'lädt den Speicher einmal auf'],
+  'select.boiler_wwcircmode': ['Zirkulationsmodus', 'Läufe je Stunde'],
+  'switch.boiler_wwcirc': ['Zirkulationspumpe', 'an = läuft gerade'],
   'switch.boiler_heatingactivated': ['Heizbetrieb', 'aus = keine Heizung'],
   'number.boiler_selflowtemp': ['Vorlauf-Solltemperatur', 'gewählte Vorlauftemperatur'],
   'number.boiler_hpmaxpower': ['Max. Kompressorleistung', 'Begrenzung der Leistung'],

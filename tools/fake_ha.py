@@ -120,6 +120,8 @@ STATES = {s["entity_id"]: s for s in [
     _st("sensor.boiler_wwsettemp", 58, "°C", friendly_name="ems-esp Boiler WWK Solltemperatur"),
     _st("select.thermostat_wwmode", "Eigenprog.", options=["aus", "Eigenprog."], friendly_name="ems-esp Thermostat WWK Betriebsart"),
     _st("select.boiler_wwcomfort1", "gehobener Komfort", options=["gehobener Komfort", "Eco"], friendly_name="ems-esp Boiler WWK Komfort-Modus"),
+    _st("select.boiler_wwcircmode", "3x3min", options=["aus", "1x3min", "2x3min", "3x3min", "4x3min", "5x3min", "6x3min", "kontinuierlich"], friendly_name="ems-esp Boiler WWK Zirkulationspumpenmodus"),
+    _st("switch.boiler_wwcirc", "off", friendly_name="ems-esp Boiler WWK Zirkulation aktiv"),
     _st("switch.boiler_heatingactivated", "on", friendly_name="ems-esp Boiler Heizbetrieb aktiviert"),
     _st("number.boiler_selflowtemp", 24, "°C", min=0, max=90, step=1, friendly_name="ems-esp Boiler Gewählte Vorlauftemperatur"),
     _st("number.boiler_hpmaxpower", 100, "%", min=0, max=100, step=1, friendly_name="ems-esp Boiler Max. Kompressorleistung"),
