@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.32.0
+
+- **Zirkulationspumpe steuern:** Unter Wärmepumpe → Steuerung → Warmwasser lassen sich der Zirkulationsmodus (aus, 1x3 bis 6x3 Minuten, kontinuierlich) wählen und die Pumpe ein- und ausschalten.
+
 ## 0.31.1
 
 - **Batterie im Energiefluss mit sichtbarem Füllstand:** Das Batteriesymbol füllt sich jetzt passend zum Ladestand und ist größer. Vier Segmente helfen beim Ablesen, beim Laden erscheint ein Blitz. Die Farbe zeigt den Stand: grün über 30 %, gelb bis 30 %, rot ab 15 % abwärts, grau ohne Wert. Das gilt für alle Energiefluss-Ansichten (Energie-Seite, Startseite, eigene Anordnungen).
