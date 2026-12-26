@@ -312,3 +312,33 @@ html.phone .rm-main { padding-bottom: 14px; }
 .cv-m { display: flex; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 12px; background: var(--tile); border: 1px solid var(--line); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
 .cv-err { color: #EF5350; font-size: 12px; text-align: center; }
 html.phone .cv-slider { width: 120px; height: 260px; }
+
+/* Popup je Licht (web/licht.js), nutzt Rahmen und Kopf des Rollo-Popups */
+.lt-pop { --tint: #F5B73B; width: 440px; }
+.lt-v { position: relative; width: 140px; height: 300px; border-radius: 30px; overflow: hidden; cursor: ns-resize; touch-action: none; background: var(--tile); border: 1px solid var(--line); }
+.lt-v.short { height: 240px; }
+.lt-v i { position: absolute; left: 0; right: 0; bottom: 0; height: var(--p); background: var(--tint); transition: height .3s ease, background .3s; }
+.lt-v.drag i { transition: background .3s; }
+.lt-v b { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 15px; color: #111; }
+.lt-v.low b { bottom: calc(var(--p) + 8px); color: var(--text); }
+.lt-pw { width: 72px; height: 72px; padding: 0; border-radius: 24px; justify-content: center; color: var(--mute2); }
+.lt-pw.on { color: #111; background: var(--tint); border-color: transparent; box-shadow: 0 0 24px color-mix(in srgb, var(--tint) 55%, transparent); }
+.lt-sec { display: flex; flex-direction: column; gap: 8px; }
+.lt-h { position: relative; height: 34px; border-radius: 17px; cursor: ew-resize; touch-action: none; border: 1px solid var(--line); }
+.lt-h i { position: absolute; top: 50%; left: var(--p); width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: #fff; border: 3px solid rgba(0,0,0,.35); box-shadow: 0 2px 6px rgba(0,0,0,.4); transition: left .25s ease; }
+.lt-h.drag i { transition: none; }
+.lt-h.unset i { opacity: .35; }
+.lt-h:focus-visible, .lt-v:focus-visible, .cv-slider:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.lt-ct { background: linear-gradient(90deg, rgb(255,160,70), rgb(255,228,190), rgb(205,225,255)); }
+.lt-hue { background: linear-gradient(90deg, hsl(0,100%,55%), hsl(60,100%,55%), hsl(120,100%,50%), hsl(180,100%,50%), hsl(240,100%,60%), hsl(300,100%,55%), hsl(360,100%,55%)); }
+.lt-sat { --hue: 0; background: linear-gradient(90deg, #f4f4f4, hsl(var(--hue),100%,55%)); }
+.lt-sat.unset { background: linear-gradient(90deg, #f4f4f4, #7a8396); }
+.lt-ends { display: flex; justify-content: space-between; font-size: 11px; }
+.lt-sw { display: flex; gap: 7px; flex-wrap: wrap; }
+.lt-sw button { width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgba(255,255,255,.15); cursor: pointer; padding: 0; }
+.lt-sw button[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+.lt-fx { height: 42px; border-radius: 12px; border: 1px solid var(--line); background: var(--tile); color: var(--text); font: inherit; font-size: 15px; padding: 0 10px; color-scheme: dark; }
+html.phone .lt-v { width: 120px; height: 240px; }
+html.phone .lt-v.short { height: 200px; }
+html.phone .lt-sw { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; }
+html.phone .lt-sw button { width: auto; height: auto; aspect-ratio: 1; }

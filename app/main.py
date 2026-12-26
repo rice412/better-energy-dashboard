@@ -136,6 +136,14 @@ async def post_home_action(payload: dict = Body(...)) -> dict:
     return result
 
 
+@app.get("/api/home/light_effects")
+async def get_light_effects(id: str = "") -> dict:
+    try:
+        return {"effects": home.light_effects(ha.states, registry, settings.get(), id)}
+    except home.HomeError as exc:
+        raise HTTPException(exc.status, exc.message) from exc
+
+
 @app.post("/api/home/fireplace")
 async def post_home_fireplace(payload: dict = Body(...)) -> dict:
     if not ha.connected:

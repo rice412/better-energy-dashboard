@@ -1265,3 +1265,58 @@ def test_rollo_popup_position_und_stopp():
         else:
             raise AssertionError((op, ids, value))
     assert len(ha.calls) == 2
+
+
+def test_licht_popup_helligkeit_farbe_effekt():
+    import asyncio
+    from app import home
+
+    reg = home.Registry()
+    reg.areas = {"wz": {"area_id": "wz", "name": "Wohnzimmer"}}
+    reg.entities = {e: {"area_id": "wz"} for e in ("light.dimmer", "light.streifen", "light.schalter", "light.weiss")}
+    reg.ready = True
+    states = {
+        "light.dimmer": {"entity_id": "light.dimmer", "state": "on", "attributes": {"supported_color_modes": ["brightness"], "brightness": 128}},
+        "light.streifen": {"entity_id": "light.streifen", "state": "off", "attributes": {"supported_color_modes": ["rgb"], "effect_list": ["Solid", "Rainbow"]}},
+        "light.schalter": {"entity_id": "light.schalter", "state": "on", "attributes": {"supported_color_modes": ["onoff"]}},
+        "light.weiss": {"entity_id": "light.weiss", "state": "on", "attributes": {"supported_color_modes": ["color_temp"], "color_temp_kelvin": 3000,
+                                                                                   "min_color_temp_kelvin": 2200, "max_color_temp_kelvin": 6500, "brightness": 255}},
+    }
+
+    class HA:
+        def __init__(self):
+            self.states, self.calls = states, []
+
+        async def call_service(self, domain, service, data=None):
+            self.calls.append((domain, service, data))
+
+    ha, cfg = HA(), {"system": {}, "home": {}}
+    lights = {x["id"]: x for x in home.build(states, reg, cfg)["lights"]}
+    assert lights["light.dimmer"]["bri"] == 50 and lights["light.dimmer"]["can"] == {"bri": True, "color": False, "ct": False, "fx": False}
+    assert lights["light.streifen"]["can"]["color"] and lights["light.streifen"]["can"]["fx"] and lights["light.streifen"]["bri"] is None
+    assert lights["light.weiss"]["ct"] == {"v": 3000, "min": 2200, "max": 6500}
+    assert not any(lights["light.schalter"]["can"].values())
+    assert "effect_list" not in str(lights)   # die lange Liste kommt erst beim Öffnen
+    assert home.light_effects(states, reg, cfg, "light.streifen") == ["Solid", "Rainbow"]
+
+    asyncio.run(home.act(ha, reg, cfg, "brightness", ["light.dimmer"], 30))
+    asyncio.run(home.act(ha, reg, cfg, "color", ["light.streifen"], [200, 80]))
+    asyncio.run(home.act(ha, reg, cfg, "effect", ["light.streifen"], "Rainbow"))
+    asyncio.run(home.act(ha, reg, cfg, "color_temp", ["light.weiss"], 4000))
+    assert ha.calls == [
+        ("light", "turn_on", {"entity_id": ["light.dimmer"], "brightness_pct": 30}),
+        ("light", "turn_on", {"entity_id": ["light.streifen"], "hs_color": [200.0, 80.0]}),
+        ("light", "turn_on", {"entity_id": ["light.streifen"], "effect": "Rainbow"}),
+        ("light", "turn_on", {"entity_id": ["light.weiss"], "color_temp_kelvin": 4000}),
+    ]
+    bad = [("brightness", ["light.schalter"], 50), ("brightness", ["light.dimmer"], 0), ("color", ["light.dimmer"], [10, 10]),
+           ("color", ["light.streifen"], [400, 10]), ("effect", ["light.streifen"], "Gibt es nicht"), ("color_temp", ["light.weiss"], 9000),
+           ("brightness", ["cover.irgendwas"], 50)]
+    for op, ids, value in bad:
+        try:
+            asyncio.run(home.act(ha, reg, cfg, op, ids, value))
+        except home.HomeError as exc:
+            assert exc.status in (403, 422)
+        else:
+            raise AssertionError((op, ids, value))
+    assert len(ha.calls) == 4

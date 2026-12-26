@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.34.0
+
+- **Popup für Lichter, Dimmer und LED-Streifen:** Ein Tipp auf ein Licht, das mehr als Ein/Aus kann (Lichter-Seite und Raumseiten), öffnet ein Fenster wie in Home Assistant. Es zeigt einen großen Helligkeitsschieber und eine Ein/Aus-Taste. Je nach Licht kommen die Farbtemperatur, die Farbe (Schnellfarben, Farbton, Sättigung) und eine Auswahl der Effekte dazu, etwa bei WLED. Der Schieber färbt sich in der aktuellen Lichtfarbe. Gedimmte Lichter zeigen ihre Helligkeit jetzt auch in der Liste. Lichter, die nur ein- und ausgeschaltet werden können, behalten ihren Schalter ohne Popup.
+
 ## 0.33.0
 
 - **Popup für jeden Rollladen:** Ein Tipp auf einen Rollladen (Rollos-Seite und Raumseiten) öffnet ein Fenster wie in Home Assistant: Stand in Prozent, großer Schieber für die Position, Öffnen, Stopp, Schließen und Schnellwerte 0, 25, 75 und 100 %. Bei Gruppen wie „Alle Rollläden“ stehen darunter die einzelnen Rollos mit ihrem Stand.

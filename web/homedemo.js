@@ -50,6 +50,13 @@ DEMO_HOME.lights = [
   L('masterbad', 'Spiegel'), L('masterbad', 'Deckenlicht'),
   L('schlafzimmer', 'Deckenlicht'), L('schlafzimmer', 'Nachttisch'),
 ];
+// Einige Beispiellichter können mehr als Ein/Aus, damit das Licht-Popup in der Vorschau etwas zeigt
+for (const l of DEMO_HOME.lights) {
+  if (l.name === 'Stehlampe') Object.assign(l, { can: { bri: true, ct: true, color: false, fx: false }, bri: 70, ct: { v: 2700, min: 2200, max: 6500 }, mode: 'color_temp' });
+  if (l.name === 'Kaminlicht') Object.assign(l, { can: { bri: true, ct: false, color: false, fx: false }, bri: null });
+  if (l.name === 'Regal LED' || l.name === 'Ambilight') Object.assign(l, { can: { bri: true, ct: false, color: true, fx: true }, bri: null, hs: null, mode: 'hs', effect: null });
+}
+
 DEMO_HOME.covers = [
   { id: 'cover.demo_alle', room: '', name: 'Alle Rollläden', pos: 100, group: true, members: 13 },
   C('wohnzimmer', 'Terrassentür'), C('wohnzimmer', 'Fenster links'), C('wohnzimmer', 'Fenster rechts'), C('wohnzimmer', 'Erker', 0),
