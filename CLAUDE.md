@@ -82,4 +82,13 @@ Den Link zum PR immer mitteilen.
 
 Das Repo ist öffentlich. Echte Entity-IDs, `person.*`-IDs, Namen, Orte, Tokens und
 Kalender gehören ausschließlich in die private `settings.yaml` des Benutzers.
-Im Code stehen nur Vorgabewerte, die Beispieldaten in `web/homedemo.js` nur erfundene Namen.
+Im Code stehen nur neutrale Vorgabewerte, die Beispieldaten in `web/homedemo.js` nur erfundene Namen.
+
+Achtung: Entity-IDs verraten oft mehr, als man denkt. Tibber hängt zum Beispiel den Namen des
+Zuhauses an, der häufig die Adresse ist; andere Integrationen nehmen Personen- oder Ortsnamen.
+Solche IDs nie als Vorgabewert, in `tools/fake_ha.py`, in Tests, im Changelog oder in PR-Texten
+verwenden, sondern neutral benennen (z. B. `sensor.power_zuhause`).
+
+Vor jedem Push den Diff auf Straßennamen, Hausnummern, Orte, Personennamen und echte
+Entity-IDs aus Home Assistant durchsehen. Was einmal in der Historie steht, bekommt man aus
+einem öffentlichen Repo nur mit großem Aufwand wieder heraus.
