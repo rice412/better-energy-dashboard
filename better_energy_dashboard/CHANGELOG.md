@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.36.0
+
+- **Neutrale Standardwerte:** Die Vorgaben für die Tibber-Entitäten heißen jetzt allgemein `sensor.power_zuhause`, `sensor.accumulated_cost_zuhause` usw. Die eigenen Entitäten stehen in der privaten `settings.yaml`; 0.35.1 hat sie dort eingetragen. Wer direkt von einer älteren Version kommt, trägt sie unter `entities` selbst ein.
+- Das Festschreiben aus 0.35.1 ist wieder entfernt.
+
 ## 0.35.1
 
 - **Vorbereitung für neutrale Standardwerte:** Beim Start trägt die App fünf Tibber-Entitäten (Netzbezug, Einspeisung, Bezug und Einspeisung heute, Kosten heute) in die eigene `settings.yaml` ein, falls sie dort noch fehlen, und zwar mit dem bisher gültigen Wert. Vorhandene Einträge bleiben unverändert. Im Protokoll der App steht danach entweder „In settings.yaml festgeschrieben: …“ oder „alle Einträge stehen schon in settings.yaml“. Diese Version muss einmal gelaufen sein, bevor 0.36.0 installiert wird.

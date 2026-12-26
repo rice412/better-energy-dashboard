@@ -1379,21 +1379,3 @@ def test_sensor_statistik_auswahl_und_arten():
     else:
         raise AssertionError("Zeitraum")
 
-
-def test_settings_schreibt_bisherige_werte_fest(tmp_path):
-    import yaml
-    from app.settings import DEFAULTS, PIN_KEYS, Settings
-
-    (tmp_path / "settings.yaml").write_text(yaml.safe_dump({"entities": {"cost_today": "sensor.eigene_kosten", "pv_power": "sensor.pv"},
-                                                            "display": {"theme": "jarvis"}}), encoding="utf-8")
-    Settings(tmp_path)
-    raw = yaml.safe_load((tmp_path / "settings.yaml").read_text(encoding="utf-8"))
-    assert raw["entities"]["cost_today"] == "sensor.eigene_kosten"   # vorhandene Werte bleiben
-    assert raw["entities"]["pv_power"] == "sensor.pv" and raw["display"] == {"theme": "jarvis"}
-    for k in PIN_KEYS:
-        assert k in raw["entities"]
-    assert raw["entities"]["grid_import_power"] == DEFAULTS["entities"]["grid_import_power"]
-    assert "battery_soc" not in raw["entities"]   # nur die betroffenen Einträge, keine anderen Standardwerte
-    before = (tmp_path / "settings.yaml").read_text(encoding="utf-8")
-    Settings(tmp_path)   # zweiter Start ändert nichts mehr
-    assert (tmp_path / "settings.yaml").read_text(encoding="utf-8") == before
