@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.37.0
+
+- **Räume als Leiste links:** Auf dem Tablet stehen die Raum-Badges auf der Raumseite jetzt untereinander in einer schmalen Leiste am linken Rand statt in zwei Zeilen über den Karten. Der aktuelle Raum ist hervorgehoben, „Energie“ steht abgesetzt ganz unten. Die Karten bekommen dadurch die volle Höhe. Bei sehr vielen Räumen lässt sich die Leiste scrollen. Auf dem Smartphone bleibt die Leiste oben.
+- Die Kaminwerte (Raum, Rauchgas, Leistung) sind etwas kompakter, damit Zahl und Einheit auch neben der Leiste in einer Zeile bleiben.
+
 ## 0.36.1
 
 - **Vollbildkarte repariert:** Wer eine Personenkarte auf der Startseite zum zweiten Mal öffnete, sah statt der Karte die Raumleiste der Startseite oben am Rand, die Karte blieb leer. Beim Zurückwechseln wurde das Element der Karte versehentlich zur Raumleiste umgebaut und beim nächsten Öffnen wieder eingehängt. Jetzt bleibt die Karte unangetastet und erscheint jedes Mal, auch nach Wechseln über Räume und andere Seiten. Dasselbe galt für die kleinen Karten auf der Startseite.

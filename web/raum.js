@@ -11,6 +11,7 @@ import { innerGrid } from './inner.js';
 const num = (v, d = 1) => (v == null ? '–' : fmt(v, d));
 const arrow = (d) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 const BTN = 'height:38px;border-radius:12px;justify-content:center;padding:0 12px';
+const RAIL_W = 140;   // Breite der Raumleiste links (Tablet), passend zu .rm-rail in start.css
 
 /** Kopfzeile einer Karte: Icon, Titel, rechts beliebiger Inhalt. */
 const head = (icon, title, right = '') => `<div class="rm-h"><span class="rm-hi">${ico(icon, 18)}</span><span class="lbl" style="font-size:12px">${esc(title)}</span><span style="margin-left:auto;display:flex;align-items:center;gap:8px">${right}</span></div>`;
@@ -139,9 +140,10 @@ export function raumHtml(slug, S, ui, profile = 'tablet') {
   const D = homeData(S);
   const room = D.rooms.find((x) => x.slug === slug);
   const phone = profile === 'phone';
-  const bar = `<div style="flex:none">${roomBar(D, slug)}</div>`;
+  // Tablet: Räume als Leiste links, damit die Karten die volle Höhe bekommen. Smartphone: Leiste oben.
+  const bar = phone ? `<div style="flex:none">${roomBar(D, slug)}</div>` : `<nav class="rm-rail" aria-label="Räume">${roomBar(D, slug, null, { rail: true })}</nav>`;
   if (!room) {
-    return `<main style="flex:1;display:flex;flex-direction:column;padding:14px;gap:14px;min-height:0">${bar}<section class="card" style="margin:auto;padding:24px"><span class="k">Diesen Raum gibt es nicht.</span></section></main>`;
+    return `<main class="${phone ? '' : 'rm-main rm-side'}" style="flex:1;display:flex;flex-direction:${phone ? 'column' : 'row'};padding:14px;gap:14px;min-height:0">${bar}<section class="card" style="margin:auto;padding:24px"><span class="k">Diesen Raum gibt es nicht.</span></section></main>`;
   }
   // Kamin-Karten nur im Raum des Kamins; sonst bleibt die Stelle leer.
   const here = D.fireplace && D.fireplace.room === room.slug;
@@ -151,8 +153,9 @@ export function raumHtml(slug, S, ui, profile = 'tablet') {
   const grid = gridHtml(profile, layoutFor(profile, `raum-${room.slug}`), (id, ctx) => {
     if (id === 'kamin') return here ? kamin(S, D, ui, room, ctx) : '';
     return CARDS[id](D, room, ui, ctx);
-  }, { inner: true });
-  return `<main class="rm-main" style="flex:${phone ? '0 0 auto' : '1'};display:flex;flex-direction:column;gap:${phone ? 10 : 6}px;padding:${phone ? 12 : 14}px 14px 14px;min-height:0">${bar}${grid}</main>`;
+  }, phone ? { inner: true } : { inner: true, side: RAIL_W + 14, tab: false });
+  if (!phone) return `<main class="rm-main rm-side">${bar}<div class="rm-cards">${grid}</div></main>`;
+  return `<main class="rm-main" style="flex:0 0 auto;display:flex;flex-direction:column;gap:10px;padding:12px 14px 14px;min-height:0">${bar}${grid}</main>`;
 }
 
 /** Bedienung des Kamins. Mit Beispieldaten ändert sich nur die Vorschau. */
