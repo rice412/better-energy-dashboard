@@ -27,16 +27,15 @@ export const pageRows = (page) => (String(page).startsWith('wp-') ? 12 : TABLET.
 export const pageRowsFine = (page) => pageRows(page) * SUB;
 
 /** Größe einer Rasterzelle in px. inner = Raster innerhalb einer Seite mit Reiterleiste (ohne eigenen Rand). */
-/** side: Breite, die neben dem Raster belegt ist (z. B. Raumleiste links); tab: Reiterleiste über dem Raster abziehen. */
-function metrics(profile, rows, inner, side = 0, tab = inner) {
+function metrics(profile, rows, inner) {
   if (profile === 'phone') {
     const col = (window.innerWidth - 2 * PHONE.pad - (PHONE.cols - 1) * PHONE.gap) / PHONE.cols;
     return { col, row: col, gap: PHONE.gap, pad: inner ? 0 : PHONE.pad, cols: PHONE.cols };
   }
   const g = TABLET;
-  const availH = g.h - 2 * g.pad - (tab ? TABBAR : 0);
+  const availH = g.h - 2 * g.pad - (inner ? TABBAR : 0);
   return {
-    col: (g.w - side - 2 * g.pad - (g.cols - 1) * g.gap) / g.cols,
+    col: (g.w - 2 * g.pad - (g.cols - 1) * g.gap) / g.cols,
     row: (availH - (rows - 1) * g.gap) / rows,
     gap: g.gap, pad: inner ? 0 : g.pad, cols: g.cols,
   };
@@ -47,7 +46,7 @@ function metrics(profile, rows, inner, side = 0, tab = inner) {
  *  Das Raster ist fein (SUB je grober Zelle) und hat keinen Abstand; der Abstand zwischen den Karten steckt als halber Rand in jeder Karte. */
 export function gridHtml(profile, cards, render, opts = {}) {
   const rowsN = opts.rows || TABLET.rows;
-  const m = metrics(profile, rowsN, !!opts.inner, opts.side || 0, opts.tab ?? !!opts.inner);
+  const m = metrics(profile, rowsN, !!opts.inner);
   const phone = profile === 'phone';
   const px = (m.col + m.gap) / SUB;   // Breite einer feinen Zelle
   const py = (m.row + m.gap) / SUB;   // Höhe einer feinen Zelle

@@ -133,13 +133,11 @@ export function badgeItems(D) {
   return all;
 }
 
-/** Raum-Badges. opts.rail: senkrechte Leiste (Raumseite auf dem Tablet), Sonderziele wie Energie unten abgesetzt. */
-export function roomBar(D, cur = null, ctx = null, opts = {}) {
+export function roomBar(D, cur = null, ctx = null) {
   const all = badgeItems(D);
   const badge = (r, fill = false) => `<a class="nav3d st-b${r.lights ? ' lit' : ''}${r.sp ? ' sp' : ''}" href="${r.href}" aria-current="${r.slug && r.slug === cur ? 'page' : 'false'}"${r.lights ? ` title="${r.lights} Licht${r.lights === 1 ? '' : 'er'} an"` : ''}${fill ? ' style="height:100%;width:100%;justify-content:center;min-width:0;padding:0 6px;box-sizing:border-box;font-size:15px;border-radius:14px"' : ''}><span class="st-bi">${ico(r.icon, fill ? 20 : 15)}</span>${esc(r.name)}</a>`;
   const own = ctx && innerGrid('start.raeume', Object.fromEntries(all.map((r) => [r.id, badge(r, true)])), ctx);
   if (own) return own;
-  if (opts.rail) return `<div class="st-bar st-rail">${all.filter((r) => !r.sp).map((r) => badge(r)).join('')}<span class="st-rail-gap"></span>${all.filter((r) => r.sp).map((r) => badge(r)).join('')}</div>`;
   return `<div class="st-bar">${all.map((r) => badge(r)).join('')}</div>`;
 }
 
