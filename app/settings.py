@@ -71,7 +71,7 @@ DEFAULTS: dict[str, Any] = {
     # die Werte werden dann addiert (z. B. zwei Prognose-Strings Ost und West).
     # Einheiten (W/kW, Wh/kWh, ct/EUR) werden automatisch erkannt.
     "entities": {
-        # Leistungen
+        # Leistungen. Die Tibber-Namen enden auf den Namen des Zuhauses in der Tibber-App, hier "zuhause".
         "pv_power": "sensor.pv_power_foxess_modbus_adapter",
         "grid_import_power": "sensor.power_zuhause",
         "grid_export_power": "sensor.power_production_zuhause",
@@ -743,11 +743,6 @@ def validate_lenient(raw: Any) -> dict:
     return out
 
 
-# Diese Entitäten verschwinden in der nächsten Version aus den Standardwerten (das Repo ist öffentlich).
-# Fehlen sie in settings.yaml, schreibt die App sie einmalig mit dem bisher gültigen Wert hinein.
-PIN_KEYS = ("grid_import_power", "grid_export_power", "grid_import_today", "grid_export_today", "cost_today")
-
-
 class Settings:
     def __init__(self, directory: Path):
         self.path = Path(directory) / "settings.yaml"
@@ -756,7 +751,6 @@ class Settings:
         self._mtime = 0.0
         self._load(first=True)
         self._backup_on_update()
-        self._pin_private()
 
     def _load(self, first: bool = False) -> None:
         try:
@@ -801,26 +795,6 @@ class Settings:
                 marker.write_text(version, encoding="utf-8")
         except OSError as exc:
             print(f"[settings] Sicherung nicht möglich: {exc}", flush=True)
-
-    def _pin_private(self) -> None:
-        """Fehlende Einträge aus PIN_KEYS mit ihrem jetzigen Wert in settings.yaml festschreiben, alles andere bleibt unberührt."""
-        try:
-            raw = yaml.safe_load(self.path.read_text(encoding="utf-8")) or {}
-        except (OSError, yaml.YAMLError) as exc:
-            print(f"[settings] Festschreiben übersprungen, settings.yaml nicht lesbar: {exc}", flush=True)
-            return
-        if not isinstance(raw, dict):
-            return
-        ents = raw.get("entities") if isinstance(raw.get("entities"), dict) else {}
-        missing = [k for k in PIN_KEYS if k not in ents]
-        if not missing:
-            print("[settings] Festschreiben: alle Einträge stehen schon in settings.yaml", flush=True)
-            return
-        for k in missing:
-            ents[k] = self._data["entities"][k]
-        raw["entities"] = ents
-        self._write(raw)
-        print(f"[settings] In settings.yaml festgeschrieben: {', '.join(missing)}", flush=True)
 
     def _write(self, data: dict) -> None:
         try:
