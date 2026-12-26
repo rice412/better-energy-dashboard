@@ -378,3 +378,15 @@ html.phone .sn-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 html.phone .sn-plot { height: 170px; margin-left: 40px; }
 html.phone .sn-x { margin-left: 40px; }
 html.phone .sn-now { font-size: 18px; }
+
+/* Raumseite auf dem Tablet: Räume als Leiste links, Karten daneben in voller Höhe */
+.rm-side { flex: 1; display: flex; flex-direction: row; gap: 14px; padding: 14px; min-height: 0; }
+.rm-rail { flex: 0 0 140px; min-height: 0; display: flex; flex-direction: column; }
+.rm-cards { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.rm-main .st-rail { flex: 1 1 auto; flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; align-content: stretch; gap: 6px; overflow-y: auto; padding: 2px; }
+.st-rail .st-b { flex: none; width: 100%; height: 40px; justify-content: flex-start; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+.st-rail-gap { flex: 1 1 auto; min-height: 8px; }
+/* neben der Raumleiste sind die Karten schmaler: Kaminwerte kompakter, Zahl und Einheit bleiben zusammen */
+.rm-side .rm-m { gap: 6px; padding: 8px 6px; }
+.rm-side .rm-m .rm-mi { width: 32px; height: 32px; border-radius: 11px; }
+.rm-m > span:last-child { white-space: nowrap; min-width: 0; }
