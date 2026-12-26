@@ -129,7 +129,7 @@ async def post_home_action(payload: dict = Body(...)) -> dict:
     if not ha.connected:
         raise HTTPException(503, "Home Assistant nicht verbunden")
     try:
-        result = await home.act(ha, registry, settings.get(), str(payload.get("do", "")), payload.get("ids"))
+        result = await home.act(ha, registry, settings.get(), str(payload.get("do", "")), payload.get("ids"), payload.get("value"))
     except home.HomeError as exc:
         raise HTTPException(exc.status, exc.message) from exc
     ha.changed.set()

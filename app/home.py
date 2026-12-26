@@ -239,6 +239,17 @@ def _fuel(states: dict[str, dict], cfg: dict) -> dict:
     return {"diesel": price(conf.get("diesel")), "super": price(conf.get("super")), "fuel_place": conf.get("place") or ""}
 
 
+def _cover_extra(st: dict) -> dict:
+    """Was das Rollo-Popup zusätzlich braucht: Fähigkeiten, Fahrtrichtung, letzte Änderung."""
+    feat = int((st.get("attributes") or {}).get("supported_features") or 0)
+    state = str(st.get("state"))
+    return {
+        "can": {"pos": bool(feat & 4), "stop": bool(feat & 8)},
+        "moving": state if state in ("opening", "closing") else "",
+        "changed": st.get("last_changed") or "",
+    }
+
+
 def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] | None = None) -> dict | None:
     """Nutzdaten für die Startseite. None, solange die Registry noch nicht geladen ist."""
     if not reg.ready:
@@ -270,14 +281,14 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
             # Gruppen (z. B. „Alle Rollläden“, auch ohne Raum): eigene Zeile, zählen nicht doppelt in der Statistik
             pos = _num(attrs.get("current_position"))
             pos = pos if pos is not None else (0 if state == "closed" else 100)
-            covers.append({"id": eid, "room": room or "", "name": str(attrs.get("friendly_name") or eid), "pos": int(pos), "group": True, "members": len(attrs["entity_id"])})
+            covers.append({"id": eid, "room": room or "", "name": str(attrs.get("friendly_name") or eid), "pos": int(pos), "group": True, "members": len(attrs["entity_id"]), "member_ids": list(attrs["entity_id"]), **_cover_extra(st)})
         elif domain == "cover" and room and state != "unavailable":
             if dc in COVER_SKIP:
                 contacts.append({"id": eid, "room": room, "name": _name(st, aname), "type": "garage", "open": state != "closed"})
             else:
                 pos = _num(attrs.get("current_position"))
                 pos = pos if pos is not None else (0 if state == "closed" else 100)
-                covers.append({"id": eid, "room": room, "name": _name(st, aname), "pos": int(pos)})
+                covers.append({"id": eid, "room": room, "name": _name(st, aname), "pos": int(pos), **_cover_extra(st)})
         elif domain == "lock" and room and state != "unavailable":
             contacts.append({"id": eid, "room": room, "name": _name(st, aname), "type": "lock", "open": state != "locked"})
         elif domain == "binary_sensor" and dc in CONTACT_CLASSES and room and state in ("on", "off"):
@@ -505,14 +516,16 @@ class HomeError(Exception):
         self.status, self.message = status, message
 
 
-async def act(ha: HAClient, reg: Registry, cfg: dict, op: str, ids: Any) -> dict:
+async def act(ha: HAClient, reg: Registry, cfg: dict, op: str, ids: Any, value: Any = None) -> dict:
     """Lichter und Rollos schalten. Erlaubt sind nur Entitäten, die gerade in der Liste der Startseite stehen."""
     if not cfg["system"].get("control_enabled", True):
         raise HomeError(403, "Steuerung ist in den Einstellungen ausgeschaltet")
-    if op not in ("toggle", "on", "off", "open", "close"):
+    if op not in ("toggle", "on", "off", "open", "close", "stop", "position"):
         raise HomeError(422, "Unbekannte Aktion")
     if not isinstance(ids, list) or not ids or len(ids) > MAX_ACTION_IDS or not all(isinstance(i, str) for i in ids):
         raise HomeError(422, "Liste mit Entitäten erwartet")
+    if op == "position" and (isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 100):
+        raise HomeError(422, "Position zwischen 0 und 100 erwartet")
     home = build(ha.states, reg, cfg)
     if home is None:
         raise HomeError(503, "Räume sind noch nicht geladen")
@@ -525,12 +538,19 @@ async def act(ha: HAClient, reg: Registry, cfg: dict, op: str, ids: Any) -> dict
             calls.setdefault(("light", "turn_on" if want_on else "turn_off"), []).append(eid)
         elif eid in covers and op in ("open", "close"):
             calls.setdefault(("cover", "open_cover" if op == "open" else "close_cover"), []).append(eid)
+        elif eid in covers and op == "stop" and covers[eid]["can"]["stop"]:
+            calls.setdefault(("cover", "stop_cover"), []).append(eid)
+        elif eid in covers and op == "position" and covers[eid]["can"]["pos"]:
+            calls.setdefault(("cover", "set_cover_position"), []).append(eid)
         else:
             raise HomeError(403, "Diese Entität ist nicht freigegeben")
     for (domain, service), entity_ids in calls.items():
         log.info("Haus: %s.%s %s", domain, service, ", ".join(entity_ids))
         try:
-            await ha.call_service(domain, service, {"entity_id": entity_ids})
+            data = {"entity_id": entity_ids}
+            if service == "set_cover_position":
+                data["position"] = int(round(value))
+            await ha.call_service(domain, service, data)
         except Exception as exc:  # noqa: BLE001
             log.warning("Schalten fehlgeschlagen: %s", exc)
             raise HomeError(502, "Home Assistant hat den Befehl nicht angenommen") from exc

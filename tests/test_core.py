@@ -1231,3 +1231,37 @@ def test_sonnenautomatik_wochentage_und_zeiten():
     for bad in ({"open_days": [7]}, {"close_days": [True]}, {"open_days": "Mo"}, {"open_times": {"7": "06:00"}}, {"open_times": {"1": "6:00"}}, {"open_times": []}):
         with pytest.raises(ValueError):
             validate({"sun_blinds": bad})
+
+
+def test_rollo_popup_position_und_stopp():
+    import asyncio
+    from app import home
+
+    reg = home.Registry()
+    reg.areas = {"wz": {"area_id": "wz", "name": "Wohnzimmer"}}
+    reg.entities = {"cover.a": {"area_id": "wz"}, "cover.b": {"area_id": "wz"}}
+    reg.ready = True
+    states = {
+        "cover.a": {"entity_id": "cover.a", "state": "open", "attributes": {"current_position": 40, "supported_features": 15}},
+        "cover.b": {"entity_id": "cover.b", "state": "closed", "attributes": {"supported_features": 3}},
+    }
+
+    class HA:
+        def __init__(self):
+            self.states, self.calls = states, []
+
+        async def call_service(self, domain, service, data=None):
+            self.calls.append((domain, service, data))
+
+    ha, cfg = HA(), {"system": {}, "home": {}}
+    asyncio.run(home.act(ha, reg, cfg, "position", ["cover.a"], 25))
+    asyncio.run(home.act(ha, reg, cfg, "stop", ["cover.a"]))
+    assert ha.calls == [("cover", "set_cover_position", {"entity_id": ["cover.a"], "position": 25}), ("cover", "stop_cover", {"entity_id": ["cover.a"]})]
+    for op, ids, value in (("position", ["cover.a"], 101), ("position", ["cover.a"], None), ("position", ["cover.b"], 50), ("stop", ["cover.b"], None)):
+        try:
+            asyncio.run(home.act(ha, reg, cfg, op, ids, value))
+        except home.HomeError as exc:
+            assert exc.status in (403, 422)
+        else:
+            raise AssertionError((op, ids, value))
+    assert len(ha.calls) == 2
