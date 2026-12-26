@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.33.0
+
+- **Popup für jeden Rollladen:** Ein Tipp auf einen Rollladen (Rollos-Seite und Raumseiten) öffnet ein Fenster wie in Home Assistant: Stand in Prozent, großer Schieber für die Position, Öffnen, Stopp, Schließen und Schnellwerte 0, 25, 75 und 100 %. Bei Gruppen wie „Alle Rollläden“ stehen darunter die einzelnen Rollos mit ihrem Stand.
+
 ## 0.32.0
 
 - **Zirkulationspumpe steuern:** Unter Wärmepumpe → Steuerung → Warmwasser lassen sich der Zirkulationsmodus (aus, 1x3 bis 6x3 Minuten, kontinuierlich) wählen und die Pumpe ein- und ausschalten.

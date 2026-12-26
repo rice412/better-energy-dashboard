@@ -14,6 +14,7 @@ import { raumHtml, fireplaceAction } from './raum.js';
 import { sonneAction } from './sonne.js';
 import { deviceAction } from './geraete.js';
 import { gateAction } from './tor.js';
+import { openRollo, syncRollo } from './rollo.js';
 import { startHtml, listeHtml, listAction, schoolAck, kartePageHtml, homeData } from './start.js';
 import { syncMaps, mapAction } from './maps.js';
 import { kalenderHtml, calAction } from './kalender.js';
@@ -146,6 +147,7 @@ function draw() {
     render($bottom, phone && cur !== 'karte' ? bottomHtml(cur) : '');
     render($view, viewHtml(cur));
     if (ui.S) syncMaps(homeData(ui.S));
+    syncRollo();
   });
 }
 
@@ -257,6 +259,7 @@ $view.addEventListener('click', (e) => {
   if (kind === 'ctl') { controlAction(ui, ui.S, id, a.dataset, sendCtl); draw(); return; }
   if (kind === 'wb') { wbAction(ui, ui.S, id, a.dataset, sendWb); draw(); return; }
   if (kind === 'car') { carAction(ui, ui.S, id, a.dataset, sendCar); draw(); return; }
+  if (kind === 'cv') { openRollo(ui, id); return; }
   if (kind === 'map') { mapAction(id); return; }
   if (kind === 'cal') { calAction(ui, id); draw(); return; }
   if (kind === 'sch') { schoolAck(ui, ui.S).then(draw); return; }

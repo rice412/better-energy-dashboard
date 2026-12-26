@@ -284,3 +284,31 @@ html.phone .rm-main { padding-bottom: 14px; }
 .so-dt { width: 100%; min-width: 0; height: 24px; box-sizing: border-box; border-radius: 6px; border: 1px solid var(--line); background: var(--tile); color: var(--text); font: inherit; font-size: 11px; padding: 0 2px; text-align: center; }
 .so-dt::-webkit-calendar-picker-indicator { display: none; }
 .so-d.off .so-dt { opacity: .35; }
+
+/* Popup je Rollo (web/rollo.js) */
+.cv-back { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; }
+.cv-pop { width: 420px; max-width: calc(100% - 24px); max-height: calc(100% - 24px); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 16px 20px 20px; }
+.cv-pop > * { flex: none; }
+.cv-head { display: flex; align-items: center; gap: 12px; }
+.cv-x { width: 40px; height: 40px; padding: 0; border-radius: 12px; justify-content: center; flex: none; }
+.cv-title { display: flex; flex-direction: column; min-width: 0; }
+.cv-title b { font-size: 18px; overflow-wrap: anywhere; }
+.cv-state { text-align: center; display: flex; flex-direction: column; }
+.cv-state b { font-size: 26px; }
+.cv-main { display: flex; justify-content: center; align-items: center; gap: 22px; }
+.cv-slider { position: relative; width: 140px; height: 300px; border-radius: 30px; overflow: hidden; cursor: ns-resize; touch-action: none;
+  background: linear-gradient(180deg, rgba(90,169,255,.35), rgba(90,169,255,.12)); border: 1px solid var(--line); }
+.cv-blind { position: absolute; left: 0; right: 0; top: 0; height: var(--shut); transition: height .35s ease;
+  background: repeating-linear-gradient(180deg, #4a5a75 0 16px, #2c374b 16px 19px); box-shadow: 0 3px 8px rgba(0,0,0,.45); }
+.cv-blind em { position: absolute; left: 50%; bottom: 6px; width: 46px; height: 5px; margin-left: -23px; border-radius: 3px; background: #fff; opacity: .8; }
+.cv-slider.drag .cv-blind { transition: none; }
+.cv-side { display: flex; flex-direction: column; gap: 12px; }
+.cv-side .nav3d { width: 64px; height: 56px; padding: 0; border-radius: 18px; justify-content: center; }
+.cv-pre { display: flex; gap: 8px; }
+.cv-pre .nav3d { flex: 1 1 0; height: 40px; padding: 0; border-radius: 12px; justify-content: center; }
+.cv-pre .nav3d[aria-pressed="true"] { color: #fff; font-weight: 700; }
+.cv-members { display: flex; flex-direction: column; gap: 6px; }
+.cv-members:empty, .cv-err:empty { display: none; }
+.cv-m { display: flex; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 12px; background: var(--tile); border: 1px solid var(--line); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+.cv-err { color: #EF5350; font-size: 12px; text-align: center; }
+html.phone .cv-slider { width: 120px; height: 260px; }

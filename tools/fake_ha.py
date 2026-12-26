@@ -193,7 +193,7 @@ HOME_REG = {
 for _s in (
     _st("light.wz_decke", "on", friendly_name="Wohnzimmer Decke"), _st("light.wz_stehlampe", "off", friendly_name="Stehlampe"),
     _st("light.ku_decke", "off", friendly_name="Küche Decke"), _st("light.ku_versteckt", "on", friendly_name="Versteckt"),
-    _st("cover.wz_fenster", "open", friendly_name="Fenster", current_position=100), _st("cover.gb_fenster", "closed", friendly_name="Fenster", current_position=0),
+    _st("cover.wz_fenster", "open", friendly_name="Fenster", current_position=100, supported_features=15), _st("cover.gb_fenster", "closed", friendly_name="Fenster", current_position=0, supported_features=15),
     _st("binary_sensor.ku_fenster", "on", friendly_name="Küche Fenster Kontakt", device_class="window"),
     _st("sensor.gb_batt", "14", "%", friendly_name="Gäste Bad Thermostat Batterie", device_class="battery"),
     _st("sensor.wz_temp", "21.4", "°C", friendly_name="Wohnzimmer Temperatur", device_class="temperature"),
@@ -256,6 +256,11 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
                             for sid_ in subs:
                                 await ws.send_json({"id": sid_, "type": "event", "event": {"event_type": "state_changed", "data": {"entity_id": e, "new_state": STATES[e]}}})
                         asyncio.ensure_future(_arrive())
+                    elif svc == "set_cover_position":
+                        STATES[eid]["attributes"]["current_position"] = sd["position"]
+                        STATES[eid]["state"] = "open" if sd["position"] > 0 else "closed"
+                    elif svc == "stop_cover":
+                        STATES[eid]["state"] = "open" if STATES[eid]["attributes"].get("current_position") else "closed"
                     elif svc in ("open_cover", "close_cover"):
                         STATES[eid]["attributes"]["current_position"] = 100 if svc == "open_cover" else 0
                     for sid in subs:
