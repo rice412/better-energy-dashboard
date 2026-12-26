@@ -37,6 +37,9 @@ function update(rec, D, ph) {
   const L = window.L;
   const full = rec.key === 'full';
   const mine = full ? D.persons : D.persons.filter((p) => `mini:${p.id}` === rec.key);
+  // Pins von Personen, die nicht mehr dabei sind (z. B. Beispieldaten aus der Startphase), entfernen
+  const ids = new Set(mine.filter((p) => pos(p)).map((p) => p.id));
+  Object.keys(rec.markers).forEach((id) => { if (!ids.has(id)) { rec.markers[id].remove(); delete rec.markers[id]; } });
   mine.forEach((p) => {
     const ll = pos(p);
     if (!ll) return;
@@ -58,7 +61,13 @@ export function syncMaps(D) {
   if (!window.L || !D?.persons) return;
   document.querySelectorAll('[data-map]').forEach((ph) => {
     const key = ph.dataset.map;
-    const rec = reg[key] || (reg[key] = create(key, ph, D.map_tiles || ''));
+    let rec = reg[key];
+    // Absicherung: Ist das Element der Karte nicht mehr ihres (z. B. von außen verändert), Karte neu anlegen
+    if (rec && !rec.el.classList.contains('leaflet-container')) {
+      try { rec.map.remove(); } catch { /* egal */ }
+      rec = null;
+    }
+    if (!rec) rec = reg[key] = create(key, ph, D.map_tiles || '');
     [...ph.children].forEach((c) => { if (c !== rec.el) c.remove(); });
     if (rec.el.parentNode !== ph) { ph.appendChild(rec.el); }
     rec.map.invalidateSize();
