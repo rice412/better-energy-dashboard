@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.35.1
+
+- **Vorbereitung für neutrale Standardwerte:** Beim Start trägt die App fünf Tibber-Entitäten (Netzbezug, Einspeisung, Bezug und Einspeisung heute, Kosten heute) in die eigene `settings.yaml` ein, falls sie dort noch fehlen, und zwar mit dem bisher gültigen Wert. Vorhandene Einträge bleiben unverändert. Im Protokoll der App steht danach entweder „In settings.yaml festgeschrieben: …“ oder „alle Einträge stehen schon in settings.yaml“. Diese Version muss einmal gelaufen sein, bevor 0.36.0 installiert wird.
+
 ## 0.35.0
 
 - **Statistik-Popup für Sensoren:** Ein Tipp auf einen Sensorwert öffnet seinen Verlauf. Der Zeitraum lässt sich zwischen 24 Stunden, 7 Tagen, 30 Tagen und einem Jahr umschalten, die letzte Wahl bleibt gespeichert. Messwerte wie Temperaturen erscheinen als Linie mit einem Band von Minimum bis Maximum, darunter Minimum und Maximum mit Zeitpunkt, Durchschnitt und Veränderung. Zählerstände wie kWh oder Kosten erscheinen als Balken je Stunde, Tag oder Monat mit Summe und Durchschnitt. Fenster, Türen und andere Ein/Aus-Sensoren bekommen eine Zeitleiste mit Gesamtdauer und den letzten Wechseln. Wer den Finger aufs Diagramm legt, sieht den Wert zu diesem Zeitpunkt.
