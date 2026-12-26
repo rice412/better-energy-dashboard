@@ -1,6 +1,6 @@
 import { esc, fmt } from './util.js';
 import { layoutFor, gridHtml, setFireplaceRoom, setDeviceRooms, setGateRooms } from './layout.js';
-import { ico, card, homeData, roomBar } from './start.js';
+import { ico, card, homeData, roomBar, hasPopup } from './start.js';
 import { geraeteCard } from './geraete.js';
 import { torCard } from './tor.js';
 import { innerGrid } from './inner.js';
@@ -38,7 +38,7 @@ function klima(D, room, ui, ctx = {}) {
 function lichter(D, room, ui, ctx = {}) {
   const list = D.lights.filter((l) => l.room === room.slug).sort((a, b) => b.on - a.on || a.name.localeCompare(b.name, 'de'));
   const any = list.some((l) => l.on);
-  const rows = list.map((x) => `<div class="st-t${x.on ? ' on' : ''}"><span class="st-ti${x.on ? ' on' : ''}">${ico('bulb', 16)}</span><span class="st-tt"><b>${esc(x.name)}</b></span><button class="st-sw${x.on ? ' on' : ''}" role="switch" aria-checked="${x.on}" aria-label="${esc(x.name)}" data-act="lst:${esc(x.id)}" data-do="toggle"></button></div>`).join('');
+  const rows = list.map((x) => `<div class="st-t${x.on ? ' on' : ''}"${hasPopup(x) ? ` data-act="lt:${esc(x.id)}" style="cursor:pointer"` : ''}><span class="st-ti${x.on ? ' on' : ''}">${ico('bulb', 16)}</span><span class="st-tt"><b>${esc(x.name)}</b>${x.on && x.bri && x.bri < 100 ? `<span class="k">${x.bri} %</span>` : ''}</span><button class="st-sw${x.on ? ' on' : ''}" role="switch" aria-checked="${x.on}" aria-label="${esc(x.name)}" data-act="lst:${esc(x.id)}" data-do="toggle"></button></div>`).join('');
   const off = list.length > 1 ? `<button class="nav3d" data-act="lst:all" data-do="roomoff" data-room="${esc(room.slug)}" ${any ? '' : 'disabled'} style="height:30px;padding:0 10px;border-radius:10px;font-size:12px">Alle aus</button>` : '';
   const parts = { kopf: head('bulb', 'Lichter', off), liste: `<div class="rm-list">${rows || '<span class="k">Keine Lichter in diesem Raum</span>'}</div>` };
   const own = innerGrid(`raum-${room.slug}.lichter`, parts, ctx);

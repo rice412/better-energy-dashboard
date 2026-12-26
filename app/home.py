@@ -239,6 +239,34 @@ def _fuel(states: dict[str, dict], cfg: dict) -> dict:
     return {"diesel": price(conf.get("diesel")), "super": price(conf.get("super")), "fuel_place": conf.get("place") or ""}
 
 
+COLOR_MODES = {"hs", "rgb", "rgbw", "rgbww", "xy"}
+DIM_MODES = COLOR_MODES | {"brightness", "color_temp", "white"}
+
+
+def _light_extra(st: dict) -> dict:
+    """Was das Licht-Popup braucht. Die Effektliste selbst kommt erst beim Öffnen (light_effects), sie ist bei WLED sehr lang."""
+    a = st.get("attributes") or {}
+    modes = set(a.get("supported_color_modes") or [])
+    on = str(st.get("state")) == "on"
+    bri = _num(a.get("brightness"))
+    hs = a.get("hs_color")
+    kmin, kmax = _num(a.get("min_color_temp_kelvin")), _num(a.get("max_color_temp_kelvin"))
+    fx = a.get("effect_list") if isinstance(a.get("effect_list"), list) else []
+    out = {
+        "can": {"bri": bool(modes & DIM_MODES), "color": bool(modes & COLOR_MODES), "ct": "color_temp" in modes and bool(kmin and kmax), "fx": bool(fx)},
+        "bri": round(bri / 255 * 100) if on and bri is not None else None,
+        "changed": st.get("last_changed") or "",
+    }
+    if out["can"]["ct"]:
+        out["ct"] = {"v": int(_num(a.get("color_temp_kelvin")) or 0) or None, "min": int(kmin), "max": int(kmax)}
+    if out["can"]["color"]:
+        out["hs"] = [round(float(hs[0])), round(float(hs[1]))] if on and isinstance(hs, (list, tuple)) and len(hs) == 2 else None
+        out["mode"] = a.get("color_mode") or ""
+    if fx:
+        out["effect"] = a.get("effect") if a.get("effect") in fx else None
+    return out
+
+
 def _cover_extra(st: dict) -> dict:
     """Was das Rollo-Popup zusätzlich braucht: Fähigkeiten, Fahrtrichtung, letzte Änderung."""
     feat = int((st.get("attributes") or {}).get("supported_features") or 0)
@@ -275,7 +303,7 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
 
         if domain == "light" and room and state != "unavailable":
             on = state == "on"
-            lights.append({"id": eid, "room": room, "name": _name(st, aname), "on": on})
+            lights.append({"id": eid, "room": room, "name": _name(st, aname), "on": on, **_light_extra(st)})
             rooms[aid]["lights"] += int(on)
         elif domain == "cover" and state != "unavailable" and isinstance(attrs.get("entity_id"), list):
             # Gruppen (z. B. „Alle Rollläden“, auch ohne Raum): eigene Zeile, zählen nicht doppelt in der Statistik
@@ -520,20 +548,45 @@ async def act(ha: HAClient, reg: Registry, cfg: dict, op: str, ids: Any, value: 
     """Lichter und Rollos schalten. Erlaubt sind nur Entitäten, die gerade in der Liste der Startseite stehen."""
     if not cfg["system"].get("control_enabled", True):
         raise HomeError(403, "Steuerung ist in den Einstellungen ausgeschaltet")
-    if op not in ("toggle", "on", "off", "open", "close", "stop", "position"):
+    if op not in ("toggle", "on", "off", "open", "close", "stop", "position", "brightness", "color_temp", "color", "effect"):
         raise HomeError(422, "Unbekannte Aktion")
     if not isinstance(ids, list) or not ids or len(ids) > MAX_ACTION_IDS or not all(isinstance(i, str) for i in ids):
         raise HomeError(422, "Liste mit Entitäten erwartet")
-    if op == "position" and (isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 100):
+    is_num = not isinstance(value, bool) and isinstance(value, (int, float))
+    if op == "position" and not (is_num and 0 <= value <= 100):
         raise HomeError(422, "Position zwischen 0 und 100 erwartet")
+    if op == "brightness" and not (is_num and 1 <= value <= 100):
+        raise HomeError(422, "Helligkeit zwischen 1 und 100 erwartet")
+    if op == "color_temp" and not is_num:
+        raise HomeError(422, "Farbtemperatur in Kelvin erwartet")
+    if op == "color" and not (isinstance(value, list) and len(value) == 2 and all(not isinstance(x, bool) and isinstance(x, (int, float)) for x in value)
+                              and 0 <= value[0] <= 360 and 0 <= value[1] <= 100):
+        raise HomeError(422, "Farbe als [Farbton 0–360, Sättigung 0–100] erwartet")
+    if op == "effect" and not (isinstance(value, str) and 0 < len(value) <= 100):
+        raise HomeError(422, "Effekt erwartet")
     home = build(ha.states, reg, cfg)
     if home is None:
         raise HomeError(503, "Räume sind noch nicht geladen")
     lights = {x["id"]: x for x in home["lights"]}
     covers = {x["id"]: x for x in home["covers"]}
     calls: dict[tuple[str, str], list[str]] = {}
+    extra: dict = {}
     for eid in dict.fromkeys(ids):
-        if eid in lights and op in ("toggle", "on", "off"):
+        lt = lights.get(eid)
+        if lt and op in ("brightness", "color_temp", "color", "effect"):
+            can = lt["can"]
+            if op == "brightness" and can["bri"]:
+                extra = {"brightness_pct": int(round(value))}
+            elif op == "color_temp" and can["ct"] and lt["ct"]["min"] <= value <= lt["ct"]["max"]:
+                extra = {"color_temp_kelvin": int(round(value))}
+            elif op == "color" and can["color"]:
+                extra = {"hs_color": [round(float(value[0]), 1), round(float(value[1]), 1)]}
+            elif op == "effect" and can["fx"] and value in ((ha.states.get(eid) or {}).get("attributes") or {}).get("effect_list", []):
+                extra = {"effect": value}
+            else:
+                raise HomeError(403, "Das kann dieses Licht nicht")
+            calls.setdefault(("light", "turn_on"), []).append(eid)
+        elif eid in lights and op in ("toggle", "on", "off"):
             want_on = (not lights[eid]["on"]) if op == "toggle" else op == "on"
             calls.setdefault(("light", "turn_on" if want_on else "turn_off"), []).append(eid)
         elif eid in covers and op in ("open", "close"):
@@ -550,11 +603,23 @@ async def act(ha: HAClient, reg: Registry, cfg: dict, op: str, ids: Any, value: 
             data = {"entity_id": entity_ids}
             if service == "set_cover_position":
                 data["position"] = int(round(value))
+            data.update(extra if domain == "light" else {})
             await ha.call_service(domain, service, data)
         except Exception as exc:  # noqa: BLE001
             log.warning("Schalten fehlgeschlagen: %s", exc)
             raise HomeError(502, "Home Assistant hat den Befehl nicht angenommen") from exc
     return {"ok": True, "count": sum(len(v) for v in calls.values())}
+
+
+def light_effects(states: dict[str, dict], reg: Registry, cfg: dict, eid: Any) -> list[str]:
+    """Effekte eines Lichts für das Popup. Nur für Lichter aus der Liste der Startseite."""
+    home = build(states, reg, cfg)
+    if home is None:
+        raise HomeError(503, "Räume sind noch nicht geladen")
+    if not any(x["id"] == eid for x in home["lights"]):
+        raise HomeError(403, "Dieses Licht ist nicht freigegeben")
+    fx = ((states.get(eid) or {}).get("attributes") or {}).get("effect_list")
+    return [str(x) for x in fx][:400] if isinstance(fx, list) else []
 
 
 _CLOCK_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")

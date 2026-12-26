@@ -212,6 +212,9 @@ export function startHtml(S, H, U, profile = 'tablet') {
   return badge + grid;
 }
 
+/** Lichter mit mehr als Ein/Aus (dimmen, Farbe, Effekte) bekommen ein Popup. */
+export const hasPopup = (l) => !!(l.can && (l.can.bri || l.can.color || l.can.ct || l.can.fx));
+
 /** Schalten in der Listenseite. Mit Beispieldaten ändert sich nur die Vorschau, echte Steuerung folgt mit der Raum-Strategie. */
 export function listAction(ui, S, id, ds) {
   const D = homeData(S);
@@ -304,13 +307,14 @@ export function listeHtml(kind, S, profile = 'tablet', ui = null) {
   const lblA = isL ? 'An' : 'Offen', lblB = isL ? 'Aus' : 'Geschlossen';
   const tile = (x) => {
     const on = isOn(x);
-    const pct = !isL && on && x.pos < 100 ? ` · ${x.pos} %` : '';
+    const pct = !isL && on && x.pos < 100 ? ` · ${x.pos} %` : isL && on && x.bri && x.bri < 100 ? ` · ${x.bri} %` : '';
     // Rollos heißen oft gleich (z. B. „Rollladen“): der Raum steht vorn, der Name darunter
     const head = `<span class="st-ti${on ? ' on' : ''}${isL ? '' : ' cv'}">${ico(isL ? 'bulb' : 'blind', 16)}</span><span class="st-tt">${isL ? `<b>${esc(x.name)}</b><span class="k">${esc(roomName(x.room))}${pct}</span>` : `<b>${esc(roomName(x.room))}</b><span class="k">${esc(x.name)}${pct}</span>`}</span>`;
     const ctl = isL
       ? `<button class="st-sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(x.name)}" data-act="lst:${x.id}" data-do="toggle"></button>`
       : `<span class="st-cb"><button class="nav3d" aria-label="Öffnen" data-act="lst:${x.id}" data-do="open" ${x.pos >= 100 ? 'disabled' : ''}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button><button class="nav3d" aria-label="Schließen" data-act="lst:${x.id}" data-do="close" ${x.pos <= 0 ? 'disabled' : ''}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></span>`;
-    return `<div class="st-t${on ? ' on' : ''}"${isL ? '' : ` data-act="cv:${esc(x.id)}" style="cursor:pointer"`}>${head}${ctl}</div>`;
+    const pop = isL ? (hasPopup(x) ? `lt:${esc(x.id)}` : '') : `cv:${esc(x.id)}`;
+    return `<div class="st-t${on ? ' on' : ''}"${pop ? ` data-act="${pop}" style="cursor:pointer"` : ''}>${head}${ctl}</div>`;
   };
   const bulk = isL
     ? `<button class="nav3d" data-act="lst:all" data-do="alloff" ${A.length ? '' : 'disabled'} style="height:36px;padding:0 14px;border-radius:12px;margin-left:auto">Alle ausschalten</button>`

@@ -180,7 +180,7 @@ HOME_REG = {
     "device_registry": [{"id": "d1", "area_id": "wohnzimmer", "labels": []}, {"id": "d2", "area_id": "kueche", "labels": ["no_dboard"]}, {"id": "d3", "area_id": "garage", "labels": []}],
     "entity_registry": [
         {"entity_id": "light.wz_decke", "device_id": "d1", "labels": []}, {"entity_id": "light.wz_stehlampe", "area_id": "wohnzimmer", "labels": []},
-        {"entity_id": "light.ku_decke", "area_id": "kueche", "labels": []}, {"entity_id": "light.ku_versteckt", "device_id": "d2", "labels": []},
+        {"entity_id": "light.ku_decke", "area_id": "kueche", "labels": []}, {"entity_id": "light.ku_led_streifen", "area_id": "kueche", "labels": []}, {"entity_id": "light.wz_leselampe", "area_id": "wohnzimmer", "labels": []}, {"entity_id": "light.ku_versteckt", "device_id": "d2", "labels": []},
         {"entity_id": "cover.wz_fenster", "area_id": "wohnzimmer", "labels": []}, {"entity_id": "cover.gb_fenster", "area_id": "gaste_bad", "labels": []},
         {"entity_id": "binary_sensor.ku_fenster", "area_id": "kueche", "labels": []}, {"entity_id": "sensor.gb_batt", "area_id": "gaste_bad", "labels": []},
         {"entity_id": "sensor.wz_temp", "area_id": "wohnzimmer", "labels": []}, {"entity_id": "light.wohnzimmer_dimmer_kaminlicht", "area_id": "wohnzimmer", "labels": []},
@@ -192,7 +192,9 @@ HOME_REG = {
 }
 for _s in (
     _st("light.wz_decke", "on", friendly_name="Wohnzimmer Decke"), _st("light.wz_stehlampe", "off", friendly_name="Stehlampe"),
-    _st("light.ku_decke", "off", friendly_name="Küche Decke"), _st("light.ku_versteckt", "on", friendly_name="Versteckt"),
+    _st("light.ku_decke", "off", friendly_name="Küche Decke", supported_color_modes=["brightness"], color_mode=None),
+    _st("light.ku_led_streifen", "on", friendly_name="Küche LED-Streifen", supported_color_modes=["rgb"], color_mode="rgb", brightness=180, hs_color=[200.0, 80.0], effect="Solid", effect_list=["Solid", "Blink", "Rainbow", "Fire 2012", "Colorloop"]),
+    _st("light.wz_leselampe", "on", friendly_name="Leselampe", supported_color_modes=["color_temp", "hs"], color_mode="color_temp", brightness=128, color_temp_kelvin=3000, min_color_temp_kelvin=2200, max_color_temp_kelvin=6500), _st("light.ku_versteckt", "on", friendly_name="Versteckt"),
     _st("cover.wz_fenster", "open", friendly_name="Fenster", current_position=100, supported_features=15), _st("cover.gb_fenster", "closed", friendly_name="Fenster", current_position=0, supported_features=15),
     _st("binary_sensor.ku_fenster", "on", friendly_name="Küche Fenster Kontakt", device_class="window"),
     _st("sensor.gb_batt", "14", "%", friendly_name="Gäste Bad Thermostat Batterie", device_class="battery"),
@@ -246,7 +248,20 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
                 if eid in STATES:
                     svc = data["service"]
                     new = {"turn_on": "on", "turn_off": "off", "open_cover": "open", "close_cover": "closed"}.get(svc) or str(sd.get("value", sd.get("option", sd.get("time"))))
+                    STATES[eid]["last_changed"] = datetime.now().astimezone().isoformat()
                     STATES[eid]["state"] = new
+                    if svc == "turn_on":
+                        la = STATES[eid]["attributes"]
+                        if "brightness_pct" in sd:
+                            la["brightness"] = round(sd["brightness_pct"] * 2.55)
+                        if "hs_color" in sd:
+                            la["hs_color"], la["color_mode"] = sd["hs_color"], ("rgb" if "rgb" in la.get("supported_color_modes", []) else "hs")
+                        if "color_temp_kelvin" in sd:
+                            la["color_temp_kelvin"], la["color_mode"] = sd["color_temp_kelvin"], "color_temp"
+                        if "effect" in sd:
+                            la["effect"] = sd["effect"]
+                        if la.get("supported_color_modes", ["onoff"]) != ["onoff"]:
+                            la.setdefault("brightness", 255)
                     if svc in ("open_cover", "close_cover") and STATES[eid]["attributes"].get("device_class") == "garage":
                         # Tor fährt erst (opening/closing) und ist nach 8 Sekunden am Ziel
                         STATES[eid]["state"] = "opening" if svc == "open_cover" else "closing"
