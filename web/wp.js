@@ -1,4 +1,5 @@
-import { esc, fmt } from './util.js';
+import { esc, fmt, snAttr } from './util.js';
+import { sensorKeys } from './sensor.js';
 import { layoutFor, gridHtml as cardGrid } from './layout.js';
 import { innerGrid } from './inner.js';
 import { AX, axisOf, gridHtml, chip, tipHtml, tipRow } from './charts.js';
@@ -102,7 +103,7 @@ function chart24(D, U) {
 <div style="position:relative;height:12px;margin:0 34px 0 ${AX}px">${ticks}</div>`;
 }
 
-const tile = (k, v, s = '') => `<div class="tile"><span class="k">${k}</span><span class="num" style="font-size:16px;white-space:nowrap">${v}</span><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s || '&nbsp;'}</span></div>`;
+const tile = (k, v, s = '', sn = '') => `<div class="tile"${sn}><span class="k">${k}</span><span class="num" style="font-size:16px;white-space:nowrap">${v}</span><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s || '&nbsp;'}</span></div>`;
 
 function pill(H) {
   const running = (H.power || 0) > 50;
@@ -130,12 +131,12 @@ function liveParts(S, U, ctx = {}) {
     kopf: `<div style="display:flex;align-items:center"><span class="lbl">Status jetzt</span><span class="k" style="margin-left:auto">${H.compressor != null ? `Drehzahl ${fmt(H.compressor, 0)} %` : ''}</span></div>`,
     figur: `<div style="display:flex;align-items:center;gap:16px;border-radius:12px;padding:6px 12px;background:radial-gradient(ellipse at 30% 50%,rgba(255,122,89,.14),rgba(255,122,89,0) 70%)">
 ${unitFigure(H, U.hpPhoto)}
-<div style="display:flex;flex-direction:column"><span class="k">Kompressorleistung</span><span><b class="num" style="font-size:36px">${H.power == null ? '–' : fmt(H.power / 1000, 2)}</b> <span style="font-size:14px;color:var(--soft)">kW</span></span><span class="k">${H.delta_t != null ? `Spreizung ${fmt(H.delta_t, 1)} K` : ''}</span></div>
+<div style="display:flex;flex-direction:column"${snAttr(sensorKeys(S, 'heatpump_power', 'heatpump_compressor'), 'Wärmepumpe')}><span class="k">Kompressorleistung</span><span><b class="num" style="font-size:36px">${H.power == null ? '–' : fmt(H.power / 1000, 2)}</b> <span style="font-size:14px;color:var(--soft)">kW</span></span><span class="k">${H.delta_t != null ? `Spreizung ${fmt(H.delta_t, 1)} K` : ''}</span></div>
 </div>`,
-    vorlauf: tile('Vorlauf', deg(H.flow_temp), 'Heizkreis'),
-    ruecklauf: tile('Rücklauf', deg(H.return_temp), 'Heizkreis'),
-    aussen: tile('Außentemperatur', deg(H.outdoor_temp), ''),
-    ww: tile('Warmwasser', deg(H.ww_temp), H.ww_setpoint != null ? `Soll ${fmt(H.ww_setpoint, 0)} °C${H.ww_charging ? ' · lädt' : ''}` : ''),
+    vorlauf: tile('Vorlauf', deg(H.flow_temp), 'Heizkreis', snAttr(sensorKeys(S, 'heatpump_flow_temp', 'heatpump_return_temp'), 'Vorlauf und Rücklauf')),
+    ruecklauf: tile('Rücklauf', deg(H.return_temp), 'Heizkreis', snAttr(sensorKeys(S, 'heatpump_return_temp', 'heatpump_flow_temp'), 'Rücklauf und Vorlauf')),
+    aussen: tile('Außentemperatur', deg(H.outdoor_temp), '', snAttr(sensorKeys(S, 'outdoor_temp'), 'Außentemperatur')),
+    ww: tile('Warmwasser', deg(H.ww_temp), H.ww_setpoint != null ? `Soll ${fmt(H.ww_setpoint, 0)} °C${H.ww_charging ? ' · lädt' : ''}` : '', snAttr(sensorKeys(S, 'heatpump_ww_temp', 'heatpump_ww_temp_internal'), 'Warmwasser')),
     heiz: tile('Heizbetrieb', H.heating_active == null ? '–' : H.heating_active ? 'aktiv' : 'aus', H.silent ? `Silentmodus ${esc(H.silent)}` : ''),
     zusatz: tile('Zusatzheizer', H.aux ? esc(H.aux) : '–', ''),
     fehler: err,

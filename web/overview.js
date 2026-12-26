@@ -1,4 +1,5 @@
-import { fmt } from './util.js';
+import { fmt, snAttr } from './util.js';
+import { sensorKeys } from './sensor.js';
 import { flowGridHtml, flowListHtml, flowNodes, priceLevel } from './flow.js';
 import { layoutFor, gridHtml } from './layout.js';
 import { priceChartCard } from './pricechart.js';
@@ -15,6 +16,8 @@ function kpis(S) {
 }
 
 const KPI_ORDER = { 'kpi-netz': 0, 'kpi-haus': 1, 'kpi-pv': 2, 'kpi-kosten': 3 };
+// Sensoren hinter den Kennzahlen, für das Statistik-Popup
+const KPI_KEYS = { 'kpi-netz': ['grid_import_today', 'grid_export_today'], 'kpi-haus': ['house_energy_today'], 'kpi-pv': ['pv_energy_today'], 'kpi-kosten': ['cost_today'] };
 
 function kpiCard(S, id, ctx) {
   const k = kpis(S)[KPI_ORDER[id]];
@@ -25,7 +28,7 @@ function kpiCard(S, id, ctx) {
     sub: `<span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${k.sub}</span>`,
   };
   const own = innerGrid(`uebersicht.${id}`, parts, ctx, 4);
-  return `<div class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;border-top:3px solid ${k.color}${pad}">${own || `${parts.label}${parts.wert}${parts.sub}`}</div>`;
+  return `<div class="card"${snAttr(sensorKeys(S, ...KPI_KEYS[id]), k.label)} style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;border-top:3px solid ${k.color}${pad}">${own || `${parts.label}${parts.wert}${parts.sub}`}</div>`;
 }
 
 function flowCard(S, ctx) {

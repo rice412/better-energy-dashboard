@@ -53,3 +53,8 @@ export function priceTier(values) {
 }
 /** Kleine Legende der drei Stufen. */
 export const tierLegend = () => ['lo', 'mid', 'hi'].map((k, i) => `<span style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--soft)"><span style="width:9px;height:9px;border-radius:3px;background:${TIER[k]}"></span>${['günstig', 'mittel', 'teuer'][i]}</span>`).join('');
+
+/** Macht ein Element zum Auslöser des Statistik-Popups (web/sensor.js) für die genannten Sensoren. */
+export const snAttr = (ids, title = '') => (ids && ids.length
+  ? ` data-act="sn:${esc(ids.join(','))}" data-title="${esc(title)}" role="button" tabindex="0" aria-label="Verlauf ${esc(title)}"`
+  : '');

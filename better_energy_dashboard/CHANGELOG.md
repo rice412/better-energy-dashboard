@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.35.0
+
+- **Statistik-Popup für Sensoren:** Ein Tipp auf einen Sensorwert öffnet seinen Verlauf. Der Zeitraum lässt sich zwischen 24 Stunden, 7 Tagen, 30 Tagen und einem Jahr umschalten, die letzte Wahl bleibt gespeichert. Messwerte wie Temperaturen erscheinen als Linie mit einem Band von Minimum bis Maximum, darunter Minimum und Maximum mit Zeitpunkt, Durchschnitt und Veränderung. Zählerstände wie kWh oder Kosten erscheinen als Balken je Stunde, Tag oder Monat mit Summe und Durchschnitt. Fenster, Türen und andere Ein/Aus-Sensoren bekommen eine Zeitleiste mit Gesamtdauer und den letzten Wechseln. Wer den Finger aufs Diagramm legt, sieht den Wert zu diesem Zeitpunkt.
+- Das Popup steckt hinter Temperatur und Luftfeuchte auf den Raumseiten (mit allen Sensoren des Raums), den Kaminwerten, Batterien und Fensterkontakten in den Listen, den Spritpreisen, den Kennzahlen und dem Energiefluss auf der Energie-Seite, den Live-Werten der Wärmepumpe und den Werten beim Auto.
+
 ## 0.34.0
 
 - **Popup für Lichter, Dimmer und LED-Streifen:** Ein Tipp auf ein Licht, das mehr als Ein/Aus kann (Lichter-Seite und Raumseiten), öffnet ein Fenster wie in Home Assistant. Es zeigt einen großen Helligkeitsschieber und eine Ein/Aus-Taste. Je nach Licht kommen die Farbtemperatur, die Farbe (Schnellfarben, Farbton, Sättigung) und eine Auswahl der Effekte dazu, etwa bei WLED. Der Schieber färbt sich in der aktuellen Lichtfarbe. Gedimmte Lichter zeigen ihre Helligkeit jetzt auch in der Liste. Lichter, die nur ein- und ausgeschaltet werden können, behalten ihren Schalter ohne Popup.

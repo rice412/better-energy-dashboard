@@ -1,4 +1,4 @@
-import { esc, fmt } from './util.js';
+import { esc, fmt, snAttr } from './util.js';
 import { layoutFor, gridHtml, setFireplaceRoom, setDeviceRooms, setGateRooms } from './layout.js';
 import { ico, card, homeData, roomBar, hasPopup } from './start.js';
 import { geraeteCard } from './geraete.js';
@@ -19,15 +19,15 @@ function klima(D, room, ui, ctx = {}) {
   const cs = D.contacts.filter((c) => c.room === room.slug && c.type !== 'lock');
   const open = cs.filter((c) => c.open);
   const chip = (icon, txt, cls = '') => `<span class="rm-chip ${cls}">${ico(icon, 14)}${esc(txt)}</span>`;
-  const big = (icon, v, unit, label) => `<div class="rm-big"><span class="rm-bi">${ico(icon, 22)}</span><span><b class="num">${v}</b><span class="rm-unit">${unit}</span><span class="k" style="display:block">${label}</span></span></div>`;
+  const big = (icon, v, unit, label, ids) => `<div class="rm-big"${snAttr(ids, `${label} ${room.name}`)}><span class="rm-bi">${ico(icon, 22)}</span><span><b class="num">${v}</b><span class="rm-unit">${unit}</span><span class="k" style="display:block">${label}</span></span></div>`;
   const wnd = cs.length ? (open.length ? chip('window', `${open.length} offen`, 'warn') : chip('check', 'Alles zu', 'ok')) : '';
   const bats = D.batteries.filter((b) => b.room === room.slug && b.pct <= D.battery_low);
   const bat = bats.length ? chip('battery', `${bats.length} Batterie schwach`, 'warn') : '';
   const lights = D.lights.filter((l) => l.room === room.slug && l.on).length;
   const parts = {
     kopf: head(room.icon || 'house', room.name),
-    temp: big('thermo', num(room.temp), ' °C', 'Temperatur'),
-    hum: room.hum != null ? big('drop', num(room.hum, 0), ' %', 'Luftfeuchte') : '',
+    temp: big('thermo', num(room.temp), ' °C', 'Temperatur', room.temp_ids),
+    hum: room.hum != null ? big('drop', num(room.hum, 0), ' %', 'Luftfeuchte', room.hum_ids) : '',
     chips: `<div class="rm-chips">${wnd}${chip('bulb', lights ? `${lights} Licht${lights === 1 ? '' : 'er'} an` : 'Lichter aus', lights ? 'lit' : '')}${bat}</div>`,
   };
   const own = innerGrid(`raum-${room.slug}.klima`, parts, ctx);
@@ -75,14 +75,15 @@ function kamin(S, D, ui, room, ctx = {}) {
   const lvl = f.level;
   const levels = lvl ? Array.from({ length: Math.max(0, Math.min(5, lvl.max - lvl.min + 1)) }, (_, i) => lvl.min + i) : [];
   const levelRow = levels.length ? `<div class="rm-row"><span class="rm-rl">Heizstufe</span><span class="rm-seg">${levels.map((n) => `<button class="nav3d" data-act="fp:level" data-val="${n}" aria-pressed="${n === lvl.v}" ${dis ? 'disabled' : ''}>${ROMAN[n] || n}</button>`).join('')}</span></div>` : '';
-  const metric = (icon, v, unit, label) => (v == null ? '' : `<div class="rm-m"><span class="rm-mi">${ico(icon, 16)}</span><span><b class="num">${v}</b><span class="rm-unit">${unit}</span><span class="k" style="display:block">${label}</span></span></div>`);
-  const pel = f.pellets == null ? '' : `<div class="rm-pel"><div class="rm-pelh"><span class="k">${ico('hopper', 12)} Pellets</span><b class="num">${num(f.pellets, 0)} %</b></div><div class="rm-bar"><i style="width:${Math.max(0, Math.min(100, f.pellets))}%;${f.pellets < 15 ? 'background:#EF5350' : ''}"></i></div></div>`;
+  const fid = f.ids || {};
+  const metric = (icon, v, unit, label, id) => (v == null ? '' : `<div class="rm-m"${snAttr(id ? [id] : [], label)}><span class="rm-mi">${ico(icon, 16)}</span><span><b class="num">${v}</b><span class="rm-unit">${unit}</span><span class="k" style="display:block">${label}</span></span></div>`);
+  const pel = f.pellets == null ? '' : `<div class="rm-pel"${snAttr(fid.pellets ? [fid.pellets] : [], 'Pellets')}><div class="rm-pelh"><span class="k">${ico('hopper', 12)} Pellets</span><b class="num">${num(f.pellets, 0)} %</b></div><div class="rm-bar"><i style="width:${Math.max(0, Math.min(100, f.pellets))}%;${f.pellets < 15 ? 'background:#EF5350' : ''}"></i></div></div>`;
   const auto = kaminAuto(f);
   const parts = {
     kopf: `<div class="rm-fphead"><span class="rm-fire${glow}">${ico('fireplace', 36)}</span><span style="min-width:0;flex:1 1 auto"><b style="font-size:20px">${esc(f.name)}</b><span class="rm-state${glow}">${esc(fpStatus(f))}</span></span><button class="nav3d rm-pw${glow}" data-act="fp:power" data-val="${f.on ? 0 : 1}" ${dis ? 'disabled' : ''} style="${BTN};height:44px;gap:6px;flex:none">${ico('power', 16)}${f.on ? 'Aus' : 'Ein'}</button></div>${err}`,
     stufe: levelRow,
     soll: stepper('target', f.target, ' °C', 'Solltemperatur', dis),
-    werte: `<div class="rm-ms">${metric('thermo', num(f.temp), ' °C', 'Raum')}${metric('flame', num(f.smoke, 0), ' °C', 'Rauchgas')}${metric('gauge', num(f.power_kw, 1), ' kW', 'Leistung')}</div>`,
+    werte: `<div class="rm-ms">${metric('thermo', num(f.temp), ' °C', 'Raum', fid.sensor || fid.temp)}${metric('flame', num(f.smoke, 0), ' °C', 'Rauchgas', fid.smoke)}${metric('gauge', num(f.power_kw, 1), ' kW', 'Leistung', fid.power_kw)}</div>`,
     pellets: pel,
     steuerung: auto,
   };

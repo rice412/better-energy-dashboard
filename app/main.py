@@ -12,7 +12,7 @@ from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import agenda, compute, config, control, history, home, hp_history, tiles
+from . import agenda, compute, config, control, history, home, hp_history, sensor_history, tiles
 from .guard import IngressOnly
 from .ha import HAClient
 from .settings import Settings
@@ -134,6 +134,20 @@ async def post_home_action(payload: dict = Body(...)) -> dict:
         raise HTTPException(exc.status, exc.message) from exc
     ha.changed.set()
     return result
+
+
+@app.get("/api/sensor/history")
+async def get_sensor_history(ids: str = "", range: str = "24h") -> dict:  # noqa: A002
+    if not ha.connected:
+        raise HTTPException(503, "Home Assistant nicht verbunden")
+    try:
+        checked = sensor_history.check_ids(ha.states, registry.excluded, ids)
+        return await sensor_history.history(ha, checked, range)
+    except sensor_history.SensorError as exc:
+        raise HTTPException(exc.status, exc.message) from exc
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Sensorverlauf nicht lesbar: %s", exc)
+        raise HTTPException(502, "Verlauf nicht lesbar") from exc
 
 
 @app.get("/api/home/light_effects")

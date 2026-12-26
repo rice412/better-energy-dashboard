@@ -1,4 +1,4 @@
-import { esc, fmt } from './util.js';
+import { snAttr, esc, fmt } from './util.js';
 import { layoutFor, gridHtml } from './layout.js';
 import { sonneCard } from './sonne.js';
 import { innerGrid, setBadgeParts } from './inner.js';
@@ -115,7 +115,8 @@ function uhr(D, ctx = {}) {
   const i = D.info || {};
   const f = (v) => (v == null ? '–' : `${fmt(v, 2)} €`);
   const zeit = `<span class="st-ct"><b class="num st-time">${timeNow()}</b><span class="st-date">${esc(dayName())}</span></span>`;
-  const sprit = `<span class="st-fuel"><span>${ico('fuel', 12)}Diesel <b class="num">${f(i.diesel)}</b></span><span>${ico('fuel', 12)}Super <b class="num">${f(i.super)}</b></span></span>`;
+  const fi = i.fuel_ids || {};
+  const sprit = `<span class="st-fuel"><span${snAttr(fi.diesel ? [fi.diesel] : [], 'Diesel')}>${ico('fuel', 12)}Diesel <b class="num">${f(i.diesel)}</b></span><span${snAttr(fi.super ? [fi.super] : [], 'Super')}>${ico('fuel', 12)}Super <b class="num">${f(i.super)}</b></span></span>`;
   const own = innerGrid('start.uhr', { zeit: mid(zeit), sprit: mid(sprit) }, ctx);
   if (own) return card('st-custom', own, 'display:flex;flex-direction:column;padding:6px 14px');
   return card('st-clock', `${zeit}${sprit}`);
@@ -277,7 +278,7 @@ function listeInfoHtml(kind, S, profile) {
       const lock = x.type === 'lock';
       const txt = x.open ? (lock ? 'Entriegelt' : 'Offen') : (lock ? 'Verriegelt' : 'Zu');
       const pill = x.open ? 'background:rgba(245,183,59,.25);color:#F5B73B' : 'background:rgba(61,214,140,.18);color:#3DD68C';
-      return `<div class="st-t${x.open ? ' on' : ''}"><span class="st-ti${x.open ? ' warn' : ''}">${ico(x.type === 'door' ? 'door' : x.type, 16)}</span><span class="st-tt"><b>${esc(x.name)}</b><span class="k">${esc(roomName(x.room))}</span></span><span class="pill" style="${pill}">${txt}</span></div>`;
+      return `<div class="st-t${x.open ? ' on' : ''}"${x.id.startsWith('binary_sensor.') ? snAttr([x.id], `${x.name} · ${roomName(x.room)}`) : ''}><span class="st-ti${x.open ? ' warn' : ''}">${ico(x.type === 'door' ? 'door' : x.type, 16)}</span><span class="st-tt"><b>${esc(x.name)}</b><span class="k">${esc(roomName(x.room))}</span></span><span class="pill" style="${pill}">${txt}</span></div>`;
     };
     return listShell('liste-sicherheit', profile, 'Sicherheit', `${A.length} unsicher · ${B.length} sicher`, D.demo, '', { unsicher: listCol('Unsicher', A, 'rgba(245,183,59,.28)', tile), sicher: listCol('Sicher', B, 'var(--tile)', tile) });
   }
@@ -287,7 +288,7 @@ function listeInfoHtml(kind, S, profile) {
   const tile = (x) => {
     const weak = x.pct <= low;
     const c = weak ? '#EF5350' : x.pct <= 40 ? '#F5B73B' : '#3DD68C';
-    return `<div class="st-t${weak ? ' on' : ''}"><span class="st-ti${weak ? ' bad' : ''}">${ico('battery', 16)}</span><span class="st-tt"><b>${esc(x.name)}</b><span class="k">${esc(roomName(x.room))}</span></span><span class="st-bat"><b class="num" style="color:${c}">${x.pct} %</b><i style="--p:${x.pct}%;--c:${c}"></i></span></div>`;
+    return `<div class="st-t${weak ? ' on' : ''}"${snAttr([x.id], `${x.name} · ${roomName(x.room)}`)}><span class="st-ti${weak ? ' bad' : ''}">${ico('battery', 16)}</span><span class="st-tt"><b>${esc(x.name)}</b><span class="k">${esc(roomName(x.room))}</span></span><span class="st-bat"><b class="num" style="color:${c}">${x.pct} %</b><i style="--p:${x.pct}%;--c:${c}"></i></span></div>`;
   };
   return listShell('liste-batterien', profile, 'Batterien', `${A.length} schwach (bis ${low} %) · ${B.length} ok`, D.demo, '', { schwach: listCol('Schwach', A, 'rgba(239,83,80,.30)', tile), ok: listCol('Ok', B, 'var(--tile)', tile) });
 }
