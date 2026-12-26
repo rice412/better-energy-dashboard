@@ -1,6 +1,7 @@
 import { layoutFor, gridHtml } from './layout.js';
 import { innerGrid } from './inner.js';
-import { esc, fmt, TIER, priceTier, tierLegend } from './util.js';
+import { esc, fmt, snAttr, TIER, priceTier, tierLegend } from './util.js';
+import { sensorKeys } from './sensor.js';
 import { clock } from './charts.js';
 
 // Seite "Auto": Fahrzeug und Wallbox, Ladeeinstellungen, Ladevorschau bis zur Abfahrt.
@@ -175,15 +176,15 @@ function carCard(S, U = {}, ctx = {}) {
   else if (W.enabled) pill = ['Bereit · Freigabe erteilt', 'rgba(90,169,255,.14)', 'var(--accent)'];
   else pill = ['Angesteckt · wartet auf günstigen Strom', 'rgba(245,183,59,.14)', '#F5B73B'];
   const bar = known ? `<div style="height:6px;border-radius:3px;background:var(--track);overflow:hidden"><i style="display:block;height:100%;width:${Math.min(100, C.soc)}%;background:${GREEN}"></i></div>` : '<div style="height:6px;border-radius:3px;background:var(--track)"></div>';
-  const tile = (label, value, sub) => `<div class="tile"><span class="k">${label}</span><b class="num" style="font-size:18px">${value}</b><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</span></div>`;
+  const tile = (label, value, sub, keys = []) => `<div class="tile"${snAttr(sensorKeys(S, ...keys), label)}><span class="k">${label}</span><b class="num" style="font-size:18px">${value}</b><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</span></div>`;
   const parts = {
     bild: `<div style="position:relative;flex:0 0 ${ctx.phone ? 200 : 188}px;background:#050506"><img src="tavascan.webp" alt="${esc(C.name || 'Fahrzeug')}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 50%;display:block">
 <div style="position:absolute;left:14px;top:12px;display:flex;flex-direction:column;gap:4px"><b style="font-size:17px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7)">${esc(C.name || 'Fahrzeug')}</b></div>
 <span class="pill" style="position:absolute;left:14px;bottom:12px;background:${pill[1]};color:${pill[2]};backdrop-filter:blur(6px)">${pill[0]}</span></div>`,
-    akku: `<div style="display:flex;flex-direction:column;gap:5px"><div style="display:flex;align-items:baseline;gap:8px"><b class="num" style="font-size:26px">${known ? `${fmt(C.soc, 0)} %` : '–'}</b><span class="k">${known ? `Akku · Ziel ${fmt(C.target_soc, 0)} %` : 'Akkustand kommt, sobald das Fahrzeug verbunden ist'}</span></div>${bar}</div>`,
-    reichweite: tile('Reichweite', C.range_km > 0 ? `${fmt(C.range_km, 0)} km` : '–', 'laut Fahrzeug'),
-    sitzung: tile('Sitzung', W.session_kwh != null ? `${fmt(W.session_kwh, 1)} kWh` : '–', 'seit Anstecken'),
-    gesamt: tile('Wallbox gesamt', W.total_kwh != null ? `${fmt(W.total_kwh, 0)} kWh` : '–', 'bisher geladen'),
+    akku: `<div style="display:flex;flex-direction:column;gap:5px"${snAttr(sensorKeys(S, 'car_soc'), 'Akku')}><div style="display:flex;align-items:baseline;gap:8px"><b class="num" style="font-size:26px">${known ? `${fmt(C.soc, 0)} %` : '–'}</b><span class="k">${known ? `Akku · Ziel ${fmt(C.target_soc, 0)} %` : 'Akkustand kommt, sobald das Fahrzeug verbunden ist'}</span></div>${bar}</div>`,
+    reichweite: tile('Reichweite', C.range_km > 0 ? `${fmt(C.range_km, 0)} km` : '–', 'laut Fahrzeug', ['car_range']),
+    sitzung: tile('Sitzung', W.session_kwh != null ? `${fmt(W.session_kwh, 1)} kWh` : '–', 'seit Anstecken', ['wallbox_session_energy']),
+    gesamt: tile('Wallbox gesamt', W.total_kwh != null ? `${fmt(W.total_kwh, 0)} kWh` : '–', 'bisher geladen', ['wallbox_total_energy']),
   };
   const own = innerGrid('auto.fahrzeug', parts, ctx);
   return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:10px;padding:0;overflow:hidden">

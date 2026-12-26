@@ -145,13 +145,15 @@ def _statistics(req: dict) -> dict:
     """Erfundene Statistik: Stundenmittel bzw. Tageswerte."""
     start = datetime.fromisoformat(req["start_time"])
     end = datetime.fromisoformat(req["end_time"])
-    step = timedelta(hours=1) if req["period"] == "hour" else timedelta(days=1)
+    step = {"5minute": timedelta(minutes=5), "hour": timedelta(hours=1), "day": timedelta(days=1), "month": timedelta(days=30)}[req["period"]]
+    if req.get("types") and "change" not in req["types"] and req["period"] != "hour":
+        req = {**req, "period": "hour"}   # Mittel in jeder Periode wie Stundenwerte berechnen
     out = {}
     for sid in req["statistic_ids"]:
         rows, t, n = [], start, 0
         while t < end:
             h = t.astimezone().hour
-            if req["period"] == "hour":
+            if "change" not in (req.get("types") or ["mean"]):
                 if "hpcurrpower" in sid:
                     v = 0 if h in (2, 3) else 900 + 700 * math.sin(n / 3)
                 elif "curflowtemp" in sid:
@@ -160,9 +162,13 @@ def _statistics(req: dict) -> dict:
                     v = 3 + 4 * math.sin((h - 9) / 24 * 2 * math.pi)
                 elif "rettemp" in sid:
                     v = 22 + 3 * math.sin(n / 4)
+                elif "temp" in sid:
+                    v = 21 + 1.5 * math.sin((h - 14) / 24 * 2 * math.pi) + 0.3 * math.sin(n / 7)
+                elif "feuchte" in sid or "soc" in sid:
+                    v = 50 + 15 * math.sin(n / 9)
                 else:
                     v = 44 + 3 * math.sin(n / 5)
-                rows.append({"start": int(t.timestamp() * 1000), "end": int((t + step).timestamp() * 1000), "mean": v})
+                rows.append({"start": int(t.timestamp() * 1000), "end": int((t + step).timestamp() * 1000), "mean": v, "min": v - 0.6, "max": v + 0.6})
             else:
                 base = {"nrgsupptotal": 70, "nrgconscomptotal": 20, "nrgconscompheating": 9, "nrgconscompww": 11, "auxelec": 1.2}
                 v = next((b for k, b in base.items() if k in sid), 1) * (1 + 0.25 * math.sin(n))
@@ -220,6 +226,16 @@ for _s in (
     _st("person.jonas", "not_home", friendly_name="Jonas", latitude=53.8996, longitude=11.4572),
 ):
     STATES[_s["entity_id"]] = _s
+STATES["sensor.wz_feuchte"] = _st("sensor.wz_feuchte", "48", "%", friendly_name="Wohnzimmer Feuchte", device_class="humidity")
+HOME_REG["entity_registry"].append({"entity_id": "sensor.wz_feuchte", "area_id": "wohnzimmer", "labels": []})
+# Wie in Home Assistant: Zähler mit Langzeitstatistik als Summe, Messwerte als Mittel. Die Batterie im Gäste-Bad
+# bleibt ohne state_class, damit auch der Weg über den normalen Verlauf ausprobiert werden kann.
+for _s in STATES.values():
+    _u = _s["attributes"].get("unit_of_measurement")
+    if _s["entity_id"] != "sensor.gb_batt" and _u in ("kWh", "EUR"):
+        _s["attributes"].setdefault("state_class", "total_increasing")
+    elif _s["entity_id"] != "sensor.gb_batt" and _u in ("W", "kW", "%", "°C", "km"):
+        _s["attributes"].setdefault("state_class", "measurement")
 
 
 async def websocket(request: web.Request) -> web.WebSocketResponse:
@@ -295,11 +311,19 @@ async def config(_: web.Request) -> web.Response:
 
 async def history(request: web.Request) -> web.Response:
     now = datetime.now(timezone.utc)
-    start = now.astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
+    start = datetime.fromisoformat(request.match_info["ts"]).astimezone()
     out = []
     for eid in request.query.get("filter_entity_id", "").split(","):
         rows = []
         t = start
+        if eid.startswith("binary_sensor."):   # Fenster: mal offen, mal zu
+            k = 0
+            while t <= now.astimezone():
+                rows.append({"entity_id": eid, "state": "on" if k % 2 else "off", "last_changed": t.isoformat()})
+                t += timedelta(minutes=50 + 170 * (k % 3))
+                k += 1
+            out.append(rows)
+            continue
         while t <= now.astimezone():
             h = t.hour + t.minute / 60
             sun = max(0.0, math.sin((h - 7.5) / 9 * math.pi)) if 7.5 <= h <= 16.5 else 0.0
@@ -309,6 +333,8 @@ async def history(request: web.Request) -> web.Response:
                 val = round(300 + 900 * (1 - sun) + 250 * (h > 6), 0)
             elif eid == "sensor.foxess_modbus_adapter_battery_charge":
                 val = round(0.9 * sun, 3)
+            elif eid == "sensor.gb_batt":
+                val = round(30 - (now.astimezone() - t).total_seconds() / 86400 * -0.8, 1)
             else:
                 val = 0
             rows.append({"entity_id": eid, "state": str(val), "last_changed": t.isoformat()})

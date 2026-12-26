@@ -304,6 +304,8 @@ def build(states: dict, cfg: dict, connected: bool) -> dict:
     return {
         "ts": int(time.time()),
         "ha_connected": connected,
+        # Für das Statistik-Popup: welche Sensoren hinter einer Einstellung stehen (nur lesbare Domänen)
+        "sensor_ids": {k: ids for k, v in e.items() if (ids := [i for i in _ids(v) if i.split(".", 1)[0] in ("sensor", "binary_sensor", "number", "input_number")])},
         "power": {
             "pv": rnd(pv),
             "grid_import": rnd(imp),

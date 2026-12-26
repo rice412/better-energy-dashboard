@@ -236,7 +236,8 @@ def _school(states: dict[str, dict], cfg: dict) -> dict | None:
 def _fuel(states: dict[str, dict], cfg: dict) -> dict:
     conf = (cfg.get("home") or {}).get("fuel") or {}
     price = lambda eid: _num((states.get(eid or "") or {}).get("state"))  # noqa: E731
-    return {"diesel": price(conf.get("diesel")), "super": price(conf.get("super")), "fuel_place": conf.get("place") or ""}
+    return {"diesel": price(conf.get("diesel")), "super": price(conf.get("super")), "fuel_place": conf.get("place") or "",
+            "fuel_ids": {k: conf[k] for k in ("diesel", "super") if conf.get(k)}}
 
 
 COLOR_MODES = {"hs", "rgb", "rgbw", "rgbww", "xy"}
@@ -285,7 +286,7 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
     area_names = {aid: a.get("name") or aid for aid, a in reg.areas.items()}
     slugs = {aid: slugify(n) or slugify(aid) for aid, n in area_names.items()}
     low = int((cfg.get("home") or {}).get("battery_low", BATTERY_LOW))
-    rooms: dict[str, dict] = {aid: {"slug": slugs[aid], "name": area_names[aid], "icon": room_icon(area_names[aid]), "temps": [], "hums": [], "lights": 0} for aid in reg.areas}
+    rooms: dict[str, dict] = {aid: {"slug": slugs[aid], "name": area_names[aid], "icon": room_icon(area_names[aid]), "temps": [], "hums": [], "temp_ids": [], "hum_ids": [], "lights": 0} for aid in reg.areas}
     lights, covers, contacts, batteries = [], [], [], []
 
     for eid, st in sorted(states.items()):
@@ -332,10 +333,12 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
             t = _num(state)
             if t is not None and -40 < t < 60 and attrs.get("unit_of_measurement") in ("°C", None):
                 rooms[aid]["temps"].append(t)
+                rooms[aid]["temp_ids"].append(eid)
         elif domain == "sensor" and dc == "humidity" and aid and _ambient(eid, st, reg):
             h = _num(state)
             if h is not None and 0 <= h <= 100:
                 rooms[aid]["hums"].append(h)
+                rooms[aid]["hum_ids"].append(eid)
         elif domain == "climate" and aid:
             t = _num(attrs.get("current_temperature"))
             if t is not None:
@@ -355,6 +358,7 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
         t_fix = _num((states.get(fixed.get(r["slug"]) or "") or {}).get("state"))
         if t_fix is not None and -40 < t_fix < 60:  # fester Sensor des Raums, sofern er gerade einen Wert liefert
             r["temp"] = round(t_fix, 1)
+            r["temp_ids"] = [fixed[r["slug"]]]
         hums = r.pop("hums")
         r["hum"] = round(sum(hums) / len(hums)) if hums else None
         out_rooms.append(r)
@@ -446,6 +450,7 @@ def _fireplace(states: dict[str, dict], cfg: dict) -> dict | None:
         "state": (str(st.get("state")) if ok(st) else ""),
         "level": _spec(g("level")), "target": _spec(g("target")),
         "temp": temp, "pellets": val("pellets"), "smoke": val("smoke"), "power_kw": val("power_kw"),
+        "ids": {k: fp[k] for k in ("sensor", "temp", "pellets", "smoke", "power_kw") if fp.get(k) and str(fp[k]).split(".", 1)[0] in ("sensor", "number", "input_number")},
         "auto": ({"on": str(auto.get("state")) == "on"} if ok(auto) else None),
         "start": clock("start"), "end": clock("end"),
         "temp_on": _spec(g("temp_on")), "temp_off": _spec(g("temp_off")),

@@ -16,6 +16,7 @@ import { deviceAction } from './geraete.js';
 import { gateAction } from './tor.js';
 import { openRollo, syncRollo } from './rollo.js';
 import { openLicht, syncLicht } from './licht.js';
+import { openSensor, sensorKeys } from './sensor.js';
 import { startHtml, listeHtml, listAction, schoolAck, kartePageHtml, homeData } from './start.js';
 import { syncMaps, mapAction } from './maps.js';
 import { kalenderHtml, calAction } from './kalender.js';
@@ -250,7 +251,23 @@ $view.addEventListener('change', (e) => {
   fireplaceAction(ui, ui.S, t.dataset.fptime, { val: t.value }, draw);
   draw();
 });
+// Knoten im Energiefluss: Tipp öffnet den Verlauf der Sensoren dahinter (nicht im Layout-Editor)
+const FLOW_KEYS = {
+  pv: [['pv_power'], 'Photovoltaik'], netz: [['grid_import_power', 'grid_export_power'], 'Netz'],
+  bat: [['battery_soc', 'battery_charge_power', 'battery_discharge_power'], 'Batterie'], wp: [['heatpump_power'], 'Wärmepumpe'],
+  auto: [['wallbox_power', 'car_soc'], 'Wallbox'], haus: [['house_power'], 'Haus'],
+};
+$view.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-act][role="button"]')) { e.preventDefault(); e.target.click(); }
+});
 $view.addEventListener('click', (e) => {
+  const fn = !e.target.closest('[data-act]') && route() !== 'einstellungen' && e.target.closest('[data-fn]');
+  if (fn && FLOW_KEYS[fn.dataset.fn]) {
+    const [keys, t] = FLOW_KEYS[fn.dataset.fn];
+    const ids = sensorKeys(ui.S, ...keys);
+    if (ids.length) openSensor(ui, ids, t);
+    return;
+  }
   const a = e.target.closest('[data-act]');
   if (!a) return;
   const [kind, id] = a.dataset.act.split(':');
@@ -263,6 +280,7 @@ $view.addEventListener('click', (e) => {
   if (kind === 'car') { carAction(ui, ui.S, id, a.dataset, sendCar); draw(); return; }
   if (kind === 'cv') { openRollo(ui, id); return; }
   if (kind === 'lt') { openLicht(ui, id); return; }
+  if (kind === 'sn') { openSensor(ui, id.split(','), a.dataset.title || ''); return; }
   if (kind === 'map') { mapAction(id); return; }
   if (kind === 'cal') { calAction(ui, id); draw(); return; }
   if (kind === 'sch') { schoolAck(ui, ui.S).then(draw); return; }

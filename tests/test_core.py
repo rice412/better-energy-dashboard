@@ -754,7 +754,7 @@ def test_home_spritpreise_und_einstellung():
     states["sensor.d"] = {"entity_id": "sensor.d", "state": "1.979", "attributes": {}}
     states["sensor.s"] = {"entity_id": "sensor.s", "state": "unavailable", "attributes": {}}
     info = build(states, reg, {"home": {"fuel": {"diesel": "sensor.d", "super": "sensor.s", "place": "HEM"}}})["info"]
-    assert info == {"diesel": 1.979, "super": None, "fuel_place": "HEM"}
+    assert info == {"diesel": 1.979, "super": None, "fuel_place": "HEM", "fuel_ids": {"diesel": "sensor.d", "super": "sensor.s"}}
     assert build(states, reg, {"home": {}})["info"]["diesel"] is None
     assert validate({"home": {"fuel": {"diesel": "sensor.d"}}})["home"]["fuel"] == {"diesel": "sensor.d"}
     try:
@@ -1320,3 +1320,61 @@ def test_licht_popup_helligkeit_farbe_effekt():
         else:
             raise AssertionError((op, ids, value))
     assert len(ha.calls) == 4
+
+
+def test_sensor_statistik_auswahl_und_arten():
+    import asyncio
+    from app import sensor_history as sh
+
+    states = {
+        "sensor.temp": {"state": "21.5", "attributes": {"unit_of_measurement": "°C", "state_class": "measurement", "friendly_name": "Temperatur"}},
+        "sensor.zaehler": {"state": "1234.5", "attributes": {"unit_of_measurement": "kWh", "state_class": "total_increasing"}},
+        "sensor.roh": {"state": "7", "attributes": {"unit_of_measurement": "ct"}},
+        "binary_sensor.fenster": {"state": "off", "attributes": {"device_class": "window"}},
+        "sensor.versteckt": {"state": "1", "attributes": {}},
+        "light.lampe": {"state": "on", "attributes": {}},
+    }
+    excluded = lambda e: e == "sensor.versteckt"  # noqa: E731
+    assert sh.check_ids(states, excluded, "sensor.temp,binary_sensor.fenster,sensor.temp") == ["sensor.temp", "binary_sensor.fenster"]
+    for bad in ("", "light.lampe", "sensor.versteckt", "sensor.gibtsnicht", ",".join(["sensor.temp"] * 1 + [f"sensor.x{i}" for i in range(6)])):
+        try:
+            sh.check_ids(states, excluded, bad)
+        except sh.SensorError as exc:
+            assert exc.status in (403, 422)
+        else:
+            raise AssertionError(bad)
+
+    t0 = 1_700_000_000_000
+
+    class HA:
+        def __init__(self):
+            self.states, self.cmds, self.rest = states, [], []
+
+        async def command(self, payload):
+            self.cmds.append(payload)
+            if payload["types"] == ["change"]:
+                return {"sensor.zaehler": [{"start": t0, "change": 1.5}, {"start": t0 + 3600_000, "change": 2.25}]}
+            return {"sensor.temp": [{"start": t0, "mean": 21.0, "min": 20.5, "max": 21.5}]}
+
+        async def rest_get(self, path, params):
+            self.rest.append(params["filter_entity_id"])
+            now = sh.datetime.now(sh.timezone.utc)
+            iso = lambda m: (now - sh.timedelta(minutes=m)).isoformat()  # noqa: E731
+            return [[{"entity_id": "sensor.roh", "state": "5", "last_changed": iso(120)}, {"state": "9", "last_changed": iso(30)}, {"state": "unavailable", "last_changed": iso(10)}],
+                    [{"entity_id": "binary_sensor.fenster", "state": "on", "last_changed": iso(90)}, {"state": "off", "last_changed": iso(20)}]]
+
+    ha = HA()
+    d = asyncio.run(sh.history(ha, ["sensor.temp", "sensor.zaehler", "sensor.roh", "binary_sensor.fenster"], "7d"))
+    by = {s["id"]: s for s in d["series"]}
+    assert by["sensor.temp"]["kind"] == "stat" and by["sensor.temp"]["points"] == [[t0, 21.0, 20.5, 21.5]]
+    assert by["sensor.zaehler"]["kind"] == "bars" and by["sensor.zaehler"]["bars"][1] == [t0 + 3600_000, 2.25] and by["sensor.zaehler"]["period"] == "day"
+    assert by["binary_sensor.fenster"]["kind"] == "state" and [x[1] for x in by["binary_sensor.fenster"]["segments"]] == ["on", "off"]
+    roh = by["sensor.roh"]["points"]
+    assert roh and min(p[2] for p in roh) == 5 and max(p[3] for p in roh) == 9   # Rohwerte verdichtet, "unavailable" ausgelassen
+    assert [c["period"] for c in ha.cmds] == ["hour", "day"] and ha.rest == ["sensor.roh,binary_sensor.fenster"]
+    try:
+        asyncio.run(sh.history(ha, ["sensor.temp"], "5y"))
+    except sh.SensorError as exc:
+        assert exc.status == 422
+    else:
+        raise AssertionError("Zeitraum")
