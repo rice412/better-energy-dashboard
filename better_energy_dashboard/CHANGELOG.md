@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.36.1
+
+- **Vollbildkarte repariert:** Wer eine Personenkarte auf der Startseite zum zweiten Mal öffnete, sah statt der Karte die Raumleiste der Startseite oben am Rand, die Karte blieb leer. Beim Zurückwechseln wurde das Element der Karte versehentlich zur Raumleiste umgebaut und beim nächsten Öffnen wieder eingehängt. Jetzt bleibt die Karte unangetastet und erscheint jedes Mal, auch nach Wechseln über Räume und andere Seiten. Dasselbe galt für die kleinen Karten auf der Startseite.
+- Auf der Vollbildkarte bleiben keine Pins mehr stehen, die zu keiner Person gehören. Sie stammten aus den Beispieldaten, die beim Start kurz angezeigt werden.
+
 ## 0.36.0
 
 - **Neutrale Standardwerte:** Die Vorgaben für die Tibber-Entitäten heißen jetzt allgemein `sensor.power_zuhause`, `sensor.accumulated_cost_zuhause` usw. Die eigenen Entitäten stehen in der privaten `settings.yaml`; 0.35.1 hat sie dort eingetragen. Wer direkt von einer älteren Version kommt, trägt sie unter `entities` selbst ein.

@@ -34,10 +34,13 @@ function patch(parent, ref) {
     if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName) { parent.replaceChild(n.cloneNode(true), o); continue; }
     if (n.nodeType === 3) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; continue; }
     if (n.nodeType === 1) {
-      // data-keep: Inhalt gehört einem Skript (z. B. Karte) und bleibt beim Zeichnen unangetastet
-      const keep = o.hasAttribute('data-keep') && n.hasAttribute('data-keep');
+      // data-keep: Inhalt gehört einem Skript (z. B. Karte) und bleibt beim Zeichnen unangetastet.
+      // Wechselt ein Platz zwischen Skript-Inhalt und normalem Inhalt, wird der Knoten ersetzt statt umgebaut:
+      // sonst würde z. B. das Element der Karte zur Raumleiste umgebaut und beim nächsten Öffnen wieder eingehängt.
+      const ok = o.hasAttribute('data-keep'), nk = n.hasAttribute('data-keep');
+      if (ok !== nk) { parent.replaceChild(n.cloneNode(true), o); continue; }
       syncAttrs(o, n);
-      if (!keep) patch(o, n);
+      if (!ok) patch(o, n);
     }
   }
   while (parent.childNodes.length > want.length) parent.removeChild(parent.lastChild);
