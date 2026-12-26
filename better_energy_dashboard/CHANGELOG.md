@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.37.1
+
+- **Raumleiste wieder oben:** Die Leiste links aus 0.37.0 ist zurückgenommen. Die Raum-Badges stehen auf der Raumseite wieder über den Karten, die Kaminwerte haben wieder ihre vorherige Größe.
+
 ## 0.37.0
 
 - **Räume als Leiste links:** Auf dem Tablet stehen die Raum-Badges auf der Raumseite jetzt untereinander in einer schmalen Leiste am linken Rand statt in zwei Zeilen über den Karten. Der aktuelle Raum ist hervorgehoben, „Energie“ steht abgesetzt ganz unten. Die Karten bekommen dadurch die volle Höhe. Bei sehr vielen Räumen lässt sich die Leiste scrollen. Auf dem Smartphone bleibt die Leiste oben.
