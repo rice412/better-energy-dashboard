@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.38.0
+
+- **Automationen auf den Raumseiten:** Jede Raumseite zeigt die Automationen, die in Home Assistant diesem Raum zugeordnet sind. Weist man eine Automation in Home Assistant einem anderen Raum zu, wandert sie mit. Je Automation steht da, wann sie zuletzt ausgelöst hat oder ob sie gerade läuft. Mit dem Schalter wird sie aktiviert oder deaktiviert. Die Taste ▶ führt ihre Aktionen sofort aus, wie „Ausführen“ in Home Assistant. Damit das nicht versehentlich passiert, fragt der erste Tipp „Sicher?“, erst ein zweiter Tipp innerhalb von vier Sekunden führt aus. Automationen mit dem Label `no-dboard` und solche ohne Raum erscheinen nicht.
+- In Räumen mit Standardlayout erscheint die Karte von selbst unter Rollos oder Lichtern. Wer die Anordnung eines Raums im Layout-Editor gespeichert hat, fügt sie dort über „Hinzufügen“ ein; das gespeicherte Layout bleibt unverändert.
+
 ## 0.37.1
 
 - **Raumleiste wieder oben:** Die Leiste links aus 0.37.0 ist zurückgenommen. Die Raum-Badges stehen auf der Raumseite wieder über den Karten, die Kaminwerte haben wieder ihre vorherige Größe.

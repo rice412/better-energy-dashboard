@@ -226,6 +226,16 @@ for _s in (
     _st("person.jonas", "not_home", friendly_name="Jonas", latitude=53.8996, longitude=11.4572),
 ):
     STATES[_s["entity_id"]] = _s
+# Automationen mit Raum (erfundene Namen); eine ohne Raum erscheint nirgends
+for _eid, _area, _name, _on, _mins in (("automation.wz_abendlicht", "wohnzimmer", "Wohnzimmer Abendlicht", "on", 95),
+                                       ("automation.wz_rollo_morgens", "wohnzimmer", "Wohnzimmer Rollo morgens", "off", 60 * 24 * 40),
+                                       ("automation.wz_tv_pause", "wohnzimmer", "Fernseher pausieren bei Anruf", "on", None),
+                                       ("automation.ku_kaffee", "kueche", "Kaffeemaschine morgens", "on", 30),
+                                       ("automation.backup", None, "Backup prüfen", "on", 5)):
+    STATES[_eid] = _st(_eid, _on, friendly_name=_name, mode="single", current=0,
+                       last_triggered=(datetime.now(timezone.utc) - timedelta(minutes=_mins)).isoformat() if _mins else None)
+    if _area:
+        HOME_REG["entity_registry"].append({"entity_id": _eid, "area_id": _area, "labels": []})
 STATES["sensor.wz_feuchte"] = _st("sensor.wz_feuchte", "48", "%", friendly_name="Wohnzimmer Feuchte", device_class="humidity")
 HOME_REG["entity_registry"].append({"entity_id": "sensor.wz_feuchte", "area_id": "wohnzimmer", "labels": []})
 # Wie in Home Assistant: Zähler mit Langzeitstatistik als Summe, Messwerte als Mittel. Die Batterie im Gäste-Bad
@@ -263,7 +273,9 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
             for eid in (eids if isinstance(eids, list) else [eids]):
                 if eid in STATES:
                     svc = data["service"]
-                    new = {"turn_on": "on", "turn_off": "off", "open_cover": "open", "close_cover": "closed"}.get(svc) or str(sd.get("value", sd.get("option", sd.get("time"))))
+                    if svc == "trigger":   # Automation ausführen: Zustand bleibt, nur der Zeitpunkt ändert sich
+                        STATES[eid]["attributes"]["last_triggered"] = datetime.now(timezone.utc).isoformat()
+                    new = STATES[eid]["state"] if svc == "trigger" else {"turn_on": "on", "turn_off": "off", "open_cover": "open", "close_cover": "closed"}.get(svc) or str(sd.get("value", sd.get("option", sd.get("time"))))
                     STATES[eid]["last_changed"] = datetime.now().astimezone().isoformat()
                     STATES[eid]["state"] = new
                     if svc == "turn_on":

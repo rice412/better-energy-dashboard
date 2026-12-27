@@ -37,6 +37,7 @@ const ICONS = {
   garage: 'M3 21V9l9-6 9 6v12M7 21v-8h10v8',
   bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9zM10 21a2 2 0 0 0 4 0',
   bulb: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z',
+  robot: 'M12 3v3M8 6h8a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3zM9.5 11.5v1M14.5 11.5v1M9 15.5h6',
   blind: 'M4 4h16M4 8h16M4 12h16M12 12v6M10 18h4',
   shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
   battery: 'M3 8h16v8H3zM21 11v2M7 11v2',
@@ -228,6 +229,9 @@ export function listAction(ui, S, id, ds) {
   else {
     const l = D.lights.find((x) => x.id === id);
     const c = D.covers.find((x) => x.id === id);
+    const au = (D.automations || []).find((x) => x.id === id);
+    if (au && op === 'toggle') au.on = !au.on;
+    if (au && op === 'trigger') au.last = new Date().toISOString();
     if (l && op === 'toggle') l.on = !l.on;
     if (c && op === 'open') c.pos = 100;
     if (c && op === 'close') c.pos = 0;

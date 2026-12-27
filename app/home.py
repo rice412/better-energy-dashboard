@@ -287,11 +287,11 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
     slugs = {aid: slugify(n) or slugify(aid) for aid, n in area_names.items()}
     low = int((cfg.get("home") or {}).get("battery_low", BATTERY_LOW))
     rooms: dict[str, dict] = {aid: {"slug": slugs[aid], "name": area_names[aid], "icon": room_icon(area_names[aid]), "temps": [], "hums": [], "temp_ids": [], "hum_ids": [], "lights": 0} for aid in reg.areas}
-    lights, covers, contacts, batteries = [], [], [], []
+    lights, covers, contacts, batteries, automations = [], [], [], [], []
 
     for eid, st in sorted(states.items()):
         domain = eid.split(".", 1)[0]
-        if domain not in ("light", "cover", "lock", "binary_sensor", "sensor", "climate"):
+        if domain not in ("light", "cover", "lock", "binary_sensor", "sensor", "climate", "automation"):
             continue
         if reg.excluded(eid):
             continue
@@ -302,6 +302,12 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
         room = slugs.get(aid) if aid else None
         aname = area_names.get(aid, "")
 
+        if domain == "automation":
+            # Automationen erscheinen in dem Raum, dem sie in Home Assistant zugeordnet sind
+            if room:
+                automations.append({"id": eid, "room": room, "name": _name(st, aname), "on": state == "on", "available": state in ("on", "off"),
+                                    "last": attrs.get("last_triggered") or "", "running": (_num(attrs.get("current")) or 0) > 0})
+            continue
         if domain == "light" and room and state != "unavailable":
             on = state == "on"
             lights.append({"id": eid, "room": room, "name": _name(st, aname), "on": on, **_light_extra(st)})
@@ -367,7 +373,7 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
         "demo": False,
         "persons": _persons(states, cfg),
         "rooms": out_rooms,
-        "lights": lights, "covers": covers, "contacts": contacts, "batteries": batteries,
+        "lights": lights, "covers": covers, "contacts": contacts, "batteries": batteries, "automations": automations,
         "battery_low": low,
         "school": _school(states, cfg),
         "info": _fuel(states, cfg),
@@ -553,7 +559,7 @@ async def act(ha: HAClient, reg: Registry, cfg: dict, op: str, ids: Any, value: 
     """Lichter und Rollos schalten. Erlaubt sind nur Entitäten, die gerade in der Liste der Startseite stehen."""
     if not cfg["system"].get("control_enabled", True):
         raise HomeError(403, "Steuerung ist in den Einstellungen ausgeschaltet")
-    if op not in ("toggle", "on", "off", "open", "close", "stop", "position", "brightness", "color_temp", "color", "effect"):
+    if op not in ("toggle", "on", "off", "open", "close", "stop", "position", "brightness", "color_temp", "color", "effect", "trigger"):
         raise HomeError(422, "Unbekannte Aktion")
     if not isinstance(ids, list) or not ids or len(ids) > MAX_ACTION_IDS or not all(isinstance(i, str) for i in ids):
         raise HomeError(422, "Liste mit Entitäten erwartet")
@@ -574,6 +580,7 @@ async def act(ha: HAClient, reg: Registry, cfg: dict, op: str, ids: Any, value: 
         raise HomeError(503, "Räume sind noch nicht geladen")
     lights = {x["id"]: x for x in home["lights"]}
     covers = {x["id"]: x for x in home["covers"]}
+    autos = {x["id"]: x for x in home["automations"]}
     calls: dict[tuple[str, str], list[str]] = {}
     extra: dict = {}
     for eid in dict.fromkeys(ids):
@@ -591,6 +598,11 @@ async def act(ha: HAClient, reg: Registry, cfg: dict, op: str, ids: Any, value: 
             else:
                 raise HomeError(403, "Das kann dieses Licht nicht")
             calls.setdefault(("light", "turn_on"), []).append(eid)
+        elif eid in autos and op in ("toggle", "on", "off") and autos[eid]["available"]:
+            want_on = (not autos[eid]["on"]) if op == "toggle" else op == "on"
+            calls.setdefault(("automation", "turn_on" if want_on else "turn_off"), []).append(eid)
+        elif eid in autos and op == "trigger" and autos[eid]["available"]:
+            calls.setdefault(("automation", "trigger"), []).append(eid)
         elif eid in lights and op in ("toggle", "on", "off"):
             want_on = (not lights[eid]["on"]) if op == "toggle" else op == "on"
             calls.setdefault(("light", "turn_on" if want_on else "turn_off"), []).append(eid)
@@ -609,6 +621,8 @@ async def act(ha: HAClient, reg: Registry, cfg: dict, op: str, ids: Any, value: 
             if service == "set_cover_position":
                 data["position"] = int(round(value))
             data.update(extra if domain == "light" else {})
+            if service == "trigger":
+                data["skip_condition"] = True   # wie „Ausführen“ in Home Assistant: Aktionen sofort, ohne Bedingungen
             await ha.call_service(domain, service, data)
         except Exception as exc:  # noqa: BLE001
             log.warning("Schalten fehlgeschlagen: %s", exc)
