@@ -1379,3 +1379,46 @@ def test_sensor_statistik_auswahl_und_arten():
     else:
         raise AssertionError("Zeitraum")
 
+
+
+def test_automationen_im_raum_und_schalten():
+    import asyncio
+    from app import home
+
+    reg = home.Registry()
+    reg.areas = {"wz": {"area_id": "wz", "name": "Wohnzimmer"}}
+    reg.entities = {"automation.a": {"area_id": "wz"}, "automation.b": {"area_id": "wz"}, "automation.versteckt": {"area_id": "wz", "labels": ["no_dboard"]},
+                    "automation.ohne_raum": {}}
+    reg.ready = True
+    states = {
+        "automation.a": {"entity_id": "automation.a", "state": "on", "attributes": {"friendly_name": "Wohnzimmer Abendlicht", "last_triggered": "2026-12-26T18:00:00+00:00", "current": 1}},
+        "automation.b": {"entity_id": "automation.b", "state": "unavailable", "attributes": {"friendly_name": "Kaputt"}},
+        "automation.versteckt": {"entity_id": "automation.versteckt", "state": "on", "attributes": {}},
+        "automation.ohne_raum": {"entity_id": "automation.ohne_raum", "state": "on", "attributes": {}},
+    }
+
+    class HA:
+        def __init__(self):
+            self.states, self.calls = states, []
+
+        async def call_service(self, domain, service, data=None):
+            self.calls.append((domain, service, data))
+
+    ha, cfg = HA(), {"system": {}, "home": {}}
+    autos = {a["id"]: a for a in home.build(states, reg, cfg)["automations"]}
+    assert set(autos) == {"automation.a", "automation.b"}   # ohne Raum und ausgeschlossene fehlen
+    assert autos["automation.a"] == {"id": "automation.a", "room": "wohnzimmer", "name": "Abendlicht", "on": True, "available": True,
+                                     "last": "2026-12-26T18:00:00+00:00", "running": True}
+    assert autos["automation.b"]["available"] is False
+    asyncio.run(home.act(ha, reg, cfg, "toggle", ["automation.a"]))
+    asyncio.run(home.act(ha, reg, cfg, "trigger", ["automation.a"]))
+    assert ha.calls == [("automation", "turn_off", {"entity_id": ["automation.a"]}),
+                        ("automation", "trigger", {"entity_id": ["automation.a"], "skip_condition": True})]
+    for op, ids in (("trigger", ["automation.ohne_raum"]), ("trigger", ["automation.versteckt"]), ("toggle", ["automation.b"]), ("trigger", ["light.x"])):
+        try:
+            asyncio.run(home.act(ha, reg, cfg, op, ids))
+        except home.HomeError as exc:
+            assert exc.status in (403, 422)
+        else:
+            raise AssertionError((op, ids))
+    assert len(ha.calls) == 2

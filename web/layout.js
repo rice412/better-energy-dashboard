@@ -239,23 +239,46 @@ let deviceRooms = new Set();
 export function setDeviceRooms(devices) { deviceRooms = new Set((devices || []).map((d) => d.room)); }
 let gateRooms = new Set();
 export function setGateRooms(gates) { gateRooms = new Set((gates || []).map((g) => g.room)); }
-export const ROOM_CARDS = { klima: 'Klima', lichter: 'Lichter', rollos: 'Rollos', geraete: 'Geräte (Fernseher, Schalter …)', kamin: 'Kamin mit Kaminsteuerung', tor: 'Garagentor' };
+let autoRooms = new Set();
+export function setAutoRooms(autos) { autoRooms = new Set((autos || []).map((a) => a.room)); }
+export const ROOM_CARDS = { klima: 'Klima', lichter: 'Lichter', rollos: 'Rollos', geraete: 'Geräte (Fernseher, Schalter …)', kamin: 'Kamin mit Kaminsteuerung', tor: 'Garagentor', automationen: 'Automationen' };
 /** Seiten für Räume im Layout-Editor: [id, Name, Karten]. */
 export const roomPages = (rooms) => (rooms || []).map((r) => {
   const cards = { ...ROOM_CARDS };
   if (!fireRoom || fireRoom !== r.slug) delete cards.kamin;
   if (!deviceRooms.has(r.slug)) delete cards.geraete;
   if (!gateRooms.has(r.slug)) delete cards.tor;
+  if (!autoRooms.has(r.slug)) delete cards.automationen;
   return [`raum-${r.slug}`, r.name, cards];
 });
+
+/**
+ * Automationen in ein Standardlayout einfügen: Tablet teilt die höhere Karte von Rollos und Lichtern
+ * waagerecht und setzt die Automationen in die untere Hälfte, Smartphone hängt sie unten an.
+ */
+function withAutos(profile, list) {
+  // Die Standardlayouts liegen hier schon im feinen Raster (SUB je grober Zelle)
+  const out = list.map((c) => ({ ...c }));
+  if (profile === 'phone') {
+    const y = Math.max(...out.map((c) => c.y + c.h));
+    return [...out, { id: 'automationen', x: 1, y, w: PHONE.cols * SUB, h: 5 * SUB }];
+  }
+  const c = out.filter((x) => x.id === 'rollos' || x.id === 'lichter').sort((a, b) => b.h - a.h || (a.id === 'rollos' ? -1 : 1))[0];
+  if (!c || c.h < 4 * SUB) return out;
+  const top = Math.ceil(c.h / 2 / SUB) * SUB;
+  out.push({ id: 'automationen', x: c.x, y: c.y + top, w: c.w, h: c.h - top });
+  c.h = top;
+  return out;
+}
 
 /** Standardlayout einer Seite. */
 export function defaultFor(profile, page) {
   if (isRoomPage(page)) {
     const slug = String(page).slice(5);
     const fire = slug === fireRoom, dev = deviceRooms.has(slug);
-    if (!fire && gateRooms.has(slug)) return DEFAULT_LAYOUT[profile][dev ? 'raum-tor-geraete' : 'raum-tor'];
-    return DEFAULT_LAYOUT[profile][fire ? (dev ? 'raum-kamin-geraete' : 'raum') : (dev ? 'raum-geraete' : 'raum-ohne-kamin')];
+    const base = !fire && gateRooms.has(slug) ? DEFAULT_LAYOUT[profile][dev ? 'raum-tor-geraete' : 'raum-tor']
+      : DEFAULT_LAYOUT[profile][fire ? (dev ? 'raum-kamin-geraete' : 'raum') : (dev ? 'raum-geraete' : 'raum-ohne-kamin')];
+    return autoRooms.has(slug) ? withAutos(profile, base) : base;
   }
   return DEFAULT_LAYOUT[profile][page];
 }

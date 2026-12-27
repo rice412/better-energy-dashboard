@@ -10,7 +10,7 @@ import { setCustomLayout } from './layout.js';
 import { setCustomInner } from './inner.js';
 import { setCustomFlow } from './flow.js';
 import { autoHtml, wbAction, carAction } from './auto.js';
-import { raumHtml, fireplaceAction } from './raum.js';
+import { raumHtml, fireplaceAction, autoRun } from './raum.js';
 import { sonneAction } from './sonne.js';
 import { deviceAction } from './geraete.js';
 import { gateAction } from './tor.js';
@@ -289,6 +289,7 @@ $view.addEventListener('click', (e) => {
   if (kind === 'sun') { sonneAction(ui, homeData(ui.S), id, a.dataset, draw); draw(); return; }
   if (kind === 'fp') { fireplaceAction(ui, ui.S, id, a.dataset, draw); draw(); return; }
   if (kind === 'lst') { listAction(ui, ui.S, id, a.dataset); draw(); return; }
+  if (kind === 'au') { autoRun(ui, ui.S, id); draw(); setTimeout(draw, 4100); return; }
   if (kind === 'ww') { autoAction(ui, ui.S, id, a.dataset, sendWw); draw(); return; }
   if (kind === 'ovs') {
     ui.ovs[id] = !ui.ovs[id];

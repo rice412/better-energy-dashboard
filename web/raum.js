@@ -1,6 +1,6 @@
 import { esc, fmt, snAttr } from './util.js';
-import { layoutFor, gridHtml, setFireplaceRoom, setDeviceRooms, setGateRooms } from './layout.js';
-import { ico, card, homeData, roomBar, hasPopup } from './start.js';
+import { layoutFor, gridHtml, setFireplaceRoom, setDeviceRooms, setGateRooms, setAutoRooms } from './layout.js';
+import { ico, card, homeData, roomBar, hasPopup, listAction } from './start.js';
 import { geraeteCard } from './geraete.js';
 import { torCard } from './tor.js';
 import { innerGrid } from './inner.js';
@@ -50,6 +50,46 @@ function rollos(D, room, ui, ctx = {}) {
   const rows = list.map((x) => `<div class="st-t${x.pos > 0 ? ' on' : ''}" data-act="cv:${esc(x.id)}" style="cursor:pointer"><span class="st-ti${x.pos > 0 ? ' on' : ''} cv">${ico('blind', 16)}</span><span class="st-tt"><b>${esc(x.name)}</b><span class="k">${x.pos <= 0 ? 'geschlossen' : x.pos >= 100 ? 'offen' : `${x.pos} % offen`}</span></span><span class="st-cb"><button class="nav3d" aria-label="Öffnen" data-act="lst:${esc(x.id)}" data-do="open" ${x.pos >= 100 ? 'disabled' : ''}>${arrow('M6 15l6-6 6 6')}</button><button class="nav3d" aria-label="Schließen" data-act="lst:${esc(x.id)}" data-do="close" ${x.pos <= 0 ? 'disabled' : ''}>${arrow('M6 9l6 6 6-6')}</button></span></div>`).join('');
   const parts = { kopf: head('blind', 'Rollos'), liste: `<div class="rm-list">${rows || '<span class="k">Keine Rollos in diesem Raum</span>'}</div>` };
   const own = innerGrid(`raum-${room.slug}.rollos`, parts, ctx);
+  return card('rm-card', own || `${parts.kopf}${parts.liste}`, 'display:flex;flex-direction:column;gap:8px;padding:12px 16px');
+}
+
+// --- Automationen ------------------------------------------------------------------------
+
+const ARM_MS = 4000;          // so lange wartet „Ausführen“ auf den zweiten Tipp
+const armed = new Map();      // id -> Zeitpunkt des ersten Tipps
+
+/** „vor 5 Min.“, „vor 3 Std.“, „vor 2 Tagen“, ältere mit Datum. */
+function ago(iso) {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return '';
+  const s = (Date.now() - t) / 1000;
+  if (s < 60) return 'gerade eben';
+  if (s < 3600) return `vor ${Math.floor(s / 60)} Min.`;
+  if (s < 86400) return `vor ${Math.floor(s / 3600)} Std.`;
+  if (s < 7 * 86400) { const d = Math.floor(s / 86400); return `vor ${d} Tag${d === 1 ? '' : 'en'}`; }
+  return `am ${new Date(t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: s > 300 * 86400 ? '2-digit' : undefined })}`;
+}
+
+/** Ausführen braucht zwei Tipps: der erste fragt „Sicher?“, der zweite innerhalb von 4 s führt aus. */
+export function autoRun(ui, S, id) {
+  const t = armed.get(id);
+  if (t && Date.now() - t < ARM_MS) { armed.delete(id); listAction(ui, S, id, { do: 'trigger' }); return; }
+  armed.set(id, Date.now());
+}
+
+function automationen(D, room, ui, ctx = {}) {
+  const list = (D.automations || []).filter((a) => a.room === room.slug)
+    .sort((a, b) => b.on - a.on || String(b.last).localeCompare(String(a.last)) || a.name.localeCompare(b.name, 'de'));
+  const rows = list.map((x) => {
+    const sure = armed.has(x.id) && Date.now() - armed.get(x.id) < ARM_MS;
+    const sub = !x.available ? 'Nicht verfügbar' : x.running ? 'Läuft gerade' : x.last ? `Zuletzt ${ago(x.last)}` : 'Noch nie ausgelöst';
+    return `<div class="st-t${x.on ? ' on' : ''}${x.available ? '' : ' au-na'}"><span class="st-ti${x.running ? ' on' : ''}">${ico('robot', 16)}</span><span class="st-tt"><b>${esc(x.name)}</b><span class="k">${x.available && !x.on ? 'Aus · ' : ''}${sub}</span></span>`
+      + `<button class="nav3d au-run${sure ? ' sure' : ''}" data-act="au:${esc(x.id)}" aria-label="${sure ? 'Wirklich ausführen' : 'Ausführen'}: ${esc(x.name)}" title="Aktionen jetzt ausführen"${x.available ? '' : ' disabled'}>${sure ? 'Sicher?' : ico('play', 14)}</button>`
+      + `<button class="st-sw${x.on ? ' on' : ''}" role="switch" aria-checked="${x.on}" aria-label="${esc(x.name)} aktiv" data-act="lst:${esc(x.id)}" data-do="toggle"${x.available ? '' : ' disabled'}></button></div>`;
+  }).join('');
+  const count = list.length ? `<span class="k" style="font-size:12px">${list.filter((a) => a.on).length} von ${list.length} aktiv</span>` : '';
+  const parts = { kopf: head('robot', 'Automationen', count), liste: `<div class="rm-list">${rows || '<span class="k">Keine Automationen in diesem Raum</span>'}</div>` };
+  const own = innerGrid(`raum-${room.slug}.automationen`, parts, ctx);
   return card('rm-card', own || `${parts.kopf}${parts.liste}`, 'display:flex;flex-direction:column;gap:8px;padding:12px 16px');
 }
 
@@ -133,7 +173,7 @@ function tempBar(f) {
 <div class="rm-tbl"><span>${lo} °</span><span>${t == null ? '' : `jetzt ${num(t)} °C`}</span><span>${hi} °</span></div><div class="rm-tbm">${esc(msg)}</div></div>`;
 }
 
-const CARDS = { klima, lichter, rollos, kamin, geraete: geraeteCard, tor: torCard };
+const CARDS = { klima, lichter, rollos, kamin, geraete: geraeteCard, tor: torCard, automationen };
 
 export function raumHtml(slug, S, ui, profile = 'tablet') {
   const D = homeData(S);
@@ -148,6 +188,7 @@ export function raumHtml(slug, S, ui, profile = 'tablet') {
   setFireplaceRoom(D.fireplace?.room);
   setDeviceRooms(D.devices);
   setGateRooms(D.gates);
+  setAutoRooms(D.automations);
   const grid = gridHtml(profile, layoutFor(profile, `raum-${room.slug}`), (id, ctx) => {
     if (id === 'kamin') return here ? kamin(S, D, ui, room, ctx) : '';
     return CARDS[id](D, room, ui, ctx);

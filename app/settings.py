@@ -205,7 +205,7 @@ LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
     "wp-modi": (12, ("modus", "m0", "m1", "m2", "m3", "m4")),
     "wp-ctl": (12, ("g0", "g1", "g2", "g3")),
     "einst-themes": (8, ("design",)),
-    "raum": (8, ("klima", "lichter", "rollos", "kamin", "geraete", "tor")),
+    "raum": (8, ("klima", "lichter", "rollos", "kamin", "geraete", "tor", "automationen")),
     "liste-lichter": (8, ("an", "aus")),
     "liste-rollos": (8, ("gruppen", "offen", "zu", "steuerung")),
     "liste-sicherheit": (8, ("unsicher", "sicher")),
@@ -266,6 +266,7 @@ ROOM_INNER_PARTS: dict[str, tuple[str, ...]] = {
     "geraete": ("kopf", "medien", "schalter", "regler"),
     "kamin": ("kopf", "stufe", "soll", "werte", "pellets", "steuerung"),
     "tor": ("kopf", "bild", "steuerung"),
+    "automationen": ("kopf", "liste"),
 }
 ROOM_INNER_KEY = re.compile(r"^raum-[a-z0-9-]{1,40}\.([a-z]+)$")
 
