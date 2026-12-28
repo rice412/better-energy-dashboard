@@ -37,6 +37,8 @@ const ICONS = {
   garage: 'M3 21V9l9-6 9 6v12M7 21v-8h10v8',
   bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9zM10 21a2 2 0 0 0 4 0',
   bulb: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z',
+  camera: 'M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  motion: 'M13 4a1.5 1.5 0 1 0 0-.01M9 21l2-6 3 3v3M7 12l3-3 4 1 2 3h3M10 9l-2 4',
   robot: 'M12 3v3M8 6h8a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3zM9.5 11.5v1M14.5 11.5v1M9 15.5h6',
   blind: 'M4 4h16M4 8h16M4 12h16M12 12v6M10 18h4',
   shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
@@ -129,6 +131,8 @@ export function badgeItems(D) {
   const extra = [
     { id: 'e-energie', name: 'Energie', icon: 'bolt', href: '#/uebersicht', sp: true },
   ];
+  // Kameras erscheinen, sobald es mindestens eine gibt
+  if ((D.cameras || []).length) extra.push({ id: 'e-kameras', name: 'Kameras', icon: 'camera', href: '#/kameras', sp: true });
   const all = rooms.concat(extra);
   setBadgeParts(all);
   return all;

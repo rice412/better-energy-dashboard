@@ -453,3 +453,53 @@ html.phone .sn-now { font-size: 18px; }
 .en-dial.heating .en-dval { animation: en-glow 2.4s ease-in-out infinite; }
 @keyframes en-glow { 50% { filter: drop-shadow(0 0 12px color-mix(in srgb, var(--dial) 80%, transparent)); } }
 @media (prefers-reduced-motion: reduce) { .en-dial.heating .en-dval { animation: none; } }
+
+/* Kameras: Seite und Popup (web/kameras.js) */
+.cam-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; overflow-y: auto; align-content: start; }
+.cam-grid.phone { grid-template-columns: 1fr; overflow: visible; }
+.cam-card { display: flex; flex-direction: column; gap: 10px; padding: 12px; cursor: pointer; min-width: 0; }
+.cam-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cam-h { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cam-h b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cam-alarm { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: #FF7A59; padding: 3px 8px; border-radius: 10px; background: rgba(255,122,89,.15); }
+.cam-view { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
+.cam-img { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
+.cam-pop { width: min(980px, calc(100% - 24px)); }
+.cam-pop .cv-head { flex-wrap: nowrap; }
+.cam-tools { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.cam-tools .cv-gear { margin-left: 0; }
+.cam-b { height: 38px; min-width: 40px; padding: 0 12px; border-radius: 12px; justify-content: center; font-size: 13px; gap: 6px; text-decoration: none; }
+.cam-b.on { color: #FF7A59; border-color: rgba(255,122,89,.6); }
+.cam-b.sure { color: #F5B73B; border-color: rgba(245,183,59,.6); }
+.cam-big { position: relative; border-radius: 14px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; flex: none; }
+.cam-vid { position: absolute; inset: 0; }
+.cam-ptz { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 10px; align-items: flex-end; }
+.cam-pad { display: grid; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); gap: 4px; }
+.cam-pz { width: 44px; height: 44px; padding: 0; border-radius: 12px; justify-content: center; background: rgba(15,20,30,.72) !important; backdrop-filter: blur(6px); touch-action: none; }
+.cam-pz.down { background: var(--accent) !important; color: #fff; }
+.p-up { grid-column: 2; grid-row: 1; } .p-left { grid-column: 1; grid-row: 2; } .p-right { grid-column: 3; grid-row: 2; } .p-down { grid-column: 2; grid-row: 3; }
+.cam-zoom { display: flex; flex-direction: column; gap: 4px; }
+.cam-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; align-items: start; }
+.cam-sec { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cam-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cam-chip { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border-radius: 15px; border: 1px solid var(--line); background: var(--tile); color: var(--mute2); font: inherit; font-size: 12px; cursor: pointer; }
+.cam-chip.on { color: #FF7A59; border-color: rgba(255,122,89,.6); background: rgba(255,122,89,.12); font-weight: 600; }
+.cam-rows { display: flex; flex-direction: column; gap: 4px; }
+.cam-row { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 10px; border-radius: 12px; background: var(--tile); border: 1px solid var(--line); }
+.cam-row.na { opacity: .55; }
+.cam-n { flex: 1 1 auto; min-width: 0; text-align: left; background: none; border: none; color: var(--text); font: inherit; font-size: 13px; padding: 0; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cam-sel { height: 32px; max-width: 48%; font-size: 13px; }
+.cam-num { display: flex; align-items: center; gap: 8px; flex: 0 1 55%; min-width: 0; }
+.cam-num input { flex: 1 1 auto; min-width: 60px; accent-color: var(--accent); }
+.cam-num b, .cam-val { font-size: 13px; white-space: nowrap; }
+html.phone .cam-body { grid-template-columns: 1fr; }
+html.phone .cam-pad { grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(3, 38px); }
+html.phone .cam-pz { width: 38px; height: 38px; }
+/* Tablet: Video links, Funktionen rechts daneben (scrollbar), damit alles ohne Scrollen der Seite sichtbar ist */
+html:not(.phone) .cam-pop { width: min(1240px, calc(100% - 24px)); height: calc(100% - 24px); max-height: none; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto minmax(0, 1fr); gap: 14px 18px; }
+html:not(.phone) .cam-ph { grid-column: 1 / -1; }
+html:not(.phone) .cam-big { align-self: start; }
+html:not(.phone) .cam-body { grid-template-columns: 1fr; overflow-y: auto; min-height: 0; padding-right: 4px; align-content: start; }
+html.phone .cam-pad { grid-template-columns: repeat(3, 30px); grid-template-rows: repeat(3, 30px); gap: 2px; }
+html.phone .cam-pz { width: 30px; height: 30px; border-radius: 9px; }
+html.phone .cam-ptz { right: 6px; bottom: 6px; gap: 6px; }

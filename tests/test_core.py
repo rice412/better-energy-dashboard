@@ -1512,3 +1512,35 @@ def test_entitaets_popup_freigabe_und_werte():
         asyncio.run(entity.action(ha, reg, {**cfg, "system": {"control_enabled": False}}, "climate.wz", "set_temperature", 20))
     except home.HomeError as exc:
         assert exc.status == 403
+
+
+def test_kameras_je_geraet_mit_funktionen():
+    from app import entity, home
+
+    reg = home.Registry()
+    reg.load([{"area_id": "hof", "name": "Hof"}],
+             [{"id": "d1", "name": "Kamera Hof", "area_id": "hof"}],
+             [{"entity_id": "camera.hof_sub", "device_id": "d1"}, {"entity_id": "camera.hof_main", "device_id": "d1"},
+              {"entity_id": "camera.hof_snapshots_sub", "device_id": "d1"}, {"entity_id": "light.hof_flutlicht", "device_id": "d1"},
+              {"entity_id": "button.hof_ptz_left", "device_id": "d1"}, {"entity_id": "switch.hof_versteckt", "device_id": "d1", "labels": ["no_dboard"]},
+              {"entity_id": "binary_sensor.hof_bewegung", "device_id": "d1"}, {"entity_id": "update.hof_firmware", "device_id": "d1"}])
+    st = lambda s, **a: {"state": s, "attributes": a}  # noqa: E731
+    states = {"camera.hof_sub": st("idle", supported_features=2, friendly_name="Kamera Hof Sub"), "camera.hof_main": st("idle", supported_features=2),
+              "camera.hof_snapshots_sub": st("idle", supported_features=0), "light.hof_flutlicht": st("off", friendly_name="Kamera Hof Flutlicht"),
+              "button.hof_ptz_left": st("unknown"), "switch.hof_versteckt": st("on"), "binary_sensor.hof_bewegung": st("on", device_class="motion"),
+              "update.hof_firmware": st("off"), "camera.einzeln": st("idle", supported_features=2, friendly_name="Einzelkamera")}
+    for k, v in states.items():
+        v["entity_id"] = k
+    cfg = {"system": {}, "home": {}}
+    cams = {c["id"]: c for c in home.build(states, reg, cfg)["cameras"]}
+    hof = cams["d1"]
+    assert hof["name"] == "Kamera Hof" and hof["room"] == "hof" and hof["stream"] == "camera.hof_sub" and hof["hd"] == "camera.hof_main"
+    assert "camera.hof_snapshots_sub" not in hof["cams"] and hof["alarm"] == ["binary_sensor.hof_bewegung"]
+    assert hof["entities"] == ["binary_sensor.hof_bewegung", "button.hof_ptz_left", "light.hof_flutlicht"]   # ohne versteckte und Updates
+    assert cams["camera.einzeln"]["stream"] == "camera.einzeln" and cams["camera.einzeln"]["hd"] is None   # Kamera ohne Gerät
+    info = home.camera_info(states, reg, cfg, "d1")
+    assert {e["id"]: e["name"] for e in info["entities"]}["light.hof_flutlicht"] == "Flutlicht"   # Gerätename vorne abgeschnitten
+    assert home.camera_entity_ok(states, reg, cfg, "camera.hof_main") and not home.camera_entity_ok(states, reg, cfg, "light.hof_flutlicht")
+    # Funktionen der Kamera sind über das Entitäts-Popup bedienbar, versteckte nicht
+    allowed = entity.allowed_ids(states, reg, cfg)
+    assert {"light.hof_flutlicht", "button.hof_ptz_left"} <= allowed and "switch.hof_versteckt" not in allowed

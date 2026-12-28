@@ -247,6 +247,72 @@ STATES["climate.kueche_display"] = _st("climate.kueche_display", "heat", friendl
                                        current_humidity=58, hvac_action="heating", min_temp=5, max_temp=35, target_temp_step=0.5, hvac_modes=["off", "heat"], supported_features=385)
 for _e, _a in (("lock.garage_tuer", "garage"), ("climate.wz_thermostat", "wohnzimmer"), ("climate.kueche_display", "kueche")):
     HOME_REG["entity_registry"].append({"entity_id": _e, "area_id": _a, "labels": []})
+# Zwei erfundene Kameras mit Funktionen wie bei Reolink (Licht, Sirene, Schwenken, Erkennung, Einstellungen)
+HOME_REG["device_registry"] += [{"id": "cam1", "name": "Kamera Hof", "area_id": "garage", "labels": []},
+                                {"id": "cam2", "name": "Kamera Flur", "area_id": "kueche", "labels": []}]
+for _eid, _dev, _state, _attrs, _cat in (
+    ("camera.kamera_hof_sub", "cam1", "idle", {"friendly_name": "Kamera Hof Sub", "supported_features": 2}, None),
+    ("camera.kamera_hof_main", "cam1", "idle", {"friendly_name": "Kamera Hof Main", "supported_features": 2}, None),
+    ("camera.kamera_flur_fluent", "cam2", "idle", {"friendly_name": "Kamera Flur Fluent", "supported_features": 2}, None),
+    ("light.kamera_hof_flutlicht", "cam1", "off", {"friendly_name": "Kamera Hof Flutlicht", "supported_color_modes": ["onoff"]}, None),
+    ("siren.kamera_hof_sirene", "cam1", "off", {"friendly_name": "Kamera Hof Sirene"}, None),
+    ("switch.kamera_hof_aufnahme", "cam1", "on", {"friendly_name": "Kamera Hof Aufnahme"}, "config"),
+    ("switch.kamera_hof_infrarot", "cam1", "on", {"friendly_name": "Kamera Hof Infrarot"}, "config"),
+    ("binary_sensor.kamera_hof_bewegung", "cam1", "on", {"friendly_name": "Kamera Hof Bewegung", "device_class": "motion"}, None),
+    ("binary_sensor.kamera_hof_person", "cam1", "off", {"friendly_name": "Kamera Hof Person", "device_class": "occupancy"}, None),
+    ("button.kamera_hof_ptz_left", "cam1", "unknown", {"friendly_name": "Kamera Hof PTZ left"}, None),
+    ("button.kamera_hof_ptz_right", "cam1", "unknown", {"friendly_name": "Kamera Hof PTZ right"}, None),
+    ("button.kamera_hof_ptz_up", "cam1", "unknown", {"friendly_name": "Kamera Hof PTZ up"}, None),
+    ("button.kamera_hof_ptz_down", "cam1", "unknown", {"friendly_name": "Kamera Hof PTZ down"}, None),
+    ("button.kamera_hof_ptz_stop", "cam1", "unknown", {"friendly_name": "Kamera Hof PTZ stop"}, None),
+    ("button.kamera_hof_ptz_zoom_in", "cam1", "unknown", {"friendly_name": "Kamera Hof PTZ zoom in"}, None),
+    ("button.kamera_hof_ptz_zoom_out", "cam1", "unknown", {"friendly_name": "Kamera Hof PTZ zoom out"}, None),
+    ("button.kamera_hof_neustart", "cam1", "unknown", {"friendly_name": "Kamera Hof Neustart"}, "config"),
+    ("select.kamera_hof_tag_nacht", "cam1", "Auto", {"friendly_name": "Kamera Hof Tag/Nacht", "options": ["Auto", "Farbe", "Schwarz-Weiß"]}, "config"),
+    ("number.kamera_hof_empfindlichkeit", "cam1", "40", {"friendly_name": "Kamera Hof Empfindlichkeit", "min": 1, "max": 50, "step": 1}, "config"),
+    ("sensor.kamera_hof_speicher", "cam1", "37", {"friendly_name": "Kamera Hof Speicher", "unit_of_measurement": "%"}, "diagnostic"),
+    ("switch.kamera_flur_aufnahme", "cam2", "off", {"friendly_name": "Kamera Flur Aufnahme"}, "config"),
+    ("binary_sensor.kamera_flur_bewegung", "cam2", "off", {"friendly_name": "Kamera Flur Bewegung", "device_class": "motion"}, None)):
+    STATES[_eid] = {"entity_id": _eid, "state": _state, "attributes": _attrs, "last_changed": datetime.now(timezone.utc).isoformat()}
+    HOME_REG["entity_registry"].append({"entity_id": _eid, "device_id": _dev, "labels": [], "entity_category": _cat})
+
+
+def _jpeg(n: int) -> bytes:
+    """Testbild für die Kameras: Farbverlauf mit wanderndem Balken, damit man sieht, dass es lebt."""
+    import io
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError:
+        return b""
+    img = Image.new("RGB", (640, 360), (20, 30, 50))
+    d = ImageDraw.Draw(img)
+    for y in range(0, 360, 8):
+        d.rectangle([0, y, 640, y + 8], fill=(20 + y // 6, 40 + y // 8, 70 + y // 5))
+    x = (n * 16) % 640
+    d.rectangle([x, 140, x + 60, 220], fill=(245, 183, 59))
+    d.text((20, 20), f"Testbild {n}", fill=(255, 255, 255))
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=70)
+    return buf.getvalue()
+
+
+async def camera_proxy(request):
+    return web.Response(body=_jpeg(0), content_type="image/jpeg")
+
+
+async def camera_stream(request):
+    resp = web.StreamResponse(headers={"Content-Type": "multipart/x-mixed-replace;boundary=frame"})
+    await resp.prepare(request)
+    for n in range(100000):
+        frame = _jpeg(n)
+        try:
+            await resp.write(b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: " + str(len(frame)).encode() + b"\r\n\r\n" + frame + b"\r\n")
+        except (ConnectionResetError, RuntimeError):
+            break
+        await asyncio.sleep(0.25)
+    return resp
+
+
 STATES["sensor.wz_feuchte"] = _st("sensor.wz_feuchte", "48", "%", friendly_name="Wohnzimmer Feuchte", device_class="humidity")
 HOME_REG["entity_registry"].append({"entity_id": "sensor.wz_feuchte", "area_id": "wohnzimmer", "labels": []})
 # Wie in Home Assistant: Zähler mit Langzeitstatistik als Summe, Messwerte als Mittel. Die Batterie im Gäste-Bad
@@ -412,6 +478,8 @@ def main() -> None:
     app.router.add_get("/api/config", config)
     app.router.add_get("/api/calendars/{cal}", calendars)
     app.router.add_get("/api/history/period/{ts}", history)
+    app.router.add_get("/api/camera_proxy/{eid}", camera_proxy)
+    app.router.add_get("/api/camera_proxy_stream/{eid}", camera_stream)
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8123
     web.run_app(app, host="127.0.0.1", port=port, print=lambda *_: None)
 
