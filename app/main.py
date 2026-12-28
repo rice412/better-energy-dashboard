@@ -13,7 +13,7 @@ from fastapi import Body, FastAPI, HTTPException, Request, WebSocket, WebSocketD
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import agenda, compute, config, control, entity, history, home, hp_history, sensor_history, tiles
+from . import agenda, compute, config, control, energy_stats, entity, history, home, hp_history, sensor_history, tiles
 from .guard import IngressOnly
 from .ha import HAClient
 from .settings import Settings
@@ -135,6 +135,16 @@ async def post_home_action(payload: dict = Body(...)) -> dict:
         raise HTTPException(exc.status, exc.message) from exc
     ha.changed.set()
     return result
+
+
+@app.get("/api/energy/stats")
+async def get_energy_stats() -> dict:
+    if not ha.connected:
+        raise HTTPException(503, "Home Assistant nicht verbunden")
+    try:
+        return await energy_stats.stats(ha, settings.get())
+    except energy_stats.StatsError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
 
 
 @app.get("/api/sensor/history")

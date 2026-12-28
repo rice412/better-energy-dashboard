@@ -1,0 +1,234 @@
+// Energie · Planen: günstige Zeitfenster für Geräte und eine Karte mit Hinweisen, die Aufmerksamkeit brauchen.
+// Alles wird im Browser aus dem aktuellen Stand berechnet (Tibber-Preise heute/morgen, PV-Prognose, Haus, Auto).
+import { esc, fmt } from './util.js';
+import { priceLevel } from './flow.js';
+import { homeData } from './start.js';
+
+// Geräte für die Zeitfenster: Laufzeit (h) und Verbrauch (kWh) je Durchgang, typische Werte.
+// Das Auto rechnet mit dem, was bis zum Ladeziel fehlt.
+const APPLIANCES = [
+  { id: 'wasch', name: 'Waschmaschine', icon: 'wash', h: 2, kwh: 1.0 },
+  { id: 'spuel', name: 'Spülmaschine', icon: 'dish', h: 3, kwh: 1.1 },
+];
+const BASE_W = 400;        // Grundlast des Hauses, die PV-Strom zuerst verbraucht
+const FEED_CT = 8;         // was eingespeister Strom bringt: PV-Strom selbst zu nutzen „kostet“ diese Einspeisevergütung
+const WB_KW = 11;          // Ladeleistung der Wallbox (3 x 16 A)
+const H = 3600e3;
+
+const I = {
+  wash: 'M4 3h16v18H4zM4 7h16M12 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8M7 5h.01M10 5h.01',
+  dish: 'M4 3h16v18H4zM4 8h16M8 5.5h8M9 13h6M9 16h6',
+  dry: 'M4 3h16v18H4zM4 7h16M12 10a4 4 0 1 0 0 8 4 4 0 0 0 0-8M10 13.5c1 .8 3 .8 4 0',
+  car: 'M5 13l2-5a2 2 0 0 1 2-1h6a2 2 0 0 1 2 1l2 5M3 13h18v5H3zM7 18v2M17 18v2M7 15.5h.01M17 15.5h.01',
+  sun: 'M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',
+  window: 'M4 3h16v18H4zM12 3v18M4 12h16',
+  bat: 'M3 8h15v8H3zM21 11v2M6 11v2',
+  bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
+  plug: 'M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4',
+  ok: 'M5 12l5 5 9-11',
+};
+const svg = (d, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const pad2 = (n) => String(n).padStart(2, '0');
+const hm = (ms) => { const d = new Date(ms); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+function dayWord(ms) {
+  const d = new Date(ms), t = new Date();
+  const diff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5);
+  return diff === 0 ? 'heute' : diff === 1 ? 'morgen' : d.toLocaleDateString('de-DE', { weekday: 'long' });
+}
+
+/** Preise als Zeitabschnitte [{t, end, ct}] ab Tagesbeginn (heute und, wenn schon bekannt, morgen). Stunden- oder Viertelstundenwerte. */
+export function priceSlots(S) {
+  const P = S.price || {};
+  const today = P.today || [], tomorrow = P.tomorrow || [];
+  if (!today.length) return [];
+  let t0 = P.t0;
+  if (!t0) { const d = new Date(); d.setHours(0, 0, 0, 0); t0 = d.getTime(); }
+  const out = [];
+  [[today, t0], [tomorrow, t0 + 24 * H]].forEach(([list, start]) => {
+    if (!list.length) return;
+    const step = (24 * H) / list.length;
+    list.forEach((ct, i) => out.push({ t: start + i * step, end: start + (i + 1) * step, ct }));
+  });
+  return out;
+}
+
+/** PV-Prognose in Watt zu einem Zeitpunkt (zwischen den Stützstellen linear). */
+export function pvAt(S, ms) {
+  const pts = S.forecast?.watts || [];
+  if (!pts.length) return 0;
+  let prev = null;
+  for (const [ts, w] of pts) {
+    const t = Date.parse(ts);
+    if (t >= ms) {
+      if (!prev) return t === ms ? w : 0;
+      return prev[1] + ((w - prev[1]) * (ms - prev[0])) / Math.max(1, t - prev[0]);
+    }
+    prev = [t, w];
+  }
+  return 0;
+}
+
+/** Wirksamer Preis (ct/kWh) eines Abschnitts für ein Gerät mit kw Leistung: der Teil, den die Sonne deckt, kostet nur die entgangene Einspeisung. */
+function effCt(S, slot, kw) {
+  const mid = (slot.t + slot.end) / 2;
+  const surplus = Math.max(0, pvAt(S, mid) - BASE_W) / 1000;
+  const share = kw > 0 ? Math.min(1, surplus / kw) : 0;
+  return { ct: slot.ct * (1 - share) + FEED_CT * share, share };
+}
+
+/** Bestes Fenster für ein Gerät: Laufzeit hours, Verbrauch kwh; Start frühestens jetzt, Ende spätestens bis (optional). */
+export function bestWindow(S, hours, kwh, until = null, now = Date.now()) {
+  const slots = priceSlots(S).filter((s) => s.end > now);
+  if (!slots.length || hours <= 0) return null;
+  const kw = kwh / hours;
+  const lastEnd = slots[slots.length - 1].end;
+  const dur = hours * H;
+  // Mögliche Starts: jetzt und jeder Abschnittsbeginn danach
+  const starts = [now, ...slots.map((s) => s.t).filter((t) => t > now)];
+  const cost = (st) => {
+    const en = st + dur;
+    if (en > lastEnd || (until && en > until)) return null;
+    let sum = 0, pv = 0;
+    for (const s of slots) {
+      const a = Math.max(st, s.t), b = Math.min(en, s.end);
+      if (b <= a) continue;
+      const e = effCt(S, s, kw);
+      sum += e.ct * (b - a); pv += e.share * (b - a);
+    }
+    return { start: st, end: en, ct: sum / dur, pv: pv / dur };
+  };
+  const now0 = cost(now);
+  let best = null;
+  for (const st of starts) {
+    const c = cost(st);
+    if (c && (!best || c.ct < best.ct - 0.01)) best = c;
+  }
+  if (!best) return null;
+  const save = now0 ? ((now0.ct - best.ct) * kwh) / 100 : null;
+  return { ...best, now: now0, save, kwh, isNow: best.start - now < 15 * 60e3 };
+}
+
+/** Ladebedarf des Autos und Frist aus „fertig bis“. */
+function carNeed(S) {
+  const c = S.car || {};
+  if (!c.battery_kwh) return null;
+  const soc = c.soc ?? null, target = c.target_soc || 80;
+  const kwh = soc == null ? c.battery_kwh * 0.3 : Math.max(0, (c.battery_kwh * (target - soc)) / 100);
+  if (kwh < 1) return { kwh: 0 };
+  const h = Math.ceil((kwh / WB_KW) * 4) / 4;
+  let until = null;
+  if (c.ready_by && /^\d{1,2}:\d{2}$/.test(c.ready_by)) {
+    const [hh, mm] = c.ready_by.split(':').map(Number);
+    const d = new Date(); d.setHours(hh, mm, 0, 0);
+    if (d.getTime() < Date.now() + h * H) d.setDate(d.getDate() + 1);
+    until = d.getTime();
+  }
+  return { kwh, h, until, soc, target };
+}
+
+// --- Karte: Günstige Zeitfenster --------------------------------------------------------------
+
+function windowRow(name, icon, w, extra = '') {
+  if (!w) return `<div class="pl-row"><span class="pl-i">${svg(I[icon] || I.bolt)}</span><div class="pl-t"><b>${esc(name)}</b><span class="k">Noch keine Preise für die nächsten Stunden</span></div></div>`;
+  const when = w.isNow ? 'jetzt starten' : `${dayWord(w.start)} ${hm(w.start)}–${hm(w.end)}`;
+  const save = w.save != null && w.save >= 0.05 ? `ca. ${fmt(w.save, 2)} € günstiger als jetzt` : w.isNow ? 'jetzt ist am günstigsten' : '';
+  const sun = w.pv >= 0.25 ? `<span class="pl-sun" title="Ein Teil kommt von der eigenen PV-Anlage">${svg(I.sun, 14)}${fmt(w.pv * 100, 0)} % Sonne</span>` : '';
+  return `<div class="pl-row${w.isNow ? ' now' : ''}"><span class="pl-i">${svg(I[icon] || I.bolt)}</span><div class="pl-t"><b>${esc(name)}</b><span class="k">${extra}Ø ${fmt(w.ct, 1)} ct/kWh${save ? ` · ${save}` : ''}</span></div>${sun}<span class="pl-when">${esc(when)}</span></div>`;
+}
+
+/** Preisband der nächsten Stunden mit den gefundenen Fenstern darunter. */
+function strip(S, wins, ctx) {
+  const now = Date.now();
+  const slots = priceSlots(S).filter((s) => s.end > now).slice(0, 96);
+  if (!slots.length) return '';
+  const t0 = Math.max(now, slots[0].t), t1 = slots[slots.length - 1].end, span = t1 - t0;
+  const W = Math.max(200, (ctx.w || 600) - 40), x = (t) => ((t - t0) / span) * W;
+  const lo = Math.min(...slots.map((s) => s.ct)), hi = Math.max(...slots.map((s) => s.ct));
+  const col = (ct) => { const f = hi > lo ? (ct - lo) / (hi - lo) : 0; return f < 0.33 ? '#3DD68C' : f < 0.66 ? '#5AA9FF' : '#F5B73B'; };
+  const bars = slots.map((s) => `<rect x="${x(Math.max(s.t, t0)).toFixed(1)}" y="0" width="${Math.max(1, x(s.end) - x(Math.max(s.t, t0)) - 0.6).toFixed(1)}" height="14" rx="2" fill="${col(s.ct)}" opacity=".85"><title>${hm(s.t)} · ${fmt(s.ct, 1)} ct</title></rect>`).join('');
+  const marks = wins.filter((w) => w.w).map((w, i) => `<rect x="${x(w.w.start).toFixed(1)}" y="${20 + i * 7}" width="${Math.max(3, x(w.w.end) - x(w.w.start)).toFixed(1)}" height="4" rx="2" fill="var(--text)" opacity=".75"><title>${esc(w.name)}</title></rect>`).join('');
+  const ticks = [];
+  for (let t = Math.ceil(t0 / (6 * H)) * 6 * H; t < t1; t += 6 * H) ticks.push(`<text x="${x(t).toFixed(1)}" y="${30 + wins.length * 7}" font-size="10" fill="var(--mute)" text-anchor="middle">${hm(t)}</text>`);
+  const hgt = 34 + wins.length * 7;
+  return `<svg width="${W}" height="${hgt}" viewBox="0 0 ${W} ${hgt}" role="img" aria-label="Strompreis der nächsten Stunden mit den vorgeschlagenen Zeitfenstern" style="display:block;overflow:visible">${bars}${marks}${ticks.join('')}</svg>`;
+}
+
+export function fensterCard(S, ctx = {}) {
+  const wins = APPLIANCES.map((a) => ({ name: a.name, icon: a.icon, w: bestWindow(S, a.h, a.kwh), extra: `${fmt(a.h, 0)} h · ` }));
+  const need = carNeed(S);
+  let carRow = '';
+  if (need && need.kwh > 0) {
+    const w = bestWindow(S, need.h, need.kwh, need.until);
+    wins.push({ name: 'Auto laden', icon: 'car', w });
+    carRow = windowRow('Auto laden', 'car', w, `${fmt(need.kwh, 0)} kWh bis ${need.target} %${need.until ? ` bis ${hm(need.until)}` : ''} · `);
+  } else if (need) carRow = `<div class="pl-row"><span class="pl-i">${svg(I.car)}</span><div class="pl-t"><b>Auto laden</b><span class="k">Ladeziel erreicht</span></div></div>`;
+  const rows = wins.filter((w) => w.icon !== 'car').map((w) => windowRow(w.name, w.icon, w.w, w.extra)).join('') + carRow;
+  const lvl = priceLevel(S);
+  return `<section class="card pl-card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="lbl">Günstige Zeitfenster</span>${S.price?.now != null ? `<span class="pill" style="background:${lvl.bg};color:${lvl.color}">jetzt ${fmt(S.price.now, 1)} ct/kWh</span>` : ''}<span class="k" style="margin-left:auto">Tibber-Preis und PV-Prognose</span></div>
+<div style="flex:none">${strip(S, wins, ctx)}</div>
+<div class="pl-list">${rows}</div>
+<span class="k" style="flex:none">Sonnenstrom ist mit der entgangenen Einspeisung (${FEED_CT} ct/kWh) eingerechnet.</span>
+</section>`;
+}
+
+// --- Hinweise ---------------------------------------------------------------------------------
+
+const OPEN_MIN = 10;   // ab so vielen Minuten offen zählt ein Fenster bei Heizung
+
+/** Liste der Hinweise: {level: 'warn'|'info', icon, text, sub, href}. */
+export function hints(S, now = Date.now()) {
+  const D = homeData(S) || {};
+  const out = [];
+  const roomName = (slug) => (D.rooms || []).find((r) => r.slug === slug)?.name || '';
+  // 1. Fenster offen, während der Raum heizt (oder draußen kalt ist und die Wärmepumpe heizt)
+  const cold = (S.heatpump?.outdoor_temp ?? 99) < 15;
+  const hpHeats = /heiz|heat/i.test(String(S.heatpump?.activity || ''));
+  (D.contacts || []).filter((c) => c.type === 'window' && c.open).forEach((c) => {
+    const room = (D.rooms || []).find((r) => r.slug === c.room);
+    const mins = c.since ? Math.round((now - Date.parse(c.since)) / 60e3) : null;
+    if (mins != null && mins < OPEN_MIN) return;
+    if (!(room?.heating || (cold && hpHeats))) return;
+    out.push({ level: 'warn', icon: 'window', href: `#/raum/${c.room}`,
+      text: `${c.name || 'Fenster'} offen${room?.heating ? ', Heizung läuft' : ''}`,
+      sub: `${roomName(c.room)}${mins != null ? ` · seit ${mins >= 120 ? `${Math.round(mins / 60)} h` : `${mins} min`}` : ''}${S.heatpump?.outdoor_temp != null ? ` · draußen ${fmt(S.heatpump.outdoor_temp, 0)} °C` : ''}` });
+  });
+  // 2. Schwache Batterien
+  const low = (D.batteries || []).filter((b) => b.pct <= (D.battery_low ?? 20)).sort((a, b) => a.pct - b.pct);
+  if (low.length) out.push({ level: 'warn', icon: 'bat', href: '#/liste/batterien', text: `${low.length} Batterie${low.length === 1 ? '' : 'n'} schwach`, sub: low.slice(0, 3).map((b) => `${b.name} ${b.pct} %`).join(' · ') + (low.length > 3 ? ' …' : '') });
+  // 3. Strom wird bald teuer (in den nächsten 2 Stunden ein Abschnitt im oberen Drittel des Tages, jetzt noch nicht)
+  const slots = priceSlots(S);
+  const day = (S.price?.today || []).slice().sort((a, b) => a - b);
+  if (day.length >= 8 && S.price?.now != null) {
+    const hi = day[Math.floor((day.length * 2) / 3)];
+    const nowHigh = S.price.now >= hi;
+    const soon = slots.find((s) => s.t > now && s.t < now + 2 * H && s.ct >= hi);
+    if (!nowHigh && soon) {
+      let end = soon.end;
+      for (const s of slots) if (s.t >= soon.t && s.t === end && s.ct >= hi) end = s.end;
+      const peak = Math.max(...slots.filter((s) => s.t >= soon.t && s.end <= end).map((s) => s.ct));
+      out.push({ level: 'info', icon: 'bolt', href: '#/uebersicht', text: `Strom wird ab ${hm(soon.t)} teuer`, sub: `bis ${hm(end)}, bis zu ${fmt(peak, 1)} ct/kWh · jetzt ${fmt(S.price.now, 1)} ct` });
+    } else if (nowHigh) {
+      const next = slots.find((s) => s.t > now && s.ct < hi);
+      out.push({ level: 'info', icon: 'bolt', href: '#/uebersicht', text: `Strom ist gerade teuer (${fmt(S.price.now, 1)} ct/kWh)`, sub: next ? `günstiger ab ${hm(next.t)}` : 'heute bleibt es teuer' });
+    }
+  }
+  // 4. Auto nicht eingesteckt, obwohl bald ein günstiges Ladefenster kommt
+  const need = carNeed(S);
+  if (S.wallbox?.plugged === false && need && need.kwh >= 3) {
+    const w = bestWindow(S, need.h, need.kwh, need.until, now);
+    if (w && w.start - now < 12 * H) out.push({ level: 'info', icon: 'plug', href: '#/auto', text: 'Auto nicht eingesteckt', sub: `günstig laden ${w.isNow ? 'jetzt' : `${dayWord(w.start)} ab ${hm(w.start)}`} · Ø ${fmt(w.ct, 1)} ct/kWh · ${fmt(need.kwh, 0)} kWh fehlen` });
+  }
+  return out;
+}
+
+export function hinweiseCard(S, ctx = {}) {
+  const list = hints(S);
+  const body = list.length
+    ? list.map((h) => `<a class="pl-hint ${h.level}" href="${esc(h.href || '#')}"><span class="pl-i">${svg(I[h.icon] || I.bolt)}</span><span class="pl-t"><b>${esc(h.text)}</b>${h.sub ? `<span class="k">${esc(h.sub)}</span>` : ''}</span><svg class="pl-go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>`).join('')
+    : `<div class="pl-empty">${svg(I.ok, 26)}<b>Alles in Ordnung</b><span class="k">Keine offenen Fenster bei Heizung, keine schwachen Batterien, kein teurer Strom in Sicht.</span></div>`;
+  return `<section class="card pl-card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:center;gap:10px"><span class="lbl">Hinweise</span>${list.length ? `<span class="pill" style="background:rgba(245,183,59,.16);color:#F5B73B">${list.length}</span>` : ''}</div>
+<div class="pl-list">${body}</div>
+</section>`;
+}

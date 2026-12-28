@@ -8,6 +8,7 @@ import { settingsHtml } from './einstellungen.js';
 import { layoutAction, layoutPointer } from './layouteditor.js';
 import { initEditMode, syncEditMode } from './editmode.js';
 import { initWandtablet, syncWandtablet } from './wandtablet.js';
+import { loadStats } from './statistik.js';
 import { setCustomLayout } from './layout.js';
 import { setCustomInner } from './inner.js';
 import { setCustomFlow } from './flow.js';
@@ -60,6 +61,7 @@ try {
   Object.assign(ui.ovs, JSON.parse(localStorage.getItem('bed.ovs') || '{}'));
   ui.wpTab = localStorage.getItem('bed.wptab') || 'live';
   ui.setTab = localStorage.getItem('bed.settab') || 'themes';
+  ui.eTab = localStorage.getItem('bed.etab') || 'jetzt';
 } catch { /* ohne Speicher weiter */ }
 const $top = document.getElementById('top');
 const $view = document.getElementById('view');
@@ -160,6 +162,7 @@ function draw() {
     syncRoomBars($view);
     syncLicht();
     syncEditMode();
+    if (cur === 'uebersicht' && ui.eTab === 'statistik') loadStats(ui, draw);
   });
 }
 
@@ -322,6 +325,12 @@ $view.addEventListener('click', (e) => {
     try { localStorage.setItem('bed.wptab', id); } catch { /* egal */ }
     loadHp();
   }
+  if (kind === 'etab') {
+    ui.eTab = id;
+    try { localStorage.setItem('bed.etab', id); } catch { /* egal */ }
+  }
+  if (kind === 'estm') ui.estatMetric = id;
+  if (kind === 'esty') ui.estatYear = Number(id);
   if (kind === 'settab') { ui.setTab = id; try { localStorage.setItem('bed.settab', id); } catch { /* egal */ } }
   if (kind === 'theme') { setTheme(id); return; }
   if (kind === 'le') { layoutAction(ui, id, a.dataset, draw); return; }

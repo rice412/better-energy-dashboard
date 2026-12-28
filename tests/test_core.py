@@ -1619,3 +1619,25 @@ def test_klingel_sensor_erkannt():
     # Bewegung ist kein Klingeln, auch wenn "klingel" im Namen steht
     assert cams["d1"]["bell"] == "binary_sensor.klingel_besucher" and cams["d1"]["ringing"] is True
     assert cams["d2"]["bell"] == "binary_sensor.hof_taste" and cams["d2"]["ringing"] is False
+
+
+def test_energie_statistik_monate():
+    from datetime import datetime, timezone
+
+    from app import energy_stats as es
+
+    tz = timezone.utc
+    ms = lambda y, m: int(datetime(y, m, 1, tzinfo=tz).timestamp() * 1000)  # noqa: E731
+    raw = {
+        "sensor.imp": [{"start": ms(2025, 6), "change": 100}, {"start": ms(2026, 6), "change": 80}],
+        "sensor.exp": [{"start": ms(2025, 6), "change": 300}, {"start": ms(2026, 6), "change": 350}],
+        "sensor.pv": [{"start": ms(2025, 6), "change": 800}, {"start": ms(2026, 6), "change": 900}],
+        "sensor.cost": [{"start": ms(2026, 6), "change": 25.5}, {"start": ms(2026, 7), "change": None}],
+    }
+    ids = {"imp": ["sensor.imp"], "exp": ["sensor.exp"], "pv": ["sensor.pv"], "house": [], "cost": ["sensor.cost"]}
+    months = es.months_from(raw, ids, tz)
+    jun = next(m for m in months if m["month"] == "2026-06")
+    # Verbrauch ohne eigenen Zähler: PV + Netz - Einspeisung = 630; Autarkie 1 - 80/630, Eigenverbrauch 1 - 350/900
+    assert jun["house"] == 630 and jun["autarky"] == 87 and jun["self_use"] == 61 and jun["cost"] == 25.5
+    assert es.year_sum(months, 2025)["autarky"] == 83
+    assert es.year_sum(months, 2025, upto_month=5) == {}

@@ -6,6 +6,7 @@ import { flowGridHtml, flowNodes, priceLevel } from './flow.js';
 import { priceChartCard } from './pricechart.js';
 import { DEMO_HOME } from './homedemo.js';
 import { kalenderCard } from './kalender.js';
+import { fensterCard, hinweiseCard } from './planen.js';
 
 // Startseite: Personen, Räume, Energiefluss, Preis, Status, Termine, Standorte.
 // Daten aus S.home (Server), solange es die noch nicht gibt, Beispieldaten (DEMO_HOME).
@@ -262,6 +263,9 @@ const CARDS = {
   status: (S, D, H, U, ctx) => status(D, ctx),
   preis: (S, D, H, U, ctx) => priceChartCard(S, H, U, { ...ctx, compact: true }),
   kalender: (S, D, H, U, ctx) => kalenderCard(D, ctx, card),
+  // Aus Energie · Planen, auf der Startseite über „+ Karte“ zuschaltbar
+  hinweise: (S, D, H, U, ctx) => hinweiseCard(S, ctx),
+  fenster: (S, D, H, U, ctx) => fensterCard(S, ctx),
   'karte-1': (S, D) => karte(D, 0),
   'karte-2': (S, D) => karte(D, 1),
   'karte-3': (S, D) => karte(D, 2),

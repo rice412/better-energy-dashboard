@@ -114,6 +114,15 @@ const COARSE_LAYOUT = {
       { id: 'fluss', x: 1, y: 2, w: 6, h: 7 },
       { id: 'preis', x: 7, y: 2, w: 6, h: 7 },
     ],
+    'e-plan': [
+      { id: 'fenster', x: 1, y: 1, w: 7, h: 8 },
+      { id: 'hinweise', x: 8, y: 1, w: 5, h: 8 },
+    ],
+    'e-stat': [
+      { id: 'jahr', x: 1, y: 1, w: 12, h: 2 },
+      { id: 'monate', x: 1, y: 3, w: 7, h: 6 },
+      { id: 'tabelle', x: 8, y: 3, w: 5, h: 6 },
+    ],
     'wp-live': [
       { id: 'status', x: 1, y: 1, w: 4, h: 12 },
       { id: 'verlauf', x: 5, y: 1, w: 8, h: 12 },
@@ -188,6 +197,15 @@ const COARSE_LAYOUT = {
       { id: 'kpi-haus', x: 3, y: 2, w: 2, h: 1 },
       { id: 'fluss', x: 1, y: 3, w: 4, h: 5 },
       { id: 'preis', x: 1, y: 8, w: 4, h: 4 },
+    ],
+    'e-plan': [
+      { id: 'hinweise', x: 1, y: 1, w: 4, h: 4 },
+      { id: 'fenster', x: 1, y: 5, w: 4, h: 6 },
+    ],
+    'e-stat': [
+      { id: 'jahr', x: 1, y: 1, w: 4, h: 4 },
+      { id: 'monate', x: 1, y: 5, w: 4, h: 5 },
+      { id: 'tabelle', x: 1, y: 10, w: 4, h: 6 },
     ],
     'wp-live': [
       { id: 'status', x: 1, y: 1, w: 4, h: 6 },
@@ -322,8 +340,10 @@ export const hasCustom = (profile, page) => { const o = custom?.[profile]?.[page
 
 /** Seiten und Karten für den Editor. Muss zu app/settings.py (LAYOUT_PAGES) passen. */
 export const LAYOUT_PAGES = [
-  ['start', 'Start', { personen: 'Personen', vertretung: 'Vertretungsplan', uhr: 'Uhr und Spritpreise', raeume: 'Räume', fluss: 'Energiefluss', status: 'Status', preis: 'Strompreis', kalender: 'Termine', 'karte-1': 'Karte 1', 'karte-2': 'Karte 2', 'karte-3': 'Karte 3' }],
+  ['start', 'Start', { personen: 'Personen', vertretung: 'Vertretungsplan', uhr: 'Uhr und Spritpreise', raeume: 'Räume', fluss: 'Energiefluss', status: 'Status', preis: 'Strompreis', kalender: 'Termine', 'karte-1': 'Karte 1', 'karte-2': 'Karte 2', 'karte-3': 'Karte 3', hinweise: 'Hinweise', fenster: 'Günstige Zeitfenster' }],
   ['uebersicht', 'Energie', { 'kpi-netz': 'Netz', 'kpi-haus': 'Haus', 'kpi-pv': 'Solar', 'kpi-kosten': 'Kosten', fluss: 'Energiefluss', preis: 'Strompreis' }],
+  ['e-plan', 'Energie · Planen', { fenster: 'Günstige Zeitfenster', hinweise: 'Hinweise' }],
+  ['e-stat', 'Energie · Statistik', { jahr: 'Jahr', monate: 'Je Monat', tabelle: 'Monatstabelle' }],
   ['auto', 'Auto', { fahrzeug: 'Fahrzeug', laden: 'Ladeeinstellungen', vorschau: 'Ladevorschau' }],
   ['wp-live', 'WP · Live', { status: 'Status', verlauf: 'Letzte 24 Stunden' }],
   ['wp-stat', 'WP · Statistik', { k0: 'Strom gesamt', k1: 'Wärme gesamt', k2: 'Arbeitszahl', k3: 'Kompressorstarts', k4: 'Betriebsstunden', k5: 'Zusatzheizer', tage: 'Tagesverbrauch', strom: 'Wofür der Strom geht' }],
@@ -342,12 +362,12 @@ export const LAYOUT_PAGES = [
 export function cardPx(profile, page, id) {
   const c = layoutFor(profile, page).find((x) => x.id === id);
   if (!c) return null;
-  const m = metrics(profile, pageRows(page), profile === 'tablet' && isRoomPage(page)); // Raumseiten haben eine Reiterleiste
+  const m = metrics(profile, pageRows(page), profile === 'tablet' && INNER_PAGES(page)); // Seiten mit Reiterleiste
   const px = (m.col + m.gap) / SUB, py = ((profile === 'phone' ? m.col : m.row) + m.gap) / SUB;
   return { w: Math.round(c.w * px - m.gap), h: Math.round(c.h * py - m.gap) };
 }
 
-const INNER_PAGES = (page) => String(page).startsWith('wp-') || page === 'einst-themes' || isRoomPage(page);
+const INNER_PAGES = (page) => String(page).startsWith('wp-') || ['einst-themes', 'uebersicht', 'e-plan', 'e-stat'].includes(page) || isRoomPage(page);
 /** Maße des feinen Rasters einer Seite in echten px (Bühne 1280 breit, Handy 390): Zellbreite px, Zellhöhe py, Spalten, Zeilen. */
 export function fineGeom(profile, page) {
   if (profile === 'phone') {
