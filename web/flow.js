@@ -200,11 +200,26 @@ export function setCustomFlow(v, grid = 48, key = 'uebersicht') {
 export const hasCustomFlow = (key = 'uebersicht') => !!customFlows[key];
 /** Eigene Anordnung, sonst Standard passend zur Form der Karte (w, h in px). */
 export function flowNodes(w, h, key = 'uebersicht') {
+  if (fedit && fedit.key === key) {
+    // Entwurf erst hier anlegen: der Standard hängt von der Form der Fläche ab, die erst die Karte kennt
+    if (!fedit.draft) { fedit.draft = JSON.parse(JSON.stringify(savedNodes(w, h, key))); fedit.saved = JSON.stringify(fedit.draft); fedit.def = flowShape(w, h); }
+    return fedit.draft;
+  }
+  return savedNodes(w, h, key);
+}
+function savedNodes(w, h, key) {
   // Startseite ohne eigene Anordnung: wie bisher die der Energie-Seite, damit sich nichts unerwartet ändert
   const own = customFlows[key] || (key === 'start' ? customFlows.uebersicht : null);
   if (own) return own;
   return w / Math.max(1, h) >= 1.45 ? FLOW_DEFAULT.wide : FLOW_DEFAULT.tall;
 }
+
+// --- Anordnen direkt auf der Karte (web/editmode.js) --------------------------------------------
+// fedit = {key, draft}: solange gesetzt, liefert flowNodes für diese Anordnung den Entwurf, und flowGridHtml
+// legt fchrome(W, H) darüber (Kästen anfassen, Anschlussseiten, Leitungen wählen, Knickpunkte).
+let fedit = null, fchrome = null;
+export function setFlowEdit(e) { fedit = e || null; }
+export function setFlowChrome(fn) { fchrome = fn; }
 export function flowShape(w, h) { return w / Math.max(1, h) >= 1.45 ? 'wide' : 'tall'; }
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -544,5 +559,6 @@ export function flowGridHtml(S, W, H, nodes) {
       boxes.push(nodeBox(r, f.nodes[n.id], n.id));
     }
   });
-  return `<svg width="${W}" height="${H}" style="position:absolute;left:0;top:0;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round" aria-hidden="false">${lines.join('')}</svg>${boxes.join('')}`;
+  const edit = fedit && fchrome && nodes === fedit.draft ? fchrome(W, H) : '';
+  return `<svg width="${W}" height="${H}" style="position:absolute;left:0;top:0;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round" aria-hidden="false">${lines.join('')}</svg>${boxes.join('')}${edit}`;
 }
