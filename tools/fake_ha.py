@@ -181,6 +181,9 @@ def _statistics(req: dict) -> dict:
 
 # Kleines Haus zum Testen der Raumstrategie: Bereiche, Geräte, Entitäten mit Labels.
 _AREAS = [("wohnzimmer", "Wohnzimmer"), ("kueche", "Küche"), ("gaste_bad", "Gäste Bad"), ("garage", "Garage")]
+FAKE_LABELS = [{"label_id": lid, "name": n, "color": c, "icon": None, "description": d} for lid, n, c, d in (
+    ("no_dboard", "no-dboard", "red", "Im Dashboard ausblenden"), ("licht", "Licht", "amber", None), ("sensor", "Sensor", "blue", None),
+    ("rollladen", "Rollladen", "teal", None), ("wichtig", "Wichtig", "#e040fb", None))]
 HOME_REG = {
     "area_registry": [{"area_id": a, "name": n} for a, n in _AREAS],
     "device_registry": [{"id": "d1", "area_id": "wohnzimmer", "labels": []}, {"id": "d2", "area_id": "kueche", "labels": ["no_dboard"]}, {"id": "d3", "area_id": "garage", "labels": []}],
@@ -236,6 +239,12 @@ for _eid, _area, _name, _on, _mins in (("automation.wz_abendlicht", "wohnzimmer"
                        last_triggered=(datetime.now(timezone.utc) - timedelta(minutes=_mins)).isoformat() if _mins else None)
     if _area:
         HOME_REG["entity_registry"].append({"entity_id": _eid, "area_id": _area, "labels": []})
+# Weitere Arten für das Entitäts-Popup (erfundene Namen)
+STATES["lock.garage_tuer"] = _st("lock.garage_tuer", "locked", friendly_name="Garage Tür", supported_features=1)
+STATES["climate.wz_thermostat"] = _st("climate.wz_thermostat", "heat", friendly_name="Wohnzimmer Thermostat", temperature=21.0, current_temperature=20.4,
+                                      min_temp=7, max_temp=30, target_temp_step=0.5, hvac_modes=["off", "heat", "auto"], preset_modes=["comfort", "eco", "boost"], preset_mode="comfort")
+for _e, _a in (("lock.garage_tuer", "garage"), ("climate.wz_thermostat", "wohnzimmer")):
+    HOME_REG["entity_registry"].append({"entity_id": _e, "area_id": _a, "labels": []})
 STATES["sensor.wz_feuchte"] = _st("sensor.wz_feuchte", "48", "%", friendly_name="Wohnzimmer Feuchte", device_class="humidity")
 HOME_REG["entity_registry"].append({"entity_id": "sensor.wz_feuchte", "area_id": "wohnzimmer", "labels": []})
 # Wie in Home Assistant: Zähler mit Langzeitstatistik als Summe, Messwerte als Mittel. Die Batterie im Gäste-Bad
@@ -267,6 +276,20 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
             await ws.send_json({"id": mid, "type": "result", "success": True, "result": None})
         elif kind in ("config/area_registry/list", "config/device_registry/list", "config/entity_registry/list"):
             await ws.send_json({"id": mid, "type": "result", "success": True, "result": HOME_REG[kind.split("/")[1]]})
+        elif kind == "logbook/get_events":
+            now = datetime.now(timezone.utc).timestamp()
+            rows = [{"entity_id": e, "state": s, "when": now - m * 60, **({"context_user_id": "u1"} if m % 2 else {"context_entity_id_name": "Abendlicht"})}
+                    for e in data.get("entity_ids", []) for s, m in (("off", 300), ("on", 125), ("off", 40), ("on", 7))]
+            await ws.send_json({"id": mid, "type": "result", "success": True, "result": rows})
+        elif kind == "config/label_registry/list":
+            await ws.send_json({"id": mid, "type": "result", "success": True, "result": FAKE_LABELS})
+        elif kind == "config/entity_registry/update":
+            ent = next((e for e in HOME_REG["entity_registry"] if e["entity_id"] == data["entity_id"]), None)
+            if ent is None:
+                await ws.send_json({"id": mid, "type": "result", "success": False, "error": {"code": "not_found", "message": "Entity not found"}})
+            else:
+                ent["labels"] = list(data.get("labels", ent.get("labels", [])))
+                await ws.send_json({"id": mid, "type": "result", "success": True, "result": {"entity_entry": ent}})
         elif kind == "call_service":
             sd = data.get("service_data", {})
             eids = sd.get("entity_id")
@@ -275,7 +298,19 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
                     svc = data["service"]
                     if svc == "trigger":   # Automation ausführen: Zustand bleibt, nur der Zeitpunkt ändert sich
                         STATES[eid]["attributes"]["last_triggered"] = datetime.now(timezone.utc).isoformat()
-                    new = STATES[eid]["state"] if svc == "trigger" else {"turn_on": "on", "turn_off": "off", "open_cover": "open", "close_cover": "closed"}.get(svc) or str(sd.get("value", sd.get("option", sd.get("time"))))
+                    la0 = STATES[eid]["attributes"]
+                    attr_map = {"temperature": "temperature", "preset_mode": "preset_mode", "volume_level": "volume_level",
+                                "is_volume_muted": "is_volume_muted", "source": "source", "percentage": "percentage"}
+                    for k, ak in attr_map.items():
+                        if k in sd:
+                            la0[ak] = sd[k]
+                    keep = svc in ("trigger", "set_temperature", "set_preset_mode", "volume_set", "volume_mute", "select_source", "set_percentage", "press",
+                                   "media_play_pause", "media_next_track", "media_previous_track")
+                    if svc == "set_hvac_mode":
+                        sd = {**sd, "value": sd["hvac_mode"]}
+                    if svc == "media_play_pause":
+                        STATES[eid]["state"] = "paused" if STATES[eid]["state"] == "playing" else "playing"
+                    new = STATES[eid]["state"] if keep else {"lock": "locked", "unlock": "unlocked"}.get(svc) or {"turn_on": "on", "turn_off": "off", "open_cover": "open", "close_cover": "closed"}.get(svc) or str(sd.get("value", sd.get("option", sd.get("time"))))
                     STATES[eid]["last_changed"] = datetime.now().astimezone().isoformat()
                     STATES[eid]["state"] = new
                     if svc == "turn_on":

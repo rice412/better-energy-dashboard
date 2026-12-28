@@ -1,5 +1,6 @@
 import { esc } from './util.js';
 import { homeData } from './start.js';
+import { gearButton, openLabels } from './labels.js';
 
 // Popup je Rollo, angelehnt an den Dialog in Home Assistant: Stand, großer Schieber für die Position,
 // Öffnen / Stopp / Schließen und Schnellwerte. Es hängt neben der Seite und wird nur in seinen Werten
@@ -43,7 +44,7 @@ export function openRollo(appUi, eid) {
   box = document.createElement('div');
   box.className = 'cv-back';
   box.innerHTML = `<div class="cv-pop card" role="dialog" aria-modal="true" aria-label="${esc(t.name)}">
-<div class="cv-head"><button class="nav3d cv-x" data-cv="exit" aria-label="Fenster schließen">${svg('M6 6l12 12M18 6L6 18')}</button><span class="cv-title"><span class="k">${esc(t.room)}</span><b>${esc(t.name)}</b></span></div>
+<div class="cv-head"><button class="nav3d cv-x" data-cv="exit" aria-label="Fenster schließen">${svg('M6 6l12 12M18 6L6 18')}</button><span class="cv-title"><span class="k">${esc(t.room)}</span><b>${esc(t.name)}</b></span>${gearButton('data-cv="labels"')}</div>
 <div class="cv-state"><b class="num"></b><span class="k"></span></div>
 <div class="cv-main">${can.pos ? '<div class="cv-slider" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuemax="100"><i class="cv-blind"><em></em></i></div>' : ''}
 <div class="cv-side"><button class="nav3d" data-cv="open" aria-label="Öffnen">${svg('M6 15l6-6 6 6')}</button>${can.stop ? `<button class="nav3d" data-cv="stop" aria-label="Stopp">${svg('M7 7h10v10H7z')}</button>` : ''}<button class="nav3d" data-cv="close" aria-label="Schließen">${svg('M6 9l6 6 6-6')}</button></div></div>
@@ -112,6 +113,7 @@ function onClick(e) {
   const op = b.dataset.cv;
   if (op === 'exit') closeRollo();
   else if (op === 'member') openRollo(ui, b.dataset.id);
+  else if (op === 'labels') { const c = find(homeData(ui.S), id); openLabels(ui, id, c?.name || id); }
   else if (op === 'pos') setPos(Number(b.dataset.val));
   else { sent = null; send(op); }
 }

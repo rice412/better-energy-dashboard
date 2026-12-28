@@ -1336,7 +1336,8 @@ def test_sensor_statistik_auswahl_und_arten():
     }
     excluded = lambda e: e == "sensor.versteckt"  # noqa: E731
     assert sh.check_ids(states, excluded, "sensor.temp,binary_sensor.fenster,sensor.temp") == ["sensor.temp", "binary_sensor.fenster"]
-    for bad in ("", "light.lampe", "sensor.versteckt", "sensor.gibtsnicht", ",".join(["sensor.temp"] * 1 + [f"sensor.x{i}" for i in range(6)])):
+    assert sh.check_ids(states, excluded, "light.lampe") == ["light.lampe"]   # Verlauf gibt es für jede Entität
+    for bad in ("", "sensor.versteckt", "sensor.gibtsnicht", ",".join(["sensor.temp"] * 1 + [f"sensor.x{i}" for i in range(6)])):
         try:
             sh.check_ids(states, excluded, bad)
         except sh.SensorError as exc:
@@ -1422,3 +1423,92 @@ def test_automationen_im_raum_und_schalten():
         else:
             raise AssertionError((op, ids))
     assert len(ha.calls) == 2
+
+
+def test_labels_einer_entitaet():
+    import asyncio
+    from app import home
+
+    reg = home.Registry()
+    reg.load([{"area_id": "wz", "name": "Wohnzimmer"}], [{"id": "d1", "labels": ["geraet"]}],
+             [{"entity_id": "light.a", "device_id": "d1", "labels": ["fremd_alt"]}],
+             [{"label_id": "licht", "name": "Licht", "color": "amber"}, {"label_id": "no_dboard", "name": "no-dboard"}, {"label_id": "geraet", "name": "Gerät"}])
+    states = {"light.a": {"entity_id": "light.a", "state": "on", "attributes": {}}, "light.ohne_id": {"entity_id": "light.ohne_id", "state": "on", "attributes": {}}}
+
+    class HA:
+        def __init__(self):
+            self.states, self.cmds = states, []
+
+        async def command(self, payload):
+            self.cmds.append(payload)
+            return {"entity_entry": {"entity_id": payload["entity_id"], "device_id": "d1", "labels": payload["labels"]}}
+
+    info = home.entity_labels(states, reg, "light.a")
+    assert [x["name"] for x in info["labels"]] == ["Gerät", "Licht", "no-dboard"] and info["selected"] == [] and info["device"] == ["geraet"]
+    ha = HA()
+    out = asyncio.run(home.set_entity_labels(ha, reg, "light.a", ["licht", "no_dboard"]))
+    # unbekannte, schon vorhandene Labels (z. B. gerade erst in HA angelegt) gehen nicht verloren
+    assert ha.cmds == [{"type": "config/entity_registry/update", "entity_id": "light.a", "labels": ["fremd_alt", "licht", "no_dboard"]}]
+    assert out["selected"] == ["licht", "no_dboard"] and reg.excluded("light.a")
+    for eid, labels, status in (("light.ohne_id", ["licht"], 409), ("light.gibtsnicht", [], 404), ("light.a", ["erfunden"], 422), ("light.a", "licht", 422)):
+        try:
+            asyncio.run(home.set_entity_labels(ha, reg, eid, labels))
+        except home.HomeError as exc:
+            assert exc.status == status, (eid, exc.status)
+        else:
+            raise AssertionError(eid)
+    assert len(ha.cmds) == 1
+
+
+def test_entitaets_popup_freigabe_und_werte():
+    import asyncio
+    from app import entity, home
+
+    reg = home.Registry()
+    reg.load([{"area_id": "wz", "name": "Wohnzimmer"}], [], [
+        {"entity_id": "climate.wz", "area_id": "wz"}, {"entity_id": "automation.a", "area_id": "wz"},
+        {"entity_id": "switch.versteckt", "area_id": "wz", "labels": ["no_dboard"]}])
+    states = {
+        "climate.wz": {"entity_id": "climate.wz", "state": "heat", "attributes": {"temperature": 21, "min_temp": 7, "max_temp": 30, "hvac_modes": ["off", "heat"], "friendly_name": "Thermostat"}},
+        "automation.a": {"entity_id": "automation.a", "state": "on", "attributes": {}},
+        "switch.versteckt": {"entity_id": "switch.versteckt", "state": "on", "attributes": {}},
+        "switch.fremd": {"entity_id": "switch.fremd", "state": "on", "attributes": {}},
+        "number.min_soc": {"entity_id": "number.min_soc", "state": "15", "attributes": {"min": 10, "max": 100}},
+    }
+    cfg = {"system": {}, "home": {}, "entities": {"battery_min_soc": "number.min_soc"}}
+
+    class HA:
+        def __init__(self):
+            self.states, self.calls = states, []
+
+        async def call_service(self, domain, service, data=None):
+            self.calls.append((domain, service, data))
+
+    allowed = entity.allowed_ids(states, reg, cfg)
+    assert {"climate.wz", "automation.a", "number.min_soc"} <= allowed and "switch.versteckt" not in allowed and "switch.fremd" not in allowed
+    i = entity.info(states, reg, cfg, "climate.wz")
+    assert i["area"] == "Wohnzimmer" and i["attributes"]["temperature"] == 21 and "friendly_name" not in i["attributes"] and "set_temperature" in i["services"]
+    ha = HA()
+    asyncio.run(entity.action(ha, reg, cfg, "climate.wz", "set_temperature", 22.5))
+    asyncio.run(entity.action(ha, reg, cfg, "climate.wz", "set_hvac_mode", "off"))
+    asyncio.run(entity.action(ha, reg, cfg, "automation.a", "trigger"))
+    asyncio.run(entity.action(ha, reg, cfg, "number.min_soc", "set_value", 20))
+    assert ha.calls == [("climate", "set_temperature", {"entity_id": "climate.wz", "temperature": 22.5}),
+                        ("climate", "set_hvac_mode", {"entity_id": "climate.wz", "hvac_mode": "off"}),
+                        ("automation", "trigger", {"entity_id": "automation.a", "skip_condition": True}),
+                        ("number", "set_value", {"entity_id": "number.min_soc", "value": 20.0})]
+    bad = [("climate.wz", "set_temperature", 45), ("climate.wz", "set_hvac_mode", "cool"), ("climate.wz", "turn_on_everything", None),
+           ("switch.fremd", "turn_off", None), ("switch.versteckt", "turn_off", None), ("number.min_soc", "set_value", 5),
+           ("number.min_soc", "set_value", True), ("automation.a", "set_value", 1)]
+    for eid, svc, val in bad:
+        try:
+            asyncio.run(entity.action(ha, reg, cfg, eid, svc, val))
+        except home.HomeError as exc:
+            assert exc.status in (403, 404, 422), (eid, svc, exc.status)
+        else:
+            raise AssertionError((eid, svc, val))
+    assert len(ha.calls) == 4
+    try:
+        asyncio.run(entity.action(ha, reg, {**cfg, "system": {"control_enabled": False}}, "climate.wz", "set_temperature", 20))
+    except home.HomeError as exc:
+        assert exc.status == 403

@@ -54,12 +54,15 @@ class Registry:
         self.areas: dict[str, dict] = {}
         self.devices: dict[str, dict] = {}
         self.entities: dict[str, dict] = {}
+        self.labels: dict[str, dict] = {}
         self.ready = False
 
-    def load(self, areas: list, devices: list, entities: list) -> None:
+    def load(self, areas: list, devices: list, entities: list, labels: list | None = None) -> None:
         self.areas = {a["area_id"]: a for a in areas if a.get("area_id")}
         self.devices = {d["id"]: d for d in devices if d.get("id")}
         self.entities = {e["entity_id"]: e for e in entities if e.get("entity_id")}
+        if labels is not None:
+            self.labels = {lb["label_id"]: lb for lb in labels if lb.get("label_id")}
         self.ready = True
 
     def area_of(self, entity_id: str) -> str | None:
@@ -87,7 +90,54 @@ async def fetch(ha: HAClient, reg: Registry) -> None:
         ha.command({"type": "config/device_registry/list"}),
         ha.command({"type": "config/entity_registry/list"}),
     )
-    reg.load(areas, devices, entities)
+    try:
+        labels = await ha.command({"type": "config/label_registry/list"})
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Labels nicht lesbar: %s", exc)
+        labels = None
+    reg.load(areas, devices, entities, labels)
+
+
+# --- Labels einer Entität (Zahnrad im Popup) ----------------------------------------------
+
+def _check_entity(states: dict, reg: Registry, eid: Any) -> dict:
+    if not isinstance(eid, str) or eid not in states:
+        raise HomeError(404, "Diese Entität gibt es nicht")
+    if not reg.ready:
+        raise HomeError(503, "Home Assistant ist noch nicht geladen")
+    ent = reg.entities.get(eid)
+    if ent is None:
+        raise HomeError(409, "Diese Entität hat keine eindeutige ID. Home Assistant kann ihr keine Labels geben.")
+    return ent
+
+
+def entity_labels(states: dict, reg: Registry, eid: Any) -> dict:
+    """Alle Labels aus Home Assistant, dazu die der Entität und die, die sie von ihrem Gerät erbt."""
+    ent = _check_entity(states, reg, eid)
+    dev = reg.devices.get(ent.get("device_id") or "") or {}
+    return {
+        "id": eid,
+        "labels": sorted(({"id": k, "name": v.get("name") or k, "color": v.get("color") or "", "icon": v.get("icon") or "",
+                           "description": v.get("description") or ""} for k, v in reg.labels.items()), key=lambda x: x["name"].lower()),
+        "selected": [x for x in (ent.get("labels") or []) if x in reg.labels],
+        "device": [x for x in (dev.get("labels") or []) if x in reg.labels],
+        "exclude": EXCLUDE_LABEL,
+    }
+
+
+async def set_entity_labels(ha: HAClient, reg: Registry, eid: Any, labels: Any) -> dict:
+    ent = _check_entity(ha.states, reg, eid)
+    if not isinstance(labels, list) or not all(isinstance(x, str) for x in labels) or len(labels) > 100:
+        raise HomeError(422, "Liste mit Labels erwartet")
+    unknown = [x for x in labels if x not in reg.labels]
+    if unknown:
+        raise HomeError(422, f"Unbekanntes Label: {', '.join(unknown)}")
+    keep = [x for x in (ent.get("labels") or []) if x not in reg.labels]   # Labels, die gerade nicht in der Liste stehen, nicht verlieren
+    new = list(dict.fromkeys(keep + labels))
+    res = await ha.command({"type": "config/entity_registry/update", "entity_id": eid, "labels": new})
+    entry = (res or {}).get("entity_entry") if isinstance(res, dict) else None
+    reg.entities[eid] = entry if isinstance(entry, dict) and entry.get("entity_id") == eid else {**ent, "labels": new}
+    return entity_labels(ha.states, reg, eid)
 
 
 async def run(ha: HAClient, reg: Registry) -> None:

@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.41.0
+
+- **Popup für jede Entität:** Jede Entität im Dashboard öffnet beim Antippen ein Fenster wie der Dialog in Home Assistant, auch solche, die später dazukommen. Lichter mit Helligkeit oder Farbe, Rollläden und Sensoren behalten ihre eigenen Popups. Alle anderen bekommen ein gemeinsames Fenster mit dem Zustand und seit wann er gilt, der passenden Bedienung je Art und dem Zahnrad für die Labels. Darunter stehen „Verlauf anzeigen“ (mit Zeitraumwahl), die Aktivität der letzten 24 Stunden mit dem Auslöser und die Attribute zum Aufklappen.
+- Bedienung je Art: Schalter und einfache Lichter (Ein/Aus), Automationen (aktivieren, Ausführen mit Rückfrage), Skripte, Szenen, Tasten, Schlösser (Abschließen, Aufschließen, Öffnen), Ventile, Auswahlen, Zahlen (Schieber und ±), Thermostate (Solltemperatur, Betriebsart, Voreinstellung), Mediaplayer (Ein/Aus, Wiedergabe, Lautstärke, Stumm, Quelle), Ventilatoren und Saugroboter.
+- Geöffnet wird das Fenster über einfache Lichter, Automationen, Schlösser in der Sicherheitsliste und alle Geräte in der Gerätekarte (Tipp auf den Namen). Erlaubt sind nur Entitäten, die das Dashboard zeigt, und je Art nur passende Aktionen mit geprüften Werten.
+
+## 0.40.0
+
+- **Labels im Popup setzen:** Die Popups von Rollläden, Lichtern und Sensoren haben oben rechts ein Zahnrad wie in Home Assistant. Es öffnet die Einstellungen der Entität mit allen Labels, die in Home Assistant angelegt sind. Ein Tipp auf ein Label setzt es oder nimmt es weg, gespeichert wird direkt in Home Assistant. Labels, die am Gerät hängen, sind als „vom Gerät“ markiert. Bei `no-dboard` erscheint ein Hinweis, dass die Entität damit im Dashboard ausgeblendet wird. Neue Labels erscheinen nach spätestens einer Minute, neue Entitäten mit Popup bekommen das Zahnrad automatisch.
+
 ## 0.39.0
 
 - **Kaminsteuerung im Popup:** Die Kamin-Karte im Wohnzimmer zeigt weiter Ein/Aus, Heizstufe, Solltemperatur, Raum-, Rauchgas- und Leistungswerte sowie die Pellets. Die Kaminsteuerung (Zeitfenster, Einschalten unter, Ausschalten über) steht dort nur noch als eine Zeile mit Zusammenfassung, zum Beispiel „An · 05:00–21:30 Uhr · 22,0–23,5 °C“. Ein Tipp darauf öffnet ein Fenster mit allen Einstellungen. Geschlossen wird es mit ✕, Escape oder einem Tipp daneben.
