@@ -141,8 +141,41 @@ STATES = {s["entity_id"]: s for s in [
 ]}
 
 
+def _month_stats(req: dict) -> dict:
+    """Erfundene Monatswerte (change) für die Energie-Statistik: Sommer viel PV, Winter viel Netzbezug."""
+    start = datetime.fromisoformat(req["start_time"])
+    end = datetime.fromisoformat(req["end_time"])
+    out = {}
+    for sid in req["statistic_ids"]:
+        rows, y, m = [], start.year, start.month
+        while datetime(y, m, 1, tzinfo=start.tzinfo) < end:
+            sun = math.sin((m - 3) / 12 * 2 * math.pi) * 0.5 + 0.5   # 0 im Winter, 1 im Sommer
+            k = 1.0 if y == start.year else 1.08   # aktuelles Jahr etwas besser
+            if "consumption" in sid:
+                v = (520 - 380 * sun) / k
+            elif "production" in sid:
+                v = (40 + 520 * sun) * k
+            elif "solar" in sid:
+                v = (90 + 1050 * sun) * k
+            elif "load" in sid:
+                v = 720 - 220 * sun
+            elif "cost" in sid:
+                v = (520 - 380 * sun) / k * 0.31
+            else:
+                v = 100
+            t = datetime(y, m, 1, tzinfo=start.tzinfo)
+            rows.append({"start": int(t.timestamp() * 1000), "change": round(v, 2)})
+            m += 1
+            if m > 12:
+                y, m = y + 1, 1
+        out[sid] = rows
+    return out
+
+
 def _statistics(req: dict) -> dict:
     """Erfundene Statistik: Stundenmittel bzw. Tageswerte."""
+    if req.get("period") == "month" and "change" in (req.get("types") or []):
+        return _month_stats(req)
     start = datetime.fromisoformat(req["start_time"])
     end = datetime.fromisoformat(req["end_time"])
     step = {"5minute": timedelta(minutes=5), "hour": timedelta(hours=1), "day": timedelta(days=1), "month": timedelta(days=30)}[req["period"]]

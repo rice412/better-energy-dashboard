@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.50.0
+
+- Die Energie-Seite hat jetzt drei Reiter: „Jetzt“ (die bisherige Übersicht), „Planen“ und „Statistik“.
+- Unter „Planen“ schlägt die Karte „Günstige Zeitfenster“ vor, wann Waschmaschine, Spülmaschine und das Laden des Autos am günstigsten sind, zum Beispiel „morgen 11:00–13:00 · ca. 0,40 € günstiger als jetzt“. Grundlage sind die Tibber-Preise für heute und morgen und die PV-Prognose. Eigener Sonnenstrom zählt dabei mit der entgangenen Einspeisevergütung. Beim Auto rechnet die Karte mit dem, was bis zum Ladeziel fehlt, und hält „fertig bis“ ein. Ein Preisband zeigt die nächsten Stunden mit den vorgeschlagenen Fenstern.
+- Die Karte „Hinweise“ sammelt, was Aufmerksamkeit braucht: Fenster, die seit mehr als zehn Minuten offen sind, während der Raum heizt oder es draußen kalt ist und die Wärmepumpe heizt. Dazu schwache Batterien, Strom, der gleich teuer wird oder gerade teuer ist, und ein Auto, das nicht eingesteckt ist, obwohl bald ein günstiges Ladefenster kommt. Ein Tipp auf einen Hinweis führt zur passenden Seite.
+- Unter „Statistik“ stehen Autarkie, Eigenverbrauch, Kosten, Einspeisung, PV-Ertrag und Netzbezug für das laufende Jahr, jeweils verglichen mit dem Vorjahr bis zum gleichen Monat. Ein Diagramm zeigt eine wählbare Kennzahl je Monat gegen das Vorjahr, eine Tabelle alle Monate mit Jahressumme. Die Werte kommen aus der Langzeitstatistik von Home Assistant.
+- „Hinweise“ und „Günstige Zeitfenster“ lassen sich auch auf der Startseite einblenden: Bearbeiten, dann „+ Karte“.
+
 ## 0.49.0
 
 - Klingelt es an einer Türklingel mit Kamera, öffnet sich auf jedem Display mit offener Seite sofort das Livebild der Klingel, egal welche Seite gerade zu sehen ist. Das Fenster zeigt „Es klingelt“ und versucht, den Ton einzuschalten. Ohne Berührung schließt es sich nach einer Minute wieder. Wer es antippt, behält es offen. Erkannt wird der Besucher-Sensor der Klingel, bei Reolink etwa „Besucher“.

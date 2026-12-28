@@ -196,8 +196,10 @@ def _merge(base: dict, patch: dict) -> dict:
 
 # Karten je Seite und Zeilen (Tablet) der Seite. Muss zu web/layout.js passen.
 LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
-    "start": (8, ("personen", "vertretung", "uhr", "raeume", "fluss", "status", "preis", "kalender", "karte-1", "karte-2", "karte-3")),
+    "start": (8, ("personen", "vertretung", "uhr", "raeume", "fluss", "status", "preis", "kalender", "karte-1", "karte-2", "karte-3", "hinweise", "fenster")),
     "uebersicht": (8, ("kpi-netz", "kpi-haus", "kpi-pv", "kpi-kosten", "fluss", "preis")),
+    "e-plan": (8, ("fenster", "hinweise")),
+    "e-stat": (8, ("jahr", "monate", "tabelle")),
     "auto": (8, ("fahrzeug", "laden", "vorschau")),
     "wp-live": (12, ("status", "verlauf")),
     "wp-stat": (12, ("k0", "k1", "k2", "k3", "k4", "k5", "tage", "strom")),

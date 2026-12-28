@@ -410,7 +410,7 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
     area_names = {aid: a.get("name") or aid for aid, a in reg.areas.items()}
     slugs = {aid: slugify(n) or slugify(aid) for aid, n in area_names.items()}
     low = int((cfg.get("home") or {}).get("battery_low", BATTERY_LOW))
-    rooms: dict[str, dict] = {aid: {"slug": slugs[aid], "name": area_names[aid], "icon": room_icon(area_names[aid]), "temps": [], "hums": [], "temp_ids": [], "hum_ids": [], "lights": 0} for aid in reg.areas}
+    rooms: dict[str, dict] = {aid: {"slug": slugs[aid], "name": area_names[aid], "icon": room_icon(area_names[aid]), "temps": [], "hums": [], "temp_ids": [], "hum_ids": [], "lights": 0, "heating": False} for aid in reg.areas}
     lights, covers, contacts, batteries, automations = [], [], [], [], []
 
     for eid, st in sorted(states.items()):
@@ -452,7 +452,7 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
             contacts.append({"id": eid, "room": room, "name": _name(st, aname), "type": "lock", "open": state != "locked"})
         elif domain == "binary_sensor" and dc in CONTACT_CLASSES and room and state in ("on", "off"):
             kind = "door" if dc == "door" else "garage" if dc == "garage_door" else "window"
-            contacts.append({"id": eid, "room": room, "name": _name(st, aname), "type": kind, "open": state == "on"})
+            contacts.append({"id": eid, "room": room, "name": _name(st, aname), "type": kind, "open": state == "on", "since": st.get("last_changed") or ""})
         elif domain == "binary_sensor" and dc == "battery" and room and state in ("on", "off"):
             batteries.append({"id": eid, "room": room, "name": _name(st, aname), "pct": 5 if state == "on" else 100})
         elif domain == "sensor" and dc == "battery" and room:
@@ -473,6 +473,10 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
             t = _num(attrs.get("current_temperature"))
             if t is not None:
                 rooms[aid]["temps"].append(t)
+            # Heizt gerade: laut Regler (hvac_action) oder, wenn der keinen meldet, Heizbetrieb mit Soll über Ist
+            soll = _num(attrs.get("temperature"))
+            if attrs.get("hvac_action") == "heating" or (attrs.get("hvac_action") is None and state in ("heat", "auto") and soll is not None and t is not None and soll > t + 0.3):
+                rooms[aid]["heating"] = True
 
     fixed = {**ROOM_TEMP_DEFAULTS, **((cfg.get("home") or {}).get("room_temp") or {})}
     room_cfg = {**ROOM_DEFAULTS, **((cfg.get("home") or {}).get("rooms") or {})}
