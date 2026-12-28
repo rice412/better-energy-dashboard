@@ -404,6 +404,55 @@ async def put_settings(patch: dict = Body(...)) -> dict:
     return new
 
 
+@app.websocket("/ws/webrtc")
+async def ws_webrtc(ws: WebSocket, entity: str = "") -> None:
+    """Vermittelt den WebRTC-Verbindungsaufbau zwischen Browser und Home Assistant (go2rtc).
+    Das Video selbst läuft danach direkt von Home Assistant zum Browser, nicht durch die App."""
+    await ws.accept()
+    if not home.camera_entity_ok(ha.states, registry, settings.get(), entity):
+        await ws.close(code=1008)
+        return
+    sub_id: int | None = None
+    pump: asyncio.Task | None = None
+    try:
+        try:
+            conf = await ha.command({"type": "camera/webrtc/get_client_config", "entity_id": entity}, timeout=10)
+        except Exception as exc:  # noqa: BLE001 - Kamera kann kein WebRTC, Browser nimmt dann Einzelbilder
+            await ws.send_json({"type": "error", "message": f"WebRTC nicht verfügbar: {exc}"})
+            return
+        await ws.send_json({"type": "config", "config": conf})
+        first = await ws.receive_json()
+        if not isinstance(first, dict) or first.get("type") != "offer" or not isinstance(first.get("sdp"), str):
+            return
+        session = asyncio.get_running_loop().create_future()
+        try:
+            sub_id, q = await ha.subscribe({"type": "camera/webrtc/offer", "entity_id": entity, "offer": first["sdp"]})
+        except Exception as exc:  # noqa: BLE001
+            await ws.send_json({"type": "error", "message": str(exc)})
+            return
+
+        async def forward() -> None:
+            while (ev := await q.get()) is not None:
+                if ev.get("type") == "session" and not session.done():
+                    session.set_result(ev.get("session_id"))
+                await ws.send_json(ev)
+            await ws.close()
+
+        pump = asyncio.create_task(forward())
+        while True:
+            msg = await ws.receive_json()
+            if isinstance(msg, dict) and msg.get("type") == "candidate" and isinstance(msg.get("candidate"), dict):
+                sid = await asyncio.wait_for(asyncio.shield(session), 15)
+                await ha.command({"type": "camera/webrtc/candidate", "entity_id": entity, "session_id": sid, "candidate": msg["candidate"]}, timeout=10)
+    except (WebSocketDisconnect, asyncio.TimeoutError, RuntimeError):
+        pass
+    finally:
+        if pump:
+            pump.cancel()
+        if sub_id is not None:
+            await ha.unsubscribe(sub_id)
+
+
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket) -> None:
     await ws.accept()

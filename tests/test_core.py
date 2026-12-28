@@ -1552,3 +1552,48 @@ def test_badge_kameras_speicherbar(tmp_path):
     s = Settings(tmp_path)
     out = s.update({"display": {"inner": {"start.raeume": [{"id": "r-kueche", "x": 1, "y": 1, "w": 6, "h": 12}, {"id": "e-kameras", "x": 7, "y": 1, "w": 6, "h": 12}]}}})
     assert [c["id"] for c in out["display"]["inner"]["start.raeume"]] == ["r-kueche", "e-kameras"]
+
+
+def test_ha_abo_ereignisse_landen_in_queue():
+    import asyncio
+    import json as _json
+    import aiohttp
+    from app.ha import HAClient
+
+    class Msg:
+        type = aiohttp.WSMsgType.TEXT
+        def __init__(self, d): self.data = _json.dumps(d)
+        def json(self): return _json.loads(self.data)
+
+    class FakeWS:
+        def __init__(self): self.sent = []
+        async def send_json(self, d): self.sent.append(d)
+
+    async def run():
+        c = HAClient("ws://x", "http://x", "t")
+        c._ws = FakeWS()
+        sub = asyncio.create_task(c.subscribe({"type": "camera/webrtc/offer", "entity_id": "camera.a", "offer": "v=0"}))
+        await asyncio.sleep(0)
+        mid = c._ws.sent[0]["id"]
+        msgs = [Msg({"id": mid, "type": "result", "success": True, "result": None}),
+                Msg({"id": mid, "type": "event", "event": {"type": "session", "session_id": "s1"}}),
+                Msg({"id": 999, "type": "event", "event": {"data": {"entity_id": "sensor.x", "new_state": {"state": "1"}}}})]
+
+        class It:
+            def __aiter__(self): return self
+            async def __anext__(self):
+                if not msgs: raise StopAsyncIteration
+                await asyncio.sleep(0)
+                return msgs.pop(0)
+        try:
+            await c._reader(It())
+        except RuntimeError:
+            pass
+        got_mid, q = await sub
+        assert got_mid == mid
+        assert q.get_nowait() == {"type": "session", "session_id": "s1"}
+        assert c.states["sensor.x"]["state"] == "1"   # normale Zustandsereignisse laufen weiter
+        c._fail_pending()
+        assert q.get_nowait() is None
+
+    asyncio.run(run())

@@ -4,7 +4,7 @@ import { gearButton, openLabels } from './labels.js';
 import { openEntity } from './entity.js';
 
 // Seite „Kameras“: eine Karte je Kamera mit Livebild, ein Tipp öffnet das Popup mit allen Funktionen des Geräts.
-// Livebild als MJPEG über die App (api/camera/stream). Kommt kein Strom an, zeigt die Karte stattdessen alle 2 s ein Standbild.
+// Livebild per WebRTC über das in Home Assistant eingebaute go2rtc; geht das nicht, Einzelbilder über die App (api/camera/stream).
 
 const REFRESH_MS = 3000;
 const SNAP_MS = 2000;
@@ -16,38 +16,136 @@ let api = (p) => p;
 const streamUrl = (e) => api(`api/camera/stream?entity=${encodeURIComponent(e)}`);
 const snapUrl = (e) => api(`api/camera/snapshot?entity=${encodeURIComponent(e)}&t=${Date.now()}`);
 
-/** Livebild-Element. Darunter liegt sofort ein Standbild, damit nicht schwarz bleibt, bis das erste Bild des Stroms da ist.
- *  Fällt der Strom aus, wird das Standbild weiter alle 2 s erneuert. */
+/** Livebild-Element. Sofort ein Standbild als Platzhalter, darüber das Video per WebRTC.
+ *  Kann die Kamera kein WebRTC oder kommt nach RTC_WAIT_MS kein Bild, folgt ein Strom aus Einzelbildern. */
 function videoHtml(entity, cls = '') {
-  return `<div class="cam-pair"><img class="cam-img cam-snap ${cls}" data-snap="${esc(entity)}" src="${esc(snapUrl(entity))}" alt="" aria-hidden="true" draggable="false">`
-    + `<img class="cam-img cam-live wait ${cls}" data-cam="${esc(entity)}" src="${esc(streamUrl(entity))}" alt="Livebild" draggable="false"></div>`;
+  return `<div class="cam-pair" data-ent="${esc(entity)}"><img class="cam-img cam-snap ${cls}" src="${esc(snapUrl(entity))}" alt="" aria-hidden="true" draggable="false">`
+    + `<video class="cam-img cam-live wait ${cls}" muted autoplay playsinline disablepictureinpicture aria-label="Livebild"></video></div>`;
 }
+
+const RTC_WAIT_MS = 8000;
+const sessions = new Set();   // laufende WebRTC-Verbindungen, werden beendet, sobald ihr Bild verschwindet
+
 function watch(root) {
-  root.querySelectorAll('img[data-cam]').forEach((img) => {
-    if (img.dataset.watch) return;
-    img.dataset.watch = '1';
-    const snap = img.parentElement?.querySelector('img[data-snap]');
-    let live = false, dead = false;
-    // Standbild erneuern, solange kein Livebild läuft
+  root.querySelectorAll('.cam-pair[data-ent]').forEach((pair) => {
+    if (pair.dataset.watch) return;
+    pair.dataset.watch = '1';
+    const entity = pair.dataset.ent;
+    const snap = pair.querySelector('.cam-snap');
+    const st = { live: false };
+    // Standbild erneuern, solange kein Livebild läuft; erst laden, dann tauschen,
+    // damit ein fehlgeschlagener Abruf das letzte gute Bild nicht löscht
     const tick = () => {
-      if (!img.isConnected || live) return;
-      // Erst laden, dann tauschen: ein fehlgeschlagener Abruf soll das letzte gute Bild nicht löschen
+      if (!pair.isConnected || st.live) return;
       const next = new Image();
-      next.onload = () => { if (snap && img.isConnected) snap.src = next.src; setTimeout(tick, SNAP_MS); };
+      next.onload = () => { if (pair.isConnected) snap.src = next.src; setTimeout(tick, SNAP_MS); };
       next.onerror = () => setTimeout(tick, SNAP_MS);
-      next.src = snapUrl(img.dataset.cam);
+      next.src = snapUrl(entity);
     };
     setTimeout(tick, SNAP_MS);
-    // Bei MJPEG meldet der Browser das erste Bild nicht zuverlässig per load, daher nachsehen
-    const check = () => {
-      if (!img.isConnected || dead || live) return;
-      if (img.naturalWidth > 0) { live = true; img.classList.remove('wait'); return; }
-      setTimeout(check, 250);
-    };
-    check();
-    img.addEventListener('error', () => { dead = true; img.classList.add('wait'); });
+    startRtc(pair, entity, st).catch(() => mjpeg(pair, entity, st));
   });
 }
+
+/** Ersatz: Strom aus Einzelbildern über die App */
+function mjpeg(pair, entity, st) {
+  if (!pair.isConnected || st.live || st.mjpeg) return;
+  st.mjpeg = true;
+  pair.querySelector('video')?.remove();
+  const img = document.createElement('img');
+  img.className = 'cam-img cam-live wait';
+  img.alt = 'Livebild';
+  img.draggable = false;
+  img.src = streamUrl(entity);
+  pair.appendChild(img);
+  // Bei MJPEG meldet der Browser das erste Bild nicht zuverlässig per load, daher nachsehen
+  const check = () => {
+    if (!img.isConnected || st.dead) return;
+    if (img.naturalWidth > 0) { st.live = true; img.classList.remove('wait'); return; }
+    setTimeout(check, 250);
+  };
+  check();
+  img.addEventListener('error', () => { st.dead = true; img.classList.add('wait'); });
+}
+
+function rtcUrl(entity) {
+  const u = new URL(api(`ws/webrtc?entity=${encodeURIComponent(entity)}`), location.href);
+  u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return u.href;
+}
+
+function startRtc(pair, entity, st) {
+  return new Promise((resolve, reject) => {
+    const video = pair.querySelector('video');
+    if (!video || typeof RTCPeerConnection === 'undefined') { reject(new Error('kein WebRTC')); return; }
+    // Das Attribut muted aus innerHTML reicht Chrome für Autoplay nicht, die Eigenschaft muss gesetzt sein
+    video.muted = true;
+    const ws = new WebSocket(rtcUrl(entity));
+    let pc = null, sid = null, done = false;
+    const pending = [];
+    const s = { pair, close: () => { try { ws.close(); } catch { /* schon zu */ } try { pc?.close(); } catch { /* schon zu */ } } };
+    sessions.add(s);
+    const fail = (why) => {
+      if (done) return;
+      done = true; s.close(); sessions.delete(s); clearTimeout(timer);
+      reject(new Error(why));
+    };
+    const timer = setTimeout(() => fail('Zeitüberschreitung'), RTC_WAIT_MS);
+    const sendCand = (c) => ws.readyState === 1 && ws.send(JSON.stringify({ type: 'candidate', candidate: c }));
+
+    ws.onerror = () => fail('Verbindung');
+    ws.onclose = () => { if (!st.live) fail('geschlossen'); };
+    ws.onmessage = async (ev) => {
+      let m; try { m = JSON.parse(ev.data); } catch { return; }
+      try {
+        if (m.type === 'error') { fail(m.message || 'Fehler'); return; }
+        if (m.type === 'config') {
+          pc = new RTCPeerConnection(m.config?.configuration || {});
+          pc.addTransceiver('video', { direction: 'recvonly' });
+          pc.addTransceiver('audio', { direction: 'recvonly' });
+          if (m.config?.dataChannel) pc.createDataChannel('dataSendChannel');
+          const stream = new MediaStream();
+          pc.ontrack = (e) => {
+            stream.addTrack(e.track);
+            if (video.srcObject !== stream) video.srcObject = stream;
+            video.play().catch(() => {});
+            if (e.track.kind === 'audio') pair.dataset.audio = '1';
+          };
+          pc.onicecandidate = (e) => {
+            if (!e.candidate) return;
+            const c = e.candidate.toJSON();
+            if (sid) sendCand(c); else pending.push(c);
+          };
+          pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState) && !st.live) fail('ICE'); };
+          await pc.setLocalDescription(await pc.createOffer());
+          ws.send(JSON.stringify({ type: 'offer', sdp: pc.localDescription.sdp }));
+        } else if (m.type === 'session') {
+          sid = m.session_id;
+          pending.splice(0).forEach(sendCand);
+        } else if (m.type === 'answer') {
+          await pc.setRemoteDescription({ type: 'answer', sdp: m.answer });
+        } else if (m.type === 'candidate' && m.candidate) {
+          await pc.addIceCandidate(m.candidate).catch(() => {});
+        }
+      } catch (e) { fail(e.message || String(e)); }
+    };
+    // Sichtbar machen, sobald das erste Bild tatsächlich läuft
+    const shown = () => {
+      if (done || !video.videoWidth) return;
+      done = true; clearTimeout(timer);
+      st.live = true;
+      video.classList.remove('wait');
+      resolve();
+    };
+    video.addEventListener('playing', shown);
+    video.addEventListener('loadeddata', shown);
+  });
+}
+
+// Verbindungen aufräumen, deren Bild nicht mehr im Dokument ist (Seite gewechselt, Popup zu, HD umgeschaltet)
+setInterval(() => {
+  sessions.forEach((s) => { if (!s.pair.isConnected) { s.close(); sessions.delete(s); } });
+}, 2000);
 
 // --- Seite --------------------------------------------------------------------------------------
 
@@ -76,7 +174,7 @@ export function syncCams() {
 
 // --- Popup --------------------------------------------------------------------------------------
 
-let ui = null, box = null, camId = '', info = null, err = '', timer = null, req = 0, hd = true;
+let ui = null, box = null, camId = '', info = null, err = '', timer = null, req = 0, hd = true, muted = true;
 const armed = new Map();
 
 export function openCamera(appUi, id) {
@@ -94,6 +192,7 @@ export function openCamera(appUi, id) {
 <div class="cam-body"></div></div>`;
   document.getElementById('stage').appendChild(box);
   watch(box);
+  muted = true;
   box.addEventListener('click', onClick);
   box.addEventListener('change', onChange);
   box.addEventListener('pointerdown', onPtzDown);
@@ -134,6 +233,15 @@ function setVideo() {
   const vid = box.querySelector('.cam-vid');
   vid.innerHTML = videoHtml(hd && c.hd ? c.hd : c.stream, 'big');
   watch(vid);
+  applyMute();
+}
+
+/** Ton gibt es nur im Popup; Browser spielen Video mit Ton erst nach einer Berührung ab, daher startet es stumm */
+function applyMute() {
+  const v = box?.querySelector('.cam-vid video');
+  if (!v) return;
+  v.muted = muted;
+  if (!muted) v.play().catch(() => {});
 }
 
 // Schwenken/Neigen/Zoom: gedrückt halten bewegt, loslassen stoppt
@@ -162,6 +270,7 @@ function onClick(e) {
   const op = b.dataset.cm, id = b.dataset.id;
   if (op === 'exit') closeCamera();
   else if (op === 'hd') { hd = !hd; setVideo(); paint(); }
+  else if (op === 'mute') { muted = !muted; applyMute(); paint(); }
   else if (op === 'labels') openLabels(ui, info.hd && hd ? info.hd : info.stream, info.name);
   else if (op === 'detail') openEntity(ui, id);
   else if (op === 'confirm') {   // Sirene & Co.: zweiter Tipp innerhalb von 4 s
@@ -211,7 +320,7 @@ function paint() {
   const c = info || (homeData(ui.S).cameras || []).find((x) => x.id === camId) || { name: '', room: '' };
   const room = homeData(ui.S).rooms.find((r) => r.slug === c.room)?.name || '';
   box.querySelector('.cam-ph').innerHTML = `<div class="cv-head"><button class="nav3d cv-x" data-cm="exit" aria-label="Fenster schließen">${svg('M6 6l12 12M18 6L6 18')}</button><span class="cv-title"><span class="k">${esc(room || 'Kamera')}</span><b>${esc(c.name)}</b></span>
-<span class="cam-tools">${c.hd ? `<button class="nav3d cam-b" data-cm="hd" aria-pressed="${hd}" title="Auflösung">${hd ? 'HD' : 'SD'}</button>` : ''}<a class="nav3d cam-b" href="${esc(snapUrl(hd && c.hd ? c.hd : c.stream))}" download="${esc(c.name)}.jpg" aria-label="Standbild speichern" title="Standbild speichern">${svg('M12 4v11M7 10l5 5 5-5M5 20h14', 18)}</a>${info ? gearButton('data-cm="labels"') : ''}</span></div>`;
+<span class="cam-tools"><button class="nav3d cam-b" data-cm="mute" aria-pressed="${!muted}" aria-label="${muted ? 'Ton einschalten' : 'Ton ausschalten'}" title="Ton">${svg(muted ? 'M11 5L6 9H2v6h4l5 4zM23 9l-6 6M17 9l6 6' : 'M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14', 18)}</button>${c.hd ? `<button class="nav3d cam-b" data-cm="hd" aria-pressed="${hd}" title="Auflösung">${hd ? 'HD' : 'SD'}</button>` : ''}<a class="nav3d cam-b" href="${esc(snapUrl(hd && c.hd ? c.hd : c.stream))}" download="${esc(c.name)}.jpg" aria-label="Standbild speichern" title="Standbild speichern">${svg('M12 4v11M7 10l5 5 5-5M5 20h14', 18)}</a>${info ? gearButton('data-cm="labels"') : ''}</span></div>`;
   // Vor dem Neuzeichnen: keine Bedienung ersetzen, während ein Schieber oder eine Auswahl benutzt wird
   const act = document.activeElement;
   if (info && box.contains(act) && (act.matches('input[type=range]') || act.matches('select'))) return;

@@ -329,6 +329,46 @@ for _s in STATES.values():
         _s["attributes"].setdefault("state_class", "measurement")
 
 
+# WebRTC wie go2rtc in Home Assistant, nur für die Hof-Kamera (die Flur-Kamera testet den Ersatz mit Einzelbildern).
+# Braucht aiortc; ohne das Paket meldet jede Kamera, dass sie kein WebRTC kann.
+_RTC: dict[str, object] = {}
+
+
+async def _fake_webrtc(ws, mid, kind, data):
+    eid = data.get("entity_id", "")
+    try:
+        import aiortc  # noqa: F401
+        from aiortc import RTCPeerConnection, RTCSessionDescription, VideoStreamTrack
+        from av import VideoFrame
+    except ImportError:
+        aiortc = None
+    if aiortc is None or not eid.startswith("camera.kamera_hof"):
+        await ws.send_json({"id": mid, "type": "result", "success": False, "error": {"code": "webrtc_offer_failed", "message": "Camera does not support WebRTC"}})
+        return
+    if kind == "camera/webrtc/get_client_config":
+        await ws.send_json({"id": mid, "type": "result", "success": True, "result": {"configuration": {"iceServers": []}, "dataChannel": False}})
+    elif kind == "camera/webrtc/candidate":
+        await ws.send_json({"id": mid, "type": "result", "success": True, "result": None})
+    elif kind == "camera/webrtc/offer":
+        class Bild(VideoStreamTrack):
+            async def recv(self):
+                pts, tb = await self.next_timestamp()
+                f = VideoFrame(width=640, height=360)
+                for p in f.planes:
+                    p.update(bytes([(pts // 3000) % 255]) * p.buffer_size)
+                f.pts, f.time_base = pts, tb
+                return f
+        pc = RTCPeerConnection()
+        sid = f"s{mid}"
+        _RTC[sid] = pc
+        pc.addTrack(Bild())
+        await ws.send_json({"id": mid, "type": "result", "success": True, "result": None})
+        await ws.send_json({"id": mid, "type": "event", "event": {"type": "session", "session_id": sid}})
+        await pc.setRemoteDescription(RTCSessionDescription(sdp=data["offer"], type="offer"))
+        await pc.setLocalDescription(await pc.createAnswer())
+        await ws.send_json({"id": mid, "type": "event", "event": {"type": "answer", "answer": pc.localDescription.sdp}})
+
+
 async def websocket(request: web.Request) -> web.WebSocketResponse:
     ws = web.WebSocketResponse()
     await ws.prepare(request)
@@ -341,7 +381,9 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
             continue
         data = msg.json()
         mid, kind = data["id"], data["type"]
-        if kind == "get_states":
+        if kind.startswith("camera/webrtc/"):
+            await _fake_webrtc(ws, mid, kind, data)
+        elif kind == "get_states":
             await ws.send_json({"id": mid, "type": "result", "success": True, "result": list(STATES.values())})
         elif kind == "subscribe_events":
             subs.append(mid)
