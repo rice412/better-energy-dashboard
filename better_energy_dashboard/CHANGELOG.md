@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.45.0
+
+- Jede Seite lässt sich jetzt direkt dort bearbeiten, wo man gerade ist. Lange auf die Seite drücken, dann erscheint oben rechts „Bearbeiten“. Im Bearbeitungsmodus bleibt die Seite mit echten Daten sichtbar: Karten verschieben, an Rand oder Ecke die Größe ändern, über einer anderen Karte kurz halten tauscht beide Plätze, das Kreuz blendet eine Karte aus.
+- Über „+ Karte“ kommen ausgeblendete Karten zurück, „Standard“ lädt die ursprüngliche Anordnung. Rückgängig und Wiederholen merken sich jeden Schritt. Gespeichert wird erst mit „Fertig“, „Abbrechen“ verwirft alles nach einer Rückfrage.
+- Bearbeitet wird die Anordnung des Geräts, auf dem man gerade ist: am Tablet die Tablet-Anordnung, am Smartphone die Smartphone-Anordnung. Am Smartphone verschiebt man eine Karte an ihrem Namen, damit die Seite weiter scrollt.
+- Mit der Tastatur: Pfeiltasten verschieben die ausgewählte Karte, mit Umschalt ändern sie die Größe, Entf blendet aus, Strg+Z macht rückgängig, Esc bricht ab.
+- Der bisherige Layout-Editor in den Einstellungen bleibt vorerst erhalten.
+
 ## 0.44.0
 
 - Kameras zeigen jetzt echtes, flüssiges Video per WebRTC, so wie Home Assistant selbst. Dafür nutzt die App das in Home Assistant eingebaute go2rtc, ein eigenes Add-on ist nicht nötig. Das Video kommt direkt von Home Assistant aufs Gerät und ist meist nach ein bis zwei Sekunden da; bis dahin steht ein aktuelles Standbild.

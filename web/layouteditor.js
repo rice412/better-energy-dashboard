@@ -10,7 +10,7 @@ const PHONE_MAX_ROWS = 60 * SUB;
 const SWAP_MS = 380; // so lange ruhig über einer anderen Karte halten, dann tauschen beide die Plätze
 
 const pageInfo = (id, rooms = []) => LAYOUT_PAGES.find((p) => p[0] === id) || roomPages(rooms).find((p) => p[0] === id) || LAYOUT_PAGES[0];
-const roomsOf = (ui) => { const D = ui.S ? homeData(ui.S) : null; setFireplaceRoom(D?.fireplace?.room); setDeviceRooms(D?.devices); setGateRooms(D?.gates); if (D) badgeItems(D); return D?.rooms || []; };
+export const roomsOf = (ui) => { const D = ui.S ? homeData(ui.S) : null; setFireplaceRoom(D?.fireplace?.room); setDeviceRooms(D?.devices); setGateRooms(D?.gates); if (D) badgeItems(D); return D?.rooms || []; };
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
 function state(ui) {
@@ -99,7 +99,7 @@ ${handles('lers', c.id)}</div>`;
 ${rooms.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="k">Räume</span>${seg(roomPages(rooms).map((p) => [p[0], p[1]]), le.page, 'page')}</div>` : ''}
 <div style="flex:1;min-height:0;overflow:auto"><div data-lecanvas style="position:relative;width:${W}px;height:${H}px;${grid};border-radius:6px">${cards}</div></div>
 ${hiddenHtml}
-<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:save" style="height:38px;padding:0 18px;border-radius:11px;${le.dirty ? 'outline:2px solid var(--accent)' : ''}">Speichern</button><button type="button" class="nav3d" data-act="le:reset" style="height:38px;padding:0 18px;border-radius:11px">Auf Standard zurücksetzen</button><span class="k">Karten ziehen; Rand rechts, unten oder die Ecke ändert die Größe. Über einer anderen Karte kurz halten, dann tauschen beide den Platz. ✕ blendet aus. Das Raster ist fein (je grobe Zelle 4 x 4).</span></div>
+<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:save" style="height:38px;padding:0 18px;border-radius:11px;${le.dirty ? 'outline:2px solid var(--accent)' : ''}">Speichern</button><button type="button" class="nav3d" data-act="le:reset" style="height:38px;padding:0 18px;border-radius:11px">Auf Standard zurücksetzen</button><span class="k">Schneller: auf der Seite selbst lange drücken, dann „Bearbeiten“. Karten ziehen; Rand rechts, unten oder die Ecke ändert die Größe. Über einer anderen Karte kurz halten, dann tauschen beide den Platz. ✕ blendet aus. Das Raster ist fein (je grobe Zelle 4 x 4).</span></div>
 </section>`;
 }
 
@@ -396,7 +396,7 @@ const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h 
 /** Ziehen oder Größe ändern in einem Raster. o: {le, draw, list, id, canvas, cols, rows, cw, ch (px im Editor, ungedreht), rz ('r'|'b'|'c' = Größe), dirty}.
  *  Passt die Karte nicht (andere im Weg), gleitet sie an der Kante entlang. Hält man den Zeiger kurz über einer anderen Karte,
  *  tauschen beide ihre Plätze (Position und Größe); beim Loslassen über einer markierten Karte sofort. */
-function beginDrag(e, o) {
+export function beginDrag(e, o) {
   const { le, list } = o;
   const c = list.find((x) => x.id === o.id);
   if (!c) return;

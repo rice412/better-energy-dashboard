@@ -6,6 +6,7 @@ import { controlAction } from './steuerung.js';
 import { autoAction } from './wwauto.js';
 import { settingsHtml } from './einstellungen.js';
 import { layoutAction, layoutPointer } from './layouteditor.js';
+import { initEditMode, syncEditMode } from './editmode.js';
 import { setCustomLayout } from './layout.js';
 import { setCustomInner } from './inner.js';
 import { setCustomFlow } from './flow.js';
@@ -156,6 +157,7 @@ function draw() {
     syncRollo();
     syncCams();
     syncLicht();
+    syncEditMode();
   });
 }
 
@@ -336,6 +338,7 @@ function fit() {
   $stage.style.top = `${(window.innerHeight - DESIGN_H * s) / 2}px`;
 }
 layoutPointer(ui, $view, draw);
+initEditMode(ui, $view, $stage, draw);
 window.addEventListener('resize', () => { fit(); draw(); });
 window.addEventListener('hashchange', () => { ui.fpPop = false; draw(); });
 fit();
