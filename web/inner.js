@@ -216,4 +216,5 @@ export function innerGrid(key, parts, ctx = {}, padArg) {
 // iedit = {key, draft}: solange gesetzt, zeigt innerGrid für diese Karte den Entwurf. pchrome(part, key) liefert die Bedienelemente je Element.
 let iedit = null, pchrome = null;
 export function setInnerEdit(e) { iedit = e || null; }
+export const innerEditing = (key) => !!(iedit && iedit.key === key);
 export function setPartChrome(fn) { pchrome = fn; }

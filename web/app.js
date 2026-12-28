@@ -20,7 +20,7 @@ import { openLicht, syncLicht } from './licht.js';
 import { openSensor, sensorKeys } from './sensor.js';
 import { openEntity } from './entity.js';
 import { kamerasHtml, syncCams, openCamera } from './kameras.js';
-import { startHtml, listeHtml, listAction, schoolAck, kartePageHtml, homeData } from './start.js';
+import { startHtml, listeHtml, listAction, schoolAck, kartePageHtml, homeData, syncRoomBars } from './start.js';
 import { syncMaps, mapAction } from './maps.js';
 import { kalenderHtml, calAction } from './kalender.js';
 
@@ -156,6 +156,7 @@ function draw() {
     if (ui.S) syncMaps(homeData(ui.S));
     syncRollo();
     syncCams();
+    syncRoomBars($view);
     syncLicht();
     syncEditMode();
   });
