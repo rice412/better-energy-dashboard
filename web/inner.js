@@ -158,7 +158,7 @@ export const ROOM_INNER = {
   geraete: roomEntry('geraete', 'Geräte', { kopf: 'Titel', medien: 'Fernseher und Lautsprecher', schalter: 'Schalter', regler: 'Auswahl, Zahlen, Szenen' },
     [P('kopf', 1, 1, 24, 3), P('medien', 1, 4, 24, 10), P('schalter', 1, 14, 24, 6), P('regler', 1, 20, 24, 5)]),
   kamin: roomEntry('kamin', 'Kamin', { kopf: 'Name, Status, Ein/Aus', stufe: 'Heizstufe', soll: 'Solltemperatur', werte: 'Raum, Rauchgas, Leistung', pellets: 'Pellets', steuerung: 'Kaminsteuerung' },
-    [P('kopf', 1, 1, 24, 3), P('stufe', 1, 4, 24, 2), P('soll', 1, 6, 24, 2), P('werte', 1, 8, 24, 3), P('pellets', 1, 11, 24, 2), P('steuerung', 1, 13, 24, 12)]),
+    [P('kopf', 1, 1, 24, 4), P('stufe', 1, 5, 24, 3), P('soll', 1, 8, 24, 3), P('werte', 1, 11, 24, 6), P('pellets', 1, 17, 24, 3), P('steuerung', 1, 20, 24, 5)]),
 };
 ROOM_INNER.automationen = roomEntry('automationen', 'Automationen', { kopf: 'Titel und Anzahl', liste: 'Automationen' }, [P('kopf', 1, 1, 24, 3), P('liste', 1, 4, 24, 21)]);
 ROOM_INNER.tor = roomEntry('tor', 'Tor', { kopf: 'Name und Status', bild: 'Tor-Animation', steuerung: 'Tasten' }, [P('kopf', 1, 1, 24, 3), P('bild', 1, 4, 24, 15), P('steuerung', 1, 19, 24, 6)]);

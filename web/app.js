@@ -257,6 +257,7 @@ const FLOW_KEYS = {
   bat: [['battery_soc', 'battery_charge_power', 'battery_discharge_power'], 'Batterie'], wp: [['heatpump_power'], 'Wärmepumpe'],
   auto: [['wallbox_power', 'car_soc'], 'Wallbox'], haus: [['house_power'], 'Haus'],
 };
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.fpPop) { ui.fpPop = false; draw(); } });
 $view.addEventListener('keydown', (e) => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-act][role="button"]')) { e.preventDefault(); e.target.click(); }
 });
@@ -287,6 +288,12 @@ $view.addEventListener('click', (e) => {
   if (kind === 'dv') { deviceAction(ui, homeData(ui.S), id, a.dataset, draw); draw(); return; }
   if (kind === 'gt') { gateAction(ui, homeData(ui.S), id, a.dataset, draw); draw(); return; }
   if (kind === 'sun') { sonneAction(ui, homeData(ui.S), id, a.dataset, draw); draw(); return; }
+  if (kind === 'fpo') {   // Popup der Kaminsteuerung: öffnen, schließen, Tipp auf den dunklen Rand schließt
+    if (id === 'bg' && e.target !== a) return;
+    ui.fpPop = id === 'open';
+    draw();
+    return;
+  }
   if (kind === 'fp') { fireplaceAction(ui, ui.S, id, a.dataset, draw); draw(); return; }
   if (kind === 'lst') { listAction(ui, ui.S, id, a.dataset); draw(); return; }
   if (kind === 'au') { autoRun(ui, ui.S, id); draw(); setTimeout(draw, 4100); return; }
@@ -323,7 +330,7 @@ function fit() {
 }
 layoutPointer(ui, $view, draw);
 window.addEventListener('resize', () => { fit(); draw(); });
-window.addEventListener('hashchange', draw);
+window.addEventListener('hashchange', () => { ui.fpPop = false; draw(); });
 fit();
 
 // --- Einstellungen (Theme, Akzent, Animationen) --------------------------------

@@ -383,3 +383,12 @@ html.phone .sn-now { font-size: 18px; }
 .au-run { flex: none; width: 34px; height: 30px; padding: 0; border-radius: 10px; justify-content: center; margin-right: 8px; font-size: 12px; }
 .au-run.sure { width: auto; padding: 0 10px; color: #F5B73B; border-color: rgba(245,183,59,.6); }
 .st-t.au-na { opacity: .55; }
+
+/* Kamin: Knopf zur Kaminsteuerung und Popup */
+.rm-fpctl { width: 100%; height: auto; min-height: 48px; padding: 8px 12px; border-radius: 14px; justify-content: flex-start; gap: 10px; text-align: left; }
+.rm-fpctl > span:nth-child(2) { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.rm-fpctl b { font-size: 14px; }
+.rm-fpctl .k { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rm-fpctl.off { opacity: .7; }
+.rm-chev { font-size: 22px; color: var(--mute2); flex: none; }
+.rm-fppop { width: 460px; }

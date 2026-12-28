@@ -198,13 +198,13 @@ const COARSE_LAYOUT = {
     ],
     'einst-themes': [{ id: 'design', x: 1, y: 1, w: 4, h: 10 }],
     raum: [
-      { id: 'klima', x: 1, y: 1, w: 4, h: 2 }, { id: 'kamin', x: 1, y: 3, w: 4, h: 14 },
-      { id: 'lichter', x: 1, y: 17, w: 4, h: 5 }, { id: 'rollos', x: 1, y: 22, w: 4, h: 5 },
+      { id: 'klima', x: 1, y: 1, w: 4, h: 2 }, { id: 'kamin', x: 1, y: 3, w: 4, h: 9 },
+      { id: 'lichter', x: 1, y: 12, w: 4, h: 5 }, { id: 'rollos', x: 1, y: 17, w: 4, h: 5 },
     ],
     'raum-ohne-kamin': [{ id: 'klima', x: 1, y: 1, w: 4, h: 2 }, { id: 'lichter', x: 1, y: 3, w: 4, h: 5 }, { id: 'rollos', x: 1, y: 8, w: 4, h: 5 }],
     'raum-kamin-geraete': [
-      { id: 'klima', x: 1, y: 1, w: 4, h: 2 }, { id: 'geraete', x: 1, y: 3, w: 4, h: 9 }, { id: 'kamin', x: 1, y: 12, w: 4, h: 14 },
-      { id: 'lichter', x: 1, y: 26, w: 4, h: 5 }, { id: 'rollos', x: 1, y: 31, w: 4, h: 5 },
+      { id: 'klima', x: 1, y: 1, w: 4, h: 2 }, { id: 'geraete', x: 1, y: 3, w: 4, h: 9 }, { id: 'kamin', x: 1, y: 12, w: 4, h: 9 },
+      { id: 'lichter', x: 1, y: 21, w: 4, h: 5 }, { id: 'rollos', x: 1, y: 26, w: 4, h: 5 },
     ],
     'raum-geraete': [{ id: 'klima', x: 1, y: 1, w: 4, h: 2 }, { id: 'geraete', x: 1, y: 3, w: 4, h: 9 }, { id: 'lichter', x: 1, y: 12, w: 4, h: 5 }, { id: 'rollos', x: 1, y: 17, w: 4, h: 5 }],
     'raum-tor': [{ id: 'tor', x: 1, y: 1, w: 4, h: 10 }, { id: 'klima', x: 1, y: 11, w: 4, h: 2 }, { id: 'lichter', x: 1, y: 13, w: 4, h: 5 }],
@@ -262,6 +262,13 @@ function withAutos(profile, list) {
   if (profile === 'phone') {
     const y = Math.max(...out.map((c) => c.y + c.h));
     return [...out, { id: 'automationen', x: 1, y, w: PHONE.cols * SUB, h: 5 * SUB }];
+  }
+  // Kamin mit Platz darunter (seit die Kaminsteuerung im Popup ist): Automationen unter den Kamin
+  const fp = out.find((x) => x.id === 'kamin');
+  if (fp && fp.h >= 7 * SUB) {
+    out.push({ id: 'automationen', x: fp.x, y: fp.y + 5 * SUB, w: fp.w, h: fp.h - 5 * SUB });
+    fp.h = 5 * SUB;
+    return out;
   }
   const c = out.filter((x) => x.id === 'rollos' || x.id === 'lichter').sort((a, b) => b.h - a.h || (a.id === 'rollos' ? -1 : 1))[0];
   if (!c || c.h < 4 * SUB) return out;
