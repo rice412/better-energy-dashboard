@@ -192,17 +192,28 @@ export function innerArea(key, w, h) {
 
 /** Eigene Anordnung als Raster-HTML (nur Tablet). null = keine eigene Anordnung, die Karte nutzt ihr bisheriges Aussehen. */
 export function innerGrid(key, parts, ctx = {}, padArg) {
-  if (ctx.phone || !hasCustomInner(key)) return null;
+  // Beim Anordnen direkt auf der Seite (web/editmode.js) zeigt die Karte den Entwurf, auch ohne eigene Anordnung
+  const editing = !!(iedit && iedit.key === key && pchrome);
+  if (ctx.phone || (!editing && !hasCustomInner(key))) return null;
   const { W0, H0, pad } = innerArea(key, ctx.w || 0, ctx.h || 0);
   const pd = padArg ?? pad;
   const cw = (W0 + 2 * pad - 2 * pd) / INNER_COLS, ch = (H0 + 2 * pad - 2 * pd) / INNER_ROWS;
   const cp = innerInfo(key)?.cellPad ?? 3, bl = innerInfo(key)?.bleed || 0;
-  const cells = savedInner(key).map((c) => {
+  const cells = (editing ? iedit.draft : savedInner(key)).map((c) => {
     const src = parts[c.id];
     // Elemente können als Funktion geliefert werden und bekommen ihre Größe in px (für Diagramme)
-    const html = typeof src === 'function' ? src({ w: Math.max(60, Math.round(c.w * cw - 2 * cp)), h: Math.max(40, Math.round(c.h * ch - 2 * cp)) }) : src;
+    let html = typeof src === 'function' ? src({ w: Math.max(60, Math.round(c.w * cw - 2 * cp)), h: Math.max(40, Math.round(c.h * ch - 2 * cp)) }) : src;
+    if (!html && editing) html = '<span></span>';   // leeres Element trotzdem anfassbar
     if (!html) return '';
-    return `<div data-part="${c.id}" style="grid-column:${c.x} / span ${c.w};grid-row:${c.y} / span ${c.h};min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:${cp}px;box-sizing:border-box">${html}</div>`;
+    return `<div data-part="${c.id}" style="grid-column:${c.x} / span ${c.w};grid-row:${c.y} / span ${c.h};min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:${cp}px;box-sizing:border-box${editing ? ';position:relative;overflow:visible' : ''}">${html}${editing ? pchrome(c, key) : ''}</div>`;
   }).join('');
-  return `<div style="flex:1 1 0;min-height:0;align-self:stretch;width:100%;display:grid;grid-template-columns:repeat(${INNER_COLS},minmax(0,1fr));grid-template-rows:repeat(${INNER_ROWS},minmax(0,1fr));padding:${pd}px;box-sizing:border-box${bl ? `;margin:-${bl}px;width:calc(100% + ${2 * bl}px);align-self:stretch` : ''}">${cells}</div>`;
+  const bg = editing ? `;background-image:linear-gradient(to right,var(--em-fine) 1px,transparent 1px),linear-gradient(to bottom,var(--em-fine) 1px,transparent 1px);background-size:${(100 / INNER_COLS * 4).toFixed(4)}% ${(100 / INNER_ROWS * 4).toFixed(4)}%;background-origin:content-box;background-clip:content-box` : '';
+  const attrs = editing ? ` data-igrid="${key}" data-ecols="${INNER_COLS}" data-erows="${INNER_ROWS}" class="em-igrid"` : '';
+  return `<div${attrs} style="flex:1 1 0;min-height:0;align-self:stretch;width:100%;display:grid;grid-template-columns:repeat(${INNER_COLS},minmax(0,1fr));grid-template-rows:repeat(${INNER_ROWS},minmax(0,1fr));padding:${pd}px;box-sizing:border-box${bl ? `;margin:-${bl}px;width:calc(100% + ${2 * bl}px);align-self:stretch` : ''}${bg}">${cells}</div>`;
 }
+
+// --- Anordnen direkt auf der Seite (web/editmode.js) ---------------------------------------
+// iedit = {key, draft}: solange gesetzt, zeigt innerGrid für diese Karte den Entwurf. pchrome(part, key) liefert die Bedienelemente je Element.
+let iedit = null, pchrome = null;
+export function setInnerEdit(e) { iedit = e || null; }
+export function setPartChrome(fn) { pchrome = fn; }

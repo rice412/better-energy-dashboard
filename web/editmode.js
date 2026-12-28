@@ -2,9 +2,12 @@
 // aktuelle Seite zum Editor: Karten ziehen, Größe ändern, über einer anderen Karte halten tauscht beide,
 // ausblenden und über "+" wieder hinzufügen. Gespeichert wird erst mit "Fertig" (settings.yaml, display.layout).
 // Es wird das Profil des Geräts bearbeitet, auf dem man gerade ist (Tablet oder Smartphone).
+// Auf dem Tablet ordnet „Inhalt“ die Elemente einer Karte direkt auf der Karte an (display.inner),
+// „Energiefluss“ öffnet den Editor für Kästen und Leitungen als Fenster über der Seite.
 import { esc, render } from './util.js';
 import { LAYOUT_PAGES, SUB, defaultFor, isPhone, layoutFor, roomPages, setCardChrome, setCustomLayout, setEditDraft } from './layout.js';
-import { beginDrag, roomsOf } from './layouteditor.js';
+import { INNER_COLS, INNER_ROWS, innerInfo, innerKeyFor, innerLayout, setCustomInner, setInnerEdit, setPartChrome } from './inner.js';
+import { beginDrag, flowEditorOpen, flowSheetHtml, layoutAction, layoutPointer, openFlowEditor, roomsOf } from './layouteditor.js';
 
 const PRESS_MS = 600;      // so lange drücken, bis der Stift erscheint
 const PEN_MS = 6000;       // so lange bleibt der Stift sichtbar
@@ -13,11 +16,27 @@ const UNDO_MAX = 50;
 const CONFIRM_MS = 3000;   // "Verwerfen?" muss innerhalb dieser Zeit bestätigt werden
 
 /** Zustand des Bearbeitens. le-kompatibel (drag, swapId), damit beginDrag aus dem Layout-Editor passt. */
-export const EM = { on: false, page: '', profile: 'tablet', draft: null, saved: '', undo: [], redo: [], drag: null, swapId: null, tray: false, msg: null, busy: false, confirm: 0, pen: null };
+export const EM = { on: false, page: '', profile: 'tablet', draft: null, saved: '', undo: [], redo: [], drag: null, swapId: null, tray: false, msg: null, busy: false, confirm: 0, pen: null,
+  inner: null,      // Schlüssel der Karte, deren Inhalt gerade angeordnet wird (z. B. "uebersicht.preis")
+  idrafts: {},      // Entwürfe der Kartenelemente je Schlüssel
+  isaved: {},       // Stand der Kartenelemente beim Öffnen, um Änderungen zu erkennen
+};
 
 let ui = null, draw = () => {}, host = null, view = null;
 const clone = (v) => JSON.parse(JSON.stringify(v));
-const snap = () => JSON.stringify(EM.draft);
+// Ein Schritt fürs Rückgängigmachen umfasst Karten und Kartenelemente
+const snap = () => JSON.stringify({ d: EM.draft, i: EM.idrafts });
+function restore(s) {
+  const v = JSON.parse(s);
+  EM.draft.splice(0, EM.draft.length, ...v.d);
+  // Entwürfe an Ort und Stelle ersetzen, damit innerGrid weiter auf dieselbe Liste schaut
+  Object.keys(EM.idrafts).forEach((k) => { if (!v.i[k]) delete EM.idrafts[k]; });
+  Object.entries(v.i).forEach(([k, list]) => { if (EM.idrafts[k]) EM.idrafts[k].splice(0, EM.idrafts[k].length, ...list); else EM.idrafts[k] = list; });
+  if (EM.inner) setInnerEdit({ key: EM.inner, draft: EM.idrafts[EM.inner] || [] });
+}
+const cardsChanged = () => JSON.stringify(EM.draft) !== EM.saved;
+const innerChanged = () => Object.keys(EM.idrafts).filter((k) => JSON.stringify(EM.idrafts[k]) !== EM.isaved[k]);
+const dirty = () => cardsChanged() || innerChanged().length > 0;
 
 /** Namen der Karten einer Seite, wie im Layout-Editor. */
 function pageInfo(page) {
@@ -32,7 +51,27 @@ function cardChrome(c, half) {
   return `<div class="em-card${drag ? ' drag' : ''}${swap ? ' swap' : ''}" data-emc="${esc(c.id)}" style="inset:${half}px" tabindex="0" role="group" aria-label="${esc(labelOf(c.id))}: ziehen zum Verschieben, Pfeiltasten verschieben, mit Umschalt die Größe ändern">
 <span class="em-name">${EM.profile === 'phone' ? svg('M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01', 14) : ''}${swap ? '⇄ Tauschen' : esc(labelOf(c.id))}</span>
 <button type="button" class="em-x" data-em="hide" data-v="${esc(c.id)}" aria-label="${esc(labelOf(c.id))} ausblenden">${svg('M6 6l12 12M18 6L6 18', 14)}</button>
-<span class="em-rz em-rz-r" data-emrz="r"></span><span class="em-rz em-rz-b" data-emrz="b"></span><span class="em-rz em-rz-c" data-emrz="c" aria-hidden="true"></span>
+${cardTools(c)}<span class="em-rz em-rz-r" data-emrz="r"></span><span class="em-rz em-rz-b" data-emrz="b"></span><span class="em-rz em-rz-c" data-emrz="c" aria-hidden="true"></span>
+</div>`;
+}
+
+/** Knöpfe unten auf der Karte: Inhalt anordnen und (beim Energiefluss) Kästen und Leitungen. Nur Tablet, auf dem Smartphone stehen die Elemente untereinander. */
+function cardTools(c) {
+  if (EM.profile !== 'tablet') return '';
+  const key = innerKeyFor(EM.page, c.id);
+  const flow = c.id === 'fluss' && (EM.page === 'start' || EM.page === 'uebersicht');
+  if (!key && !flow) return '';
+  return `<span class="em-tools-c">${key ? `<button type="button" class="nav3d em-cb" data-em="inner" data-v="${esc(key)}">${svg('M4 4h7v7H4zM13 4h7v4h-7zM13 12h7v8h-7zM4 15h7v5H4z', 15)}Inhalt</button>` : ''}${flow ? `<button type="button" class="nav3d em-cb" data-em="flow">${svg('M13 2L4 14h7l-1 8 9-12h-7z', 15)}Energiefluss</button>` : ''}</span>`;
+}
+
+/** Bedienelemente über jedem Element einer Karte, während ihr Inhalt angeordnet wird. */
+function partChrome(p, key) {
+  const name = innerInfo(key)?.parts?.[p.id] || p.id;
+  const drag = EM.drag?.id === p.id, swap = EM.swapId === p.id;
+  return `<div class="em-part${drag ? ' drag' : ''}${swap ? ' swap' : ''}" data-emp="${esc(p.id)}" tabindex="0" role="group" aria-label="${esc(name)}: ziehen zum Verschieben">
+<span class="em-pname">${swap ? '⇄ Tauschen' : esc(name)}</span>
+<button type="button" class="em-x em-px" data-em="phide" data-v="${esc(p.id)}" aria-label="${esc(name)} ausblenden">${svg('M6 6l12 12M18 6L6 18', 12)}</button>
+<span class="em-rz em-rz-r" data-emrz="r"></span><span class="em-rz em-rz-b" data-emrz="b"></span><span class="em-rz em-rz-c em-prz" data-emrz="c" aria-hidden="true"></span>
 </div>`;
 }
 
@@ -53,27 +92,48 @@ function hostHtml() {
     return `<button type="button" class="em-pen nav3d" data-em="enter" aria-label="Diese Ansicht bearbeiten" title="Ansicht bearbeiten">${svg(I.pen, 20)}<span>Bearbeiten</span></button>`;
   }
   const phone = EM.profile === 'phone';
-  const hidden = hiddenCards();
+  const inner = EM.inner ? innerInfo(EM.inner) : null;
+  const hidden = inner ? hiddenParts() : hiddenCards();
   const msg = EM.msg ? `<span class="em-msg${EM.msg.ok ? ' ok' : ''}" role="status">${esc(EM.msg.text)}</span>` : '';
   const sure = EM.confirm && Date.now() < EM.confirm;
-  const dirty = snap() !== EM.saved;
+  const changed = dirty();
   const btn = (op, icon, label, extra = '', on = false) => `<button type="button" class="nav3d em-b${on ? ' on' : ''}" data-em="${op}" aria-label="${label}" title="${label}"${extra}>${svg(icon)}${phone ? '' : `<span>${label}</span>`}</button>`;
   const bar = `<div class="em-bar" role="toolbar" aria-label="Ansicht bearbeiten">
-<span class="em-title">${svg(I.pen, 18)}<b>${esc(pageInfo(EM.page)[1])}</b>${phone ? '' : `<span class="k">${EM.profile === 'phone' ? 'Smartphone' : 'Tablet'}</span>`}</span>
+${inner ? `<button type="button" class="nav3d em-b" data-em="iback" aria-label="Zurück zu den Karten">${svg('M15 18l-6-6 6-6')}<span>Karten</span></button><span class="em-title"><b>Inhalt: ${esc(inner.label)}</b></span>`
+    : `<span class="em-title">${svg(I.pen, 18)}<b>${esc(pageInfo(EM.page)[1])}</b>${phone ? '' : `<span class="k">${EM.profile === 'phone' ? 'Smartphone' : 'Tablet'}</span>`}</span>`}
 ${msg}
 <span class="em-tools">
 <button type="button" class="nav3d em-b em-i" data-em="undo" aria-label="Rückgängig" title="Rückgängig"${EM.undo.length ? '' : ' disabled'}>${svg(I.undo)}</button>
 <button type="button" class="nav3d em-b em-i" data-em="redo" aria-label="Wiederholen" title="Wiederholen"${EM.redo.length ? '' : ' disabled'}>${svg(I.redo)}</button>
-${btn('tray', I.plus, `Karte${hidden.length ? ` (${hidden.length})` : ''}`, ` aria-expanded="${EM.tray}"`, EM.tray)}
+${btn('tray', I.plus, `${inner ? 'Element' : 'Karte'}${hidden.length ? ` (${hidden.length})` : ''}`, ` aria-expanded="${EM.tray}"`, EM.tray)}
 ${btn('reset', I.reset, 'Standard')}
 <button type="button" class="nav3d em-b${sure ? ' warn' : ''}" data-em="cancel">${sure ? 'Verwerfen?' : 'Abbrechen'}</button>
-<button type="button" class="nav3d em-b em-done" data-em="done"${EM.busy ? ' disabled' : ''}>${svg(I.check)}<span>${dirty ? 'Fertig' : 'Schließen'}</span></button>
+<button type="button" class="nav3d em-b em-done" data-em="done"${EM.busy ? ' disabled' : ''}>${svg(I.check)}<span>${changed ? 'Fertig' : 'Schließen'}</span></button>
 </span></div>`;
-  const tray = EM.tray ? `<div class="em-tray" role="dialog" aria-label="Karte hinzufügen">
-<div class="em-tray-h"><b>Karte hinzufügen</b><span class="k">${hidden.length ? 'Antippen setzt sie auf den ersten freien Platz' : 'Alle Karten dieser Seite sind schon sichtbar'}</span></div>
-${hidden.length ? `<div class="em-tray-list">${hidden.map(([id, name]) => `<button type="button" class="nav3d em-add" data-em="add" data-v="${esc(id)}">${svg(I.plus, 16)}${esc(name)}</button>`).join('')}</div>` : ''}
+  const what = inner ? 'Element' : 'Karte';
+  const tray = EM.tray ? `<div class="em-tray" role="dialog" aria-label="${what} hinzufügen">
+<div class="em-tray-h"><b>${what} hinzufügen</b><span class="k">${hidden.length ? 'Antippen setzt es auf den ersten freien Platz' : inner ? 'Alle Elemente dieser Karte sind schon sichtbar' : 'Alle Karten dieser Seite sind schon sichtbar'}</span></div>
+${hidden.length ? `<div class="em-tray-list">${hidden.map(([id, name]) => `<button type="button" class="nav3d em-add" data-em="${inner ? 'padd' : 'add'}" data-v="${esc(id)}">${svg(I.plus, 16)}${esc(name)}</button>`).join('')}</div>` : ''}
 </div>` : '';
-  return bar + tray;
+  const sheet = flowEditorOpen(ui) ? `<div class="em-sheet-back"><div class="em-sheet" role="dialog" aria-modal="true" aria-label="Energiefluss anordnen">${flowSheetHtml(ui)}</div></div>` : '';
+  return bar + tray + sheet;
+}
+
+function hiddenParts() {
+  const used = new Set((EM.idrafts[EM.inner] || []).map((c) => c.id));
+  return Object.entries(innerInfo(EM.inner)?.parts || {}).filter(([id]) => !used.has(id));
+}
+
+/** Freier Platz für ein Element in der Karte (48 x 48), zuerst in Standardgröße. */
+function freePart(id) {
+  const list = EM.idrafts[EM.inner];
+  const def = innerInfo(EM.inner)?.def?.find((c) => c.id === id) || { w: 12, h: 12 };
+  const ok = (c) => c.x + c.w - 1 <= INNER_COLS && c.y + c.h - 1 <= INNER_ROWS && !list.some((o) => overlap(c, o));
+  for (let w = def.w, h = def.h; w >= 2 && h >= 2;) {
+    for (let y = 1; y + h - 1 <= INNER_ROWS; y += 1) for (let x = 1; x + w - 1 <= INNER_COLS; x += 1) if (ok({ x, y, w, h })) return { id, x, y, w, h };
+    if (w >= h) w -= 2; else h -= 2;
+  }
+  return null;
 }
 
 function hiddenCards() {
@@ -87,7 +147,7 @@ function gridEl() {
 }
 
 /** Rastermaße in ungedrehten px und ein Ersatz-"canvas" für beginDrag, der genau die Inhaltsfläche des Rasters beschreibt. */
-function gridGeom(grid) {
+function gridGeom(grid, fixedRows = false) {
   const cs = getComputedStyle(grid);
   const pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0;
   const pt = parseFloat(cs.paddingTop) || 0, pb = parseFloat(cs.paddingBottom) || 0;
@@ -101,7 +161,7 @@ function gridGeom(grid) {
       return { left: r.left + pl * s, top: r.top + pt * s, width: W * s, height: H * s };
     },
   };
-  const ch = EM.profile === 'phone' ? Number(grid.dataset.epy) : H / rows;
+  const ch = EM.profile === 'phone' && !fixedRows ? Number(grid.dataset.epy) : H / rows;
   return { cols, rows, cw: W / cols, ch, canvas };
 }
 
@@ -152,33 +212,62 @@ function enter(page) {
   const profile = isPhone() ? 'phone' : 'tablet';
   setEditDraft(null);
   const draft = clone(layoutFor(profile, page) || []);
-  Object.assign(EM, { on: true, page, profile, draft, saved: JSON.stringify(draft), undo: [], redo: [], drag: null, swapId: null, tray: false, msg: null, busy: false, confirm: 0, pen: null });
+  Object.assign(EM, { on: true, page, profile, draft, saved: JSON.stringify(draft), undo: [], redo: [], drag: null, swapId: null, tray: false, msg: null, busy: false, confirm: 0, pen: null, inner: null, idrafts: {}, isaved: {} });
   setEditDraft(EM);
   document.documentElement.classList.add('em-on');
   draw();
 }
 
+function openInner(key) {
+  if (!innerInfo(key)) return;
+  if (!EM.idrafts[key]) {
+    EM.idrafts[key] = clone(innerLayout(key));
+    EM.isaved[key] = JSON.stringify(EM.idrafts[key]);
+  }
+  EM.inner = key; EM.tray = false; EM.msg = null;
+  setInnerEdit({ key, draft: EM.idrafts[key] });
+  document.documentElement.classList.add('em-inner');
+  draw();
+}
+
+function closeInner() {
+  EM.inner = null; EM.tray = false;
+  setInnerEdit(null);
+  document.documentElement.classList.remove('em-inner');
+  draw();
+}
+
 export function exitEdit() {
   if (!EM.on) return;
-  EM.on = false; EM.draft = null; EM.tray = false; EM.drag = null; EM.swapId = null;
+  EM.on = false; EM.draft = null; EM.tray = false; EM.drag = null; EM.swapId = null; EM.inner = null; EM.idrafts = {}; EM.isaved = {};
   setEditDraft(null);
-  document.documentElement.classList.remove('em-on');
+  setInnerEdit(null);
+  if (ui?.le) ui.le.mode = null;   // offenen Energiefluss-Editor schließen
+  document.documentElement.classList.remove('em-on', 'em-inner');
   draw();
 }
 
 async function save() {
   if (!EM.draft.length) { EM.msg = { ok: false, text: 'Mindestens eine Karte muss sichtbar bleiben' }; draw(); return; }
-  if (snap() === EM.saved) { exitEdit(); return; }
-  // Entspricht der Entwurf dem Standard, wird das eigene Layout gelöscht: so wirken spätere Verbesserungen am Standard weiter
-  const def = defaultFor(EM.profile, EM.page) || [];
-  const same = JSON.stringify(EM.draft.map(({ id, x, y, w, h }) => ({ id, x, y, w, h }))) === JSON.stringify(def.map(({ id, x, y, w, h }) => ({ id, x, y, w, h })));
+  if (!dirty()) { exitEdit(); return; }
+  if (innerChanged().some((k) => !EM.idrafts[k].length)) { EM.msg = { ok: false, text: 'Jede Karte braucht mindestens ein sichtbares Element' }; draw(); return; }
+  // Entspricht ein Entwurf dem Standard, wird die eigene Anordnung gelöscht: so wirken spätere Verbesserungen am Standard weiter
+  const plain = (l) => JSON.stringify((l || []).map(({ id, x, y, w, h }) => ({ id, x, y, w, h })));
+  const display = {};
+  if (cardsChanged()) {
+    const same = plain(EM.draft) === plain(defaultFor(EM.profile, EM.page));
+    display.layout = { [EM.profile]: { [EM.page]: same ? [] : EM.draft } };
+  }
+  const inner = innerChanged();
+  if (inner.length) display.inner = Object.fromEntries(inner.map((k) => [k, plain(EM.idrafts[k]) === plain(innerInfo(k)?.def) ? [] : EM.idrafts[k]]));
   EM.busy = true; draw();
   try {
-    const body = { display: { layout: { [EM.profile]: { [EM.page]: same ? [] : EM.draft } } } };
+    const body = { display };
     const r = await fetch(ui.api('api/settings'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : `Fehler ${r.status}`);
-    setCustomLayout(j.display?.layout);
+    if (display.layout) setCustomLayout(j.display?.layout);
+    if (display.inner) setCustomInner(j.display?.inner);
     EM.busy = false;
     exitEdit();
   } catch (e) {
@@ -191,8 +280,19 @@ async function save() {
 function action(op, v) {
   if (op === 'enter') { if (EM.pen) enter(EM.pen.page); return; }
   if (!EM.on) return;
-  if (op === 'undo' && EM.undo.length) { EM.redo.push(snap()); EM.draft.splice(0, EM.draft.length, ...JSON.parse(EM.undo.pop())); EM.msg = null; draw(); return; }
-  if (op === 'redo' && EM.redo.length) { EM.undo.push(snap()); EM.draft.splice(0, EM.draft.length, ...JSON.parse(EM.redo.pop())); EM.msg = null; draw(); return; }
+  if (op === 'undo' && EM.undo.length) { EM.redo.push(snap()); restore(EM.undo.pop()); EM.msg = null; draw(); return; }
+  if (op === 'redo' && EM.redo.length) { EM.undo.push(snap()); restore(EM.redo.pop()); EM.msg = null; draw(); return; }
+  if (op === 'inner') { openInner(v); return; }
+  if (op === 'iback') { closeInner(); return; }
+  if (op === 'flow') { openFlowEditor(ui, EM.page, draw); return; }
+  if (op === 'phide') { change(() => { const l = EM.idrafts[EM.inner]; const i = l.findIndex((c) => c.id === v); if (i >= 0) l.splice(i, 1); }); return; }
+  if (op === 'padd') {
+    const spot = freePart(v);
+    if (!spot) { EM.msg = { ok: false, text: 'Kein freier Platz: erst ein Element verkleinern oder ausblenden' }; draw(); return; }
+    change(() => { EM.idrafts[EM.inner].push(spot); });
+    if (!hiddenParts().length) { EM.tray = false; draw(); }
+    return;
+  }
   if (op === 'tray') { EM.tray = !EM.tray; draw(); return; }
   if (op === 'hide') { change(() => { const i = EM.draft.findIndex((c) => c.id === v); if (i >= 0) EM.draft.splice(i, 1); }); return; }
   if (op === 'add') {
@@ -202,9 +302,13 @@ function action(op, v) {
     if (!hiddenCards().length) { EM.tray = false; draw(); }
     return;
   }
-  if (op === 'reset') { change(() => { EM.draft.splice(0, EM.draft.length, ...clone(defaultFor(EM.profile, EM.page) || [])); }); EM.msg = { ok: true, text: 'Standard geladen, mit Fertig übernehmen' }; draw(); return; }
+  if (op === 'reset') {
+    if (EM.inner) change(() => { EM.idrafts[EM.inner].splice(0, EM.idrafts[EM.inner].length, ...clone(innerInfo(EM.inner)?.def || [])); });
+    else change(() => { EM.draft.splice(0, EM.draft.length, ...clone(defaultFor(EM.profile, EM.page) || [])); });
+    EM.msg = { ok: true, text: 'Standard geladen, mit Fertig übernehmen' }; draw(); return;
+  }
   if (op === 'cancel') {
-    if (snap() === EM.saved || (EM.confirm && Date.now() < EM.confirm)) { exitEdit(); return; }
+    if (!dirty() || (EM.confirm && Date.now() < EM.confirm)) { exitEdit(); return; }
     EM.confirm = Date.now() + CONFIRM_MS; draw();
     setTimeout(() => { EM.confirm = 0; draw(); }, CONFIRM_MS + 50);
     return;
@@ -232,6 +336,7 @@ export function initEditMode(appUi, $view, $stage, drawFn) {
   host.id = 'em-host';
   $stage.appendChild(host);
   setCardChrome(cardChrome);
+  setPartChrome(partChrome);
 
   // Langes Drücken: Stift anbieten, wenn die Seite ein Raster hat
   let press = null, swallow = false;
@@ -267,14 +372,30 @@ export function initEditMode(appUi, $view, $stage, drawFn) {
     if (b) action(b.dataset.em, b.dataset.v);
   }, true);
   host.addEventListener('click', (e) => {
+    const le = e.target.closest('[data-act^="le:"]');   // Energiefluss-Editor im Fenster
+    if (le) { layoutAction(ui, le.dataset.act.slice(3), le.dataset, draw); return; }
     const b = e.target.closest('[data-em]');
     if (b && !b.disabled) action(b.dataset.em, b.dataset.v);
   });
+  layoutPointer(ui, host, draw);
 
   // Ziehen und Größe ändern; über einer anderen Karte kurz halten tauscht beide
   $view.addEventListener('pointerdown', (e) => {
     if (!EM.on) return;
     e.stopPropagation();
+    const part = e.target.closest('[data-emp]');
+    if (part && EM.inner && !e.target.closest('[data-em]')) {
+      const ig = part.closest('[data-igrid]');
+      if (!ig) return;
+      const g = gridGeom(ig, true);
+      const before = snap();
+      const rz = e.target.closest('[data-emrz]')?.dataset.emrz;
+      beginDrag(e, { le: EM, draw, list: EM.idrafts[EM.inner], id: part.dataset.emp, canvas: g.canvas, cols: g.cols, rows: g.rows, cw: g.cw, ch: g.ch, rz, dirty: () => { EM.msg = null; } });
+      const end = () => { window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); setTimeout(() => { remember(before); draw(); }, 0); };
+      window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+      return;
+    }
+    if (EM.inner) return;
     const card = e.target.closest('[data-emc]');
     if (!card || e.target.closest('[data-em]')) return;
     // Smartphone: die Seite muss scrollen können, gezogen wird nur am Namen, die Größe an den Anfassern
@@ -291,7 +412,12 @@ export function initEditMode(appUi, $view, $stage, drawFn) {
 
   window.addEventListener('keydown', (e) => {
     if (!EM.on) return;
-    if (e.key === 'Escape') { if (EM.tray) { EM.tray = false; draw(); } else action('cancel'); return; }
+    if (e.key === 'Escape') {
+      if (flowEditorOpen(ui)) layoutAction(ui, 'fback', {}, draw);
+      else if (EM.tray) { EM.tray = false; draw(); } else if (EM.inner) closeInner(); else action('cancel');
+      return;
+    }
+    if (flowEditorOpen(ui)) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); action(e.shiftKey ? 'redo' : 'undo'); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); action('redo'); return; }
     const card = e.target.closest?.('[data-emc]');
