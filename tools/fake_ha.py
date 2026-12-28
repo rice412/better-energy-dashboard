@@ -243,7 +243,9 @@ for _eid, _area, _name, _on, _mins in (("automation.wz_abendlicht", "wohnzimmer"
 STATES["lock.garage_tuer"] = _st("lock.garage_tuer", "locked", friendly_name="Garage Tür", supported_features=1)
 STATES["climate.wz_thermostat"] = _st("climate.wz_thermostat", "heat", friendly_name="Wohnzimmer Thermostat", temperature=21.0, current_temperature=20.4,
                                       min_temp=7, max_temp=30, target_temp_step=0.5, hvac_modes=["off", "heat", "auto"], preset_modes=["comfort", "eco", "boost"], preset_mode="comfort")
-for _e, _a in (("lock.garage_tuer", "garage"), ("climate.wz_thermostat", "wohnzimmer")):
+STATES["climate.kueche_display"] = _st("climate.kueche_display", "heat", friendly_name="Küche Wanddisplay", temperature=22.0, current_temperature=20.8,
+                                       current_humidity=58, hvac_action="heating", min_temp=5, max_temp=35, target_temp_step=0.5, hvac_modes=["off", "heat"], supported_features=385)
+for _e, _a in (("lock.garage_tuer", "garage"), ("climate.wz_thermostat", "wohnzimmer"), ("climate.kueche_display", "kueche")):
     HOME_REG["entity_registry"].append({"entity_id": _e, "area_id": _a, "labels": []})
 STATES["sensor.wz_feuchte"] = _st("sensor.wz_feuchte", "48", "%", friendly_name="Wohnzimmer Feuchte", device_class="humidity")
 HOME_REG["entity_registry"].append({"entity_id": "sensor.wz_feuchte", "area_id": "wohnzimmer", "labels": []})

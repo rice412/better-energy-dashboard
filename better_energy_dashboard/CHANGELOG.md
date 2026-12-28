@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.42.0
+
+- **Thermostat-Ansicht:** Das Popup von Thermostaten, etwa den Wall Displays, zeigt jetzt einen runden Bogen wie in Home Assistant. In der Mitte stehen groß die Solltemperatur, darüber ob gerade geheizt wird, darunter Raumtemperatur und Luftfeuchte. Den Sollwert stellt man durch Ziehen am Bogen, mit den Tasten − und + oder mit den Pfeiltasten. Ein Punkt auf dem Bogen zeigt die aktuelle Raumtemperatur. Der Bogen leuchtet orange, solange geheizt wird, und wird grau, wenn das Thermostat aus ist. Darunter liegen große Tasten für die Betriebsart (Aus, Heizen, Automatik …).
+
 ## 0.41.0
 
 - **Popup für jede Entität:** Jede Entität im Dashboard öffnet beim Antippen ein Fenster wie der Dialog in Home Assistant, auch solche, die später dazukommen. Lichter mit Helligkeit oder Farbe, Rollläden und Sensoren behalten ihre eigenen Popups. Alle anderen bekommen ein gemeinsames Fenster mit dem Zustand und seit wann er gilt, der passenden Bedienung je Art und dem Zahnrad für die Labels. Darunter stehen „Verlauf anzeigen“ (mit Zeitraumwahl), die Aktivität der letzten 24 Stunden mit dem Auslöser und die Attribute zum Aufklappen.
