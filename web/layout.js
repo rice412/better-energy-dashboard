@@ -114,6 +114,13 @@ const COARSE_LAYOUT = {
       { id: 'fluss', x: 1, y: 2, w: 6, h: 7 },
       { id: 'preis', x: 7, y: 2, w: 6, h: 7 },
     ],
+    ruhe: [
+      { id: 'uhr', x: 1, y: 1, w: 12, h: 3 },
+      { id: 'datum', x: 1, y: 4, w: 12, h: 1 },
+      { id: 'preis', x: 1, y: 5, w: 4, h: 2 },
+      { id: 'haus', x: 5, y: 5, w: 4, h: 2 },
+      { id: 'solar', x: 9, y: 5, w: 4, h: 2 },
+    ],
     'e-plan': [
       { id: 'fenster', x: 1, y: 1, w: 7, h: 8 },
       { id: 'hinweise', x: 8, y: 1, w: 5, h: 8 },
@@ -197,6 +204,13 @@ const COARSE_LAYOUT = {
       { id: 'kpi-haus', x: 3, y: 2, w: 2, h: 1 },
       { id: 'fluss', x: 1, y: 3, w: 4, h: 5 },
       { id: 'preis', x: 1, y: 8, w: 4, h: 4 },
+    ],
+    ruhe: [
+      { id: 'uhr', x: 1, y: 1, w: 4, h: 2 },
+      { id: 'datum', x: 1, y: 3, w: 4, h: 1 },
+      { id: 'preis', x: 1, y: 4, w: 2, h: 2 },
+      { id: 'haus', x: 3, y: 4, w: 2, h: 2 },
+      { id: 'solar', x: 1, y: 6, w: 2, h: 2 },
     ],
     'e-plan': [
       { id: 'hinweise', x: 1, y: 1, w: 4, h: 4 },
@@ -342,6 +356,8 @@ export const hasCustom = (profile, page) => { const o = custom?.[profile]?.[page
 export const LAYOUT_PAGES = [
   ['start', 'Start', { personen: 'Personen', vertretung: 'Vertretungsplan', uhr: 'Uhr und Spritpreise', raeume: 'Räume', fluss: 'Energiefluss', status: 'Status', preis: 'Strompreis', kalender: 'Termine', 'karte-1': 'Karte 1', 'karte-2': 'Karte 2', 'karte-3': 'Karte 3', hinweise: 'Hinweise', fenster: 'Günstige Zeitfenster' }],
   ['uebersicht', 'Energie', { 'kpi-netz': 'Netz', 'kpi-haus': 'Haus', 'kpi-pv': 'Solar', 'kpi-kosten': 'Kosten', fluss: 'Energiefluss', preis: 'Strompreis' }],
+  // Muss zu web/ruhe.js (RUHE_ITEMS) passen
+  ['ruhe', 'Ruhemodus', { uhr: 'Uhrzeit', datum: 'Datum', preis: 'Strompreis', haus: 'Hausverbrauch', solar: 'Solarleistung', batterie: 'Hausbatterie', netz: 'Netz', kosten: 'Kosten heute', aussen: 'Außentemperatur', auto: 'Auto', termin: 'Nächster Termin', preisband: 'Strompreis nächste Stunden' }],
   ['e-plan', 'Energie · Planen', { fenster: 'Günstige Zeitfenster', hinweise: 'Hinweise' }],
   ['e-stat', 'Energie · Statistik', { jahr: 'Jahr', monate: 'Je Monat', tabelle: 'Monatstabelle' }],
   ['auto', 'Auto', { fahrzeug: 'Fahrzeug', laden: 'Ladeeinstellungen', vorschau: 'Ladevorschau' }],
