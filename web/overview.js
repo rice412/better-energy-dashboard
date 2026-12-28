@@ -5,7 +5,7 @@ import { layoutFor, gridHtml } from './layout.js';
 import { priceChartCard } from './pricechart.js';
 import { innerGrid } from './inner.js';
 import { fensterCard, hinweiseCard } from './planen.js';
-import { jahrCard, monateCard, tabelleCard } from './statistik.js';
+import { jahrCard, monateCard, prognoseCard, tabelleCard } from './statistik.js';
 
 function kpis(S) {
   const E = S.energy || {};
@@ -56,7 +56,7 @@ const CARDS = {
 
 export const E_TABS = [['jetzt', 'Jetzt'], ['planen', 'Planen'], ['statistik', 'Statistik']];
 const PLAN = { fenster: (S, U, ctx) => fensterCard(S, ctx), hinweise: (S, U, ctx) => hinweiseCard(S, ctx) };
-const STAT = { jahr: (S, U, ctx) => jahrCard(U, ctx), monate: (S, U, ctx) => monateCard(U, ctx), tabelle: (S, U, ctx) => tabelleCard(U, ctx) };
+const STAT = { jahr: (S, U, ctx) => jahrCard(U, ctx), monate: (S, U, ctx) => monateCard(U, ctx), tabelle: (S, U, ctx) => tabelleCard(U, ctx), prognose: (S, U, ctx) => prognoseCard(U, ctx) };
 
 /** Energie-Seite mit Reitern: Jetzt (bisherige Übersicht), Planen (Zeitfenster, Hinweise), Statistik (Monate, Jahr). */
 export function overviewHtml(S, H, U, profile = 'tablet') {

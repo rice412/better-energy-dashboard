@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.54.0
+
+- Erinnerungen aus dem Kalender: Steht morgen laut Kalender eine Abfuhr an, erscheint am Vorabend in der Karte „Hinweise“ zum Beispiel „Restabfalltonne rausstellen“. Ganztägige Termine bleiben am Tag selbst bis 10 Uhr stehen. Unter Einstellungen → Hinweise lassen sich eigene Stichwörter anlegen, etwa „Arzt“ 24 Stunden vorher, mit eigenem Text oder ohne. Voreingestellt sind Müll, Abfall, Tonne, Papier, Gelber Sack und Wertstoff, jeweils 8 Stunden vorher.
+- Neue Karte „Hochrechnung“ in Energie → Statistik: voraussichtliche Kosten, Netzbezug, PV-Ertrag und Einspeisung für den laufenden Monat und das ganze Jahr. Der Rest des Jahres folgt dem Verlauf des Vorjahres, angepasst an den bisherigen Trend; ohne Vorjahreswerte wird der bisherige Durchschnitt fortgeschrieben.
+- Sicherung der Anordnungen: Unter Einstellungen → Layout lädt „Herunterladen“ alle Layouts, die Anordnung innerhalb der Karten, den Energiefluss, eigene Karten, eigene Ansichten und die Kalender-Erinnerungen als Datei herunter. „Datei einspielen“ zeigt zuerst, was darin steckt, und ersetzt die Anordnung erst nach Bestätigung.
+- Bei jedem Pull Request prüft jetzt ein automatischer Test im Browser die wichtigsten Seiten auf Tablet und Smartphone, darunter Bearbeiten, eigene Ansichten und die Türklingel. Fehler wie neulich beim Kameras-Badge fallen so vor dem Update auf.
+- Eigene Ansichten ohne eigene Smartphone-Anordnung übernehmen auf dem Handy jetzt automatisch die Tablet-Anordnung, statt leer zu bleiben.
+
 ## 0.53.0
 
 - Fünf neue Kartentypen für eigene Karten:

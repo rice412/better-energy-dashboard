@@ -108,3 +108,65 @@ export function tabelleCard(ui, ctx = {}) {
 <tbody>${body}</tbody>${tot && rows.length ? `<tfoot><tr><th scope="row">Summe</th>${cols.map(([k]) => `<td>${cell(k, tot[k])}</td>`).join('')}</tr></tfoot>` : ''}</table></div>
 <span class="k" style="flex:none">kWh, Kosten laut Tibber. Autarkie: Anteil des Verbrauchs ohne Netzbezug, Eigenverbrauch: Anteil des Solarstroms, der im Haus blieb.</span></section>`;
 }
+
+// --- Karte: Hochrechnung ----------------------------------------------------------------------
+
+/** Anteil des laufenden Monats, der schon vorbei ist (0..1). */
+function monthElapsed(now = new Date()) {
+  const a = new Date(now.getFullYear(), now.getMonth(), 1), b = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  return Math.max(0.02, Math.min(1, (now - a) / (b - a)));
+}
+
+/**
+ * Hochrechnung einer Größe k (Kosten, Netzbezug, PV …) für Monat und Jahr.
+ * Gibt es Vorjahreswerte, folgt der Rest dem Verlauf des Vorjahres, skaliert mit dem Trend dieses Jahres
+ * (z. B. 10 % weniger als im Vorjahr bis heute -> auch der Rest 10 % weniger). Sonst linear aus dem bisherigen Schnitt.
+ */
+export function project(D, k, now = new Date()) {
+  const by = Object.fromEntries((D.months || []).map((x) => [x.month, x]));
+  const key = (y, m) => `${y}-${String(m).padStart(2, '0')}`;
+  const y = D.year, m = D.month, el = monthElapsed(now);
+  const cur = by[key(y, m)]?.[k] ?? null;
+  const lyMonth = by[key(y - 1, m)]?.[k] ?? null;
+  // Trend: dieses Jahr bis jetzt gegen Vorjahr bis zum gleichen Zeitpunkt (laufender Monat anteilig)
+  let thisSum = 0, lySum = 0, lyOk = true;
+  for (let i = 1; i <= m; i += 1) {
+    const t = by[key(y, i)]?.[k], l = by[key(y - 1, i)]?.[k];
+    if (t != null) thisSum += t;
+    if (l == null) lyOk = false; else lySum += i === m ? l * el : l;
+  }
+  const trend = lyOk && lySum > 0 ? thisSum / lySum : null;
+  let month = null;
+  if (cur != null) month = lyMonth != null && trend != null ? cur + lyMonth * (1 - el) * trend : cur / el;
+  let year = null;
+  if (cur != null) {
+    let rest = 0, restOk = true;
+    for (let i = m + 1; i <= 12; i += 1) { const l = by[key(y - 1, i)]?.[k]; if (l == null) restOk = false; else rest += l; }
+    const before = thisSum - cur;   // abgeschlossene Monate dieses Jahres
+    if (restOk && trend != null) year = before + month + rest * trend;
+    else { const avg = (before + cur / el) / (m - 1 + 1); year = before + month + avg * (12 - m); }
+  }
+  const lyYear = (D.last_year || {})[k] ?? null;
+  return { month, year, lyMonth, lyYear, trend, sofar: cur };
+}
+
+export function prognoseCard(ui, ctx = {}) {
+  const D = ui.estat?.data;
+  const head = `<div style="display:flex;align-items:center;gap:10px"><span class="lbl">Hochrechnung</span><span class="k" style="margin-left:auto">${D ? `${MONTHS[D.month - 1]} und ${D.year}` : ''}</span></div>`;
+  if (!D) return `<section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px">${head}${wait(ui)}</section>`;
+  const rows = [['cost', 'Kosten', '€', '#EF5350', false], ['imp', 'Netzbezug', 'kWh', '#A78BFA', false], ['pv', 'PV-Ertrag', 'kWh', '#F5B73B', true], ['exp', 'Einspeisung', 'kWh', '#5AA9FF', true]];
+  const cell = (v, unit) => (v == null ? '–' : `${fmt(v, unit === '€' ? 0 : 0)} ${unit}`);
+  const cmp = (v, ly, better) => {
+    if (v == null || ly == null || !ly) return '';
+    const d = ((v - ly) / ly) * 100, good = (d >= 0) === better;
+    return `<span class="es-d" style="color:${Math.abs(d) < 1 ? 'var(--mute)' : good ? '#3DD68C' : '#EF5350'}">${d > 0 ? '+' : ''}${fmt(d, 0)} %</span>`;
+  };
+  const body = rows.map(([k, name, unit, col, better]) => {
+    const p = project(D, k);
+    if (p.month == null && p.year == null) return '';
+    return `<tr><th scope="row"><i style="background:${col}"></i>${name}</th><td><b>${cell(p.month, unit)}</b> ${cmp(p.month, p.lyMonth, better)}<span class="k">bisher ${cell(p.sofar, unit)}</span></td><td><b>${cell(p.year, unit)}</b> ${cmp(p.year, p.lyYear, better)}<span class="k">Vorjahr ${cell(p.lyYear, unit)}</span></td></tr>`;
+  }).join('');
+  return `<section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:8px">${head}
+<div style="flex:1 1 0;min-height:0;overflow-y:auto"><table class="es-tab es-prog"><thead><tr><th scope="col"></th><th scope="col">${MONTHS[D.month - 1]} voraussichtlich</th><th scope="col">${D.year} voraussichtlich</th></tr></thead><tbody>${body || `<tr><td colspan="3" class="k">Noch keine Werte für ${D.year}</td></tr>`}</tbody></table></div>
+<span class="k" style="flex:none;font-size:11px">Rest wie im Vorjahr, angepasst an den Trend</span></section>`;
+}

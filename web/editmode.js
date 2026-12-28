@@ -5,7 +5,7 @@
 // Auf dem Tablet ordnet „Inhalt“ die Elemente einer Karte direkt auf der Karte an (display.inner),
 // „Energiefluss“ ordnet Kästen und Leitungen direkt auf der Energiefluss-Karte an (display.flow, display.flow_start).
 import { esc, render } from './util.js';
-import { LAYOUT_PAGES, PHONE, SUB, defaultFor, isPhone, layoutFor, roomPages, setCardChrome, setCustomLayout, setEditDraft } from './layout.js';
+import { LAYOUT_PAGES, SUB, defaultFor, phoneFromTablet, isPhone, layoutFor, roomPages, setCardChrome, setCustomLayout, setEditDraft } from './layout.js';
 import { INNER_COLS, INNER_ROWS, innerInfo, innerKeyFor, innerLayout, setCustomInner, setInnerEdit, setPartChrome } from './inner.js';
 import { FLOW_DEFAULT, setCustomFlow, setFlowChrome, setFlowEdit } from './flow.js';
 import { beginDrag, flowHidden, flowLineTools, flowOverlayHtml, layoutAction, roomsOf } from './layouteditor.js';
@@ -410,34 +410,12 @@ function action(op, v) {
   if (op === 'done') save();
 }
 
-/** Tablet-Anordnung als Ausgangspunkt fürs Handy: Karten zeilenweise von oben nach unten, schmale Karten (bis ein
- *  Drittel der Breite) paarweise nebeneinander, Höhe so, dass das Seitenverhältnis ungefähr bleibt. */
+/** Tablet-Anordnung der Seite als Ausgangspunkt fürs Handy (Umrechnung in layout.js). */
 function fromTablet(page) {
   setEditDraft(null);
   const tab = (layoutFor('tablet', page) || []).map((c) => ({ ...c }));
   setEditDraft(EM);
-  const cols = PHONE.cols * SUB, half = cols / 2;
-  // Fläche einer feinen Zelle: Tablet etwa 26 x 21 px, Handy etwa 22 x 22 px; die Höhe folgt dem Seitenverhältnis
-  const tabW = 26.2, tabH = 21.3, ph = 22;
-  const sorted = tab.sort((a, b) => a.y - b.y || a.x - b.x);
-  const out = [];
-  let y = 1, pend = null;
-  // Handyzellen sind quadratisch: Höhe in Zellen = Breite in Zellen mal Seitenverhältnis der Tablet-Karte
-  const height = (c, w) => Math.max(2 * SUB, Math.min(10 * SUB, Math.round(((c.h * tabH) / (c.w * tabW)) * w)));
-  for (const c of sorted) {
-    if (c.w <= 4 * SUB) {
-      const h = Math.max(SUB, Math.min(4 * SUB, Math.round((c.h * tabH) / ph)));
-      if (pend) { out.push({ id: c.id, x: half + 1, y: pend.y, w: half, h: pend.h }); y = pend.y + pend.h; pend = null; continue; }
-      out.push({ id: c.id, x: 1, y, w: half, h });
-      pend = { y, h };
-      continue;
-    }
-    if (pend) { y = pend.y + pend.h; pend = null; }
-    const h = height(c, cols);
-    out.push({ id: c.id, x: 1, y, w: cols, h });
-    y += h;
-  }
-  return out;
+  return phoneFromTablet(tab);
 }
 
 /** Aktion des Energiefluss-Editors, mit Rückgängig. */

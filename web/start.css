@@ -816,3 +816,9 @@ html.phone .ce-grid { grid-template-columns: 1fr; overflow-y: auto; }
 .ce-conds { display: flex; flex-direction: column; gap: 6px; }
 .ce-cond { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 12px; background: var(--tile); }
 .ce-cnow { width: 100%; }
+.es-prog th, .es-prog td { padding-top: 5px; padding-bottom: 5px; }
+.es-prog td { text-align: right; vertical-align: top; }
+.es-prog td b { font-size: 15px; }
+.es-prog td .k { display: block; font-size: 11px; }
+.es-prog th i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 7px; }
+.bk-sum { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 14px; background: var(--tile); border: 1px solid var(--accent); }

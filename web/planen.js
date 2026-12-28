@@ -26,6 +26,7 @@ const I = {
   bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
   plug: 'M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4',
   ok: 'M5 12l5 5 9-11',
+  cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
 };
 const svg = (d, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -174,6 +175,33 @@ export function fensterCard(S, ctx = {}) {
 
 // --- Hinweise ---------------------------------------------------------------------------------
 
+const MORNING_H = 10;   // ganztägige Termine (Abfuhr) bleiben am Tag selbst bis 10 Uhr als Hinweis stehen
+
+/** Erinnerungen aus dem Kalender: Termin enthält ein Stichwort einer Regel -> Hinweis ab „lead“ Stunden vor Beginn. */
+export function calendarHints(D, now = Date.now()) {
+  const rules = D.reminders || [];
+  if (!rules.length) return [];
+  const out = [], seen = new Set();
+  (D.calendar || []).forEach((ev) => {
+    const title = String(ev.title || '');
+    const low = title.toLowerCase();
+    const rule = rules.find((r) => r.word && low.includes(r.word));
+    if (!rule) return;
+    // Ganztägig ("2026-12-29"): Beginn ist Mitternacht in Ortszeit, nicht UTC
+    const start = ev.all_day || /^\d{4}-\d{2}-\d{2}$/.test(ev.start) ? new Date(`${String(ev.start).slice(0, 10)}T00:00:00`).getTime() : Date.parse(ev.start);
+    if (!Number.isFinite(start)) return;
+    const until = ev.all_day || /^\d{4}-\d{2}-\d{2}$/.test(ev.start) ? start + MORNING_H * H : start;
+    if (now < start - rule.lead * H || now > until) return;
+    const key = `${low}|${start}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const day = dayWord(start);
+    const at = ev.all_day || /^\d{4}-\d{2}-\d{2}$/.test(ev.start) ? '' : ` um ${hm(start)}`;
+    out.push({ level: 'info', icon: 'cal', href: '#/kalender', text: rule.say ? `${title} ${rule.say}` : `${title} ${day}${at}`, sub: `${day[0].toUpperCase()}${day.slice(1)}${at}${ev.cal ? ` · ${ev.cal}` : ''}` });
+  });
+  return out;
+}
+
 const OPEN_MIN = 10;   // ab so vielen Minuten offen zählt ein Fenster bei Heizung
 
 /** Liste der Hinweise: {level: 'warn'|'info', icon, text, sub, href}. */
@@ -193,7 +221,9 @@ export function hints(S, now = Date.now()) {
       text: `${c.name || 'Fenster'} offen${room?.heating ? ', Heizung läuft' : ''}`,
       sub: `${roomName(c.room)}${mins != null ? ` · seit ${mins >= 120 ? `${Math.round(mins / 60)} h` : `${mins} min`}` : ''}${S.heatpump?.outdoor_temp != null ? ` · draußen ${fmt(S.heatpump.outdoor_temp, 0)} °C` : ''}` });
   });
-  // 2. Schwache Batterien
+  // 2. Termine mit Stichwort (Müllabfuhr und eigene Regeln aus den Einstellungen)
+  out.push(...calendarHints(D, now));
+  // 3. Schwache Batterien
   const low = (D.batteries || []).filter((b) => b.pct <= (D.battery_low ?? 20)).sort((a, b) => a.pct - b.pct);
   if (low.length) out.push({ level: 'warn', icon: 'bat', href: '#/liste/batterien', text: `${low.length} Batterie${low.length === 1 ? '' : 'n'} schwach`, sub: low.slice(0, 3).map((b) => `${b.name} ${b.pct} %`).join(' · ') + (low.length > 3 ? ' …' : '') });
   // 3. Strom wird bald teuer (in den nächsten 2 Stunden ein Abschnitt im oberen Drittel des Tages, jetzt noch nicht)

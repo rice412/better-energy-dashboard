@@ -1,0 +1,37 @@
+name: Tests
+
+# Bei jedem Pull Request: Unit-Tests, Syntax der Frontend-Module und ein Browser-Rundgang
+# gegen das nachgebaute Home Assistant (tools/fake_ha.py). Schlägt etwas fehl, steht es vor dem Merge im PR.
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Abhängigkeiten
+        run: |
+          pip install -r app/requirements.txt pytest playwright
+          python -m playwright install --with-deps chromium
+      - name: Unit-Tests
+        run: python -m pytest -q
+      - name: Syntax der Frontend-Module
+        run: for f in web/*.js; do node --check "$f"; done
+      - name: Oberflächentest im Browser
+        run: python tools/ui_smoke.py
+      - name: Screenshots bei Fehlern
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-smoke-screenshots
+          path: /tmp/ui-smoke/
+          if-no-files-found: ignore
