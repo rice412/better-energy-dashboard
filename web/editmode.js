@@ -3,11 +3,12 @@
 // ausblenden und über "+" wieder hinzufügen. Gespeichert wird erst mit "Fertig" (settings.yaml, display.layout).
 // Es wird das Profil des Geräts bearbeitet, auf dem man gerade ist (Tablet oder Smartphone).
 // Auf dem Tablet ordnet „Inhalt“ die Elemente einer Karte direkt auf der Karte an (display.inner),
-// „Energiefluss“ öffnet den Editor für Kästen und Leitungen als Fenster über der Seite.
+// „Energiefluss“ ordnet Kästen und Leitungen direkt auf der Energiefluss-Karte an (display.flow, display.flow_start).
 import { esc, render } from './util.js';
 import { LAYOUT_PAGES, SUB, defaultFor, isPhone, layoutFor, roomPages, setCardChrome, setCustomLayout, setEditDraft } from './layout.js';
 import { INNER_COLS, INNER_ROWS, innerInfo, innerKeyFor, innerLayout, setCustomInner, setInnerEdit, setPartChrome } from './inner.js';
-import { beginDrag, flowEditorOpen, flowSheetHtml, layoutAction, layoutPointer, openFlowEditor, roomsOf } from './layouteditor.js';
+import { FLOW_DEFAULT, setCustomFlow, setFlowChrome, setFlowEdit } from './flow.js';
+import { beginDrag, flowHidden, flowLineTools, flowOverlayHtml, layoutAction, roomsOf } from './layouteditor.js';
 
 const PRESS_MS = 600;      // so lange drücken, bis der Stift erscheint
 const PEN_MS = 6000;       // so lange bleibt der Stift sichtbar
@@ -20,12 +21,14 @@ export const EM = { on: false, page: '', profile: 'tablet', draft: null, saved: 
   inner: null,      // Schlüssel der Karte, deren Inhalt gerade angeordnet wird (z. B. "uebersicht.preis")
   idrafts: {},      // Entwürfe der Kartenelemente je Schlüssel
   isaved: {},       // Stand der Kartenelemente beim Öffnen, um Änderungen zu erkennen
+  flow: null,       // Energiefluss, der gerade angeordnet wird: {key, draft, saved, def} (draft legt flow.js an)
+  flows: {},        // alle in dieser Sitzung geöffneten Energieflüsse je Schlüssel
 };
 
 let ui = null, draw = () => {}, host = null, view = null;
 const clone = (v) => JSON.parse(JSON.stringify(v));
 // Ein Schritt fürs Rückgängigmachen umfasst Karten und Kartenelemente
-const snap = () => JSON.stringify({ d: EM.draft, i: EM.idrafts });
+const snap = () => JSON.stringify({ d: EM.draft, i: EM.idrafts, f: Object.fromEntries(Object.entries(EM.flows).map(([k, f]) => [k, f.draft])) });
 function restore(s) {
   const v = JSON.parse(s);
   EM.draft.splice(0, EM.draft.length, ...v.d);
@@ -33,10 +36,12 @@ function restore(s) {
   Object.keys(EM.idrafts).forEach((k) => { if (!v.i[k]) delete EM.idrafts[k]; });
   Object.entries(v.i).forEach(([k, list]) => { if (EM.idrafts[k]) EM.idrafts[k].splice(0, EM.idrafts[k].length, ...list); else EM.idrafts[k] = list; });
   if (EM.inner) setInnerEdit({ key: EM.inner, draft: EM.idrafts[EM.inner] || [] });
+  Object.entries(v.f || {}).forEach(([k, list]) => { const f = EM.flows[k]; if (f?.draft && list) f.draft.splice(0, f.draft.length, ...list); });
 }
 const cardsChanged = () => JSON.stringify(EM.draft) !== EM.saved;
 const innerChanged = () => Object.keys(EM.idrafts).filter((k) => JSON.stringify(EM.idrafts[k]) !== EM.isaved[k]);
-const dirty = () => cardsChanged() || innerChanged().length > 0;
+const flowChanged = () => Object.keys(EM.flows).filter((k) => EM.flows[k].draft && JSON.stringify(EM.flows[k].draft) !== EM.flows[k].saved);
+const dirty = () => cardsChanged() || innerChanged().length > 0 || flowChanged().length > 0;
 
 /** Namen der Karten einer Seite, wie im Layout-Editor. */
 function pageInfo(page) {
@@ -92,8 +97,8 @@ function hostHtml() {
     return `<button type="button" class="em-pen nav3d" data-em="enter" aria-label="Diese Ansicht bearbeiten" title="Ansicht bearbeiten">${svg(I.pen, 20)}<span>Bearbeiten</span></button>`;
   }
   const phone = EM.profile === 'phone';
-  const inner = EM.inner ? innerInfo(EM.inner) : null;
-  const hidden = inner ? hiddenParts() : hiddenCards();
+  const inner = EM.inner ? innerInfo(EM.inner) : EM.flow ? { label: 'Energiefluss' } : null;
+  const hidden = EM.flow ? flowHidden(ui) : inner ? hiddenParts() : hiddenCards();
   const msg = EM.msg ? `<span class="em-msg${EM.msg.ok ? ' ok' : ''}" role="status">${esc(EM.msg.text)}</span>` : '';
   const sure = EM.confirm && Date.now() < EM.confirm;
   const changed = dirty();
@@ -113,10 +118,10 @@ ${btn('reset', I.reset, 'Standard')}
   const what = inner ? 'Element' : 'Karte';
   const tray = EM.tray ? `<div class="em-tray" role="dialog" aria-label="${what} hinzufügen">
 <div class="em-tray-h"><b>${what} hinzufügen</b><span class="k">${hidden.length ? 'Antippen setzt es auf den ersten freien Platz' : inner ? 'Alle Elemente dieser Karte sind schon sichtbar' : 'Alle Karten dieser Seite sind schon sichtbar'}</span></div>
-${hidden.length ? `<div class="em-tray-list">${hidden.map(([id, name]) => `<button type="button" class="nav3d em-add" data-em="${inner ? 'padd' : 'add'}" data-v="${esc(id)}">${svg(I.plus, 16)}${esc(name)}</button>`).join('')}</div>` : ''}
+${hidden.length ? `<div class="em-tray-list">${hidden.map(([id, name]) => `<button type="button" class="nav3d em-add" ${EM.flow ? 'data-act="le:fnadd"' : `data-em="${inner ? 'padd' : 'add'}"`} data-v="${esc(id)}">${svg(I.plus, 16)}${esc(name)}</button>`).join('')}</div>` : ''}
 </div>` : '';
-  const sheet = flowEditorOpen(ui) ? `<div class="em-sheet-back"><div class="em-sheet" role="dialog" aria-modal="true" aria-label="Energiefluss anordnen">${flowSheetHtml(ui)}</div></div>` : '';
-  return bar + tray + sheet;
+  const lines = EM.flow ? `<div class="em-sub" role="toolbar" aria-label="Leitung">${flowLineTools(ui)}</div>` : '';
+  return bar + lines + tray;
 }
 
 function hiddenParts() {
@@ -212,7 +217,7 @@ function enter(page) {
   const profile = isPhone() ? 'phone' : 'tablet';
   setEditDraft(null);
   const draft = clone(layoutFor(profile, page) || []);
-  Object.assign(EM, { on: true, page, profile, draft, saved: JSON.stringify(draft), undo: [], redo: [], drag: null, swapId: null, tray: false, msg: null, busy: false, confirm: 0, pen: null, inner: null, idrafts: {}, isaved: {} });
+  Object.assign(EM, { on: true, page, profile, draft, saved: JSON.stringify(draft), undo: [], redo: [], drag: null, swapId: null, tray: false, msg: null, busy: false, confirm: 0, pen: null, inner: null, idrafts: {}, isaved: {}, flow: null, flows: {} });
   setEditDraft(EM);
   document.documentElement.classList.add('em-on');
   draw();
@@ -233,16 +238,43 @@ function openInner(key) {
 function closeInner() {
   EM.inner = null; EM.tray = false;
   setInnerEdit(null);
+  closeFlow(false);
   document.documentElement.classList.remove('em-inner');
   draw();
 }
 
+/** Energiefluss der Startseite oder der Energie-Seite direkt auf der Karte anordnen. */
+function openFlow() {
+  const key = EM.page === 'start' ? 'start' : 'uebersicht';
+  EM.flow = EM.flows[key] ||= { key, draft: null, saved: '', def: 'tall' };
+  EM.tray = false; EM.msg = null;
+  ui.le = { page: EM.page, msg: null, drag: null, sel: null, vsel: null, fdraft: null };
+  setFlowEdit(EM.flow);
+  document.documentElement.classList.add('em-inner');
+  draw();
+}
+function closeFlow(redraw = true) {
+  if (!EM.flow) return;
+  EM.flow = null;
+  setFlowEdit(null);
+  if (ui.le) { ui.le.sel = null; ui.le.vsel = null; }
+  if (redraw) draw();
+}
+
+/** Bedienelemente über dem Energiefluss; flow.js ruft das mit der Fläche der Karte auf. */
+function flowChrome(W, H) {
+  if (!EM.flow?.draft) return '';
+  ui.le.fdraft = EM.flow.draft;   // dieselbe Liste: Änderungen des Editors landen direkt im Entwurf
+  return flowOverlayHtml(ui, W, H);
+}
+
 export function exitEdit() {
   if (!EM.on) return;
-  EM.on = false; EM.draft = null; EM.tray = false; EM.drag = null; EM.swapId = null; EM.inner = null; EM.idrafts = {}; EM.isaved = {};
+  EM.on = false; EM.draft = null; EM.tray = false; EM.drag = null; EM.swapId = null; EM.inner = null; EM.idrafts = {}; EM.isaved = {}; EM.flow = null; EM.flows = {};
   setEditDraft(null);
   setInnerEdit(null);
-  if (ui?.le) ui.le.mode = null;   // offenen Energiefluss-Editor schließen
+  setFlowEdit(null);
+  if (ui) ui.le = null;
   document.documentElement.classList.remove('em-on', 'em-inner');
   draw();
 }
@@ -260,6 +292,12 @@ async function save() {
   }
   const inner = innerChanged();
   if (inner.length) display.inner = Object.fromEntries(inner.map((k) => [k, plain(EM.idrafts[k]) === plain(innerInfo(k)?.def) ? [] : EM.idrafts[k]]));
+  const flows = flowChanged();
+  flows.forEach((k) => {
+    const f = EM.flows[k];
+    const list = plain(f.draft) === plain(FLOW_DEFAULT[f.def]) && k === 'uebersicht' ? [] : f.draft;
+    if (k === 'start') display.flow_start = list; else { display.flow = list; display.flow_grid = 48; }
+  });
   EM.busy = true; draw();
   try {
     const body = { display };
@@ -268,6 +306,8 @@ async function save() {
     if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : `Fehler ${r.status}`);
     if (display.layout) setCustomLayout(j.display?.layout);
     if (display.inner) setCustomInner(j.display?.inner);
+    if (display.flow) setCustomFlow(j.display?.flow, j.display?.flow_grid);
+    if (display.flow_start) setCustomFlow(j.display?.flow_start, 48, 'start');
     EM.busy = false;
     exitEdit();
   } catch (e) {
@@ -284,7 +324,7 @@ function action(op, v) {
   if (op === 'redo' && EM.redo.length) { EM.undo.push(snap()); restore(EM.redo.pop()); EM.msg = null; draw(); return; }
   if (op === 'inner') { openInner(v); return; }
   if (op === 'iback') { closeInner(); return; }
-  if (op === 'flow') { openFlowEditor(ui, EM.page, draw); return; }
+  if (op === 'flow') { openFlow(); return; }
   if (op === 'phide') { change(() => { const l = EM.idrafts[EM.inner]; const i = l.findIndex((c) => c.id === v); if (i >= 0) l.splice(i, 1); }); return; }
   if (op === 'padd') {
     const spot = freePart(v);
@@ -303,7 +343,8 @@ function action(op, v) {
     return;
   }
   if (op === 'reset') {
-    if (EM.inner) change(() => { EM.idrafts[EM.inner].splice(0, EM.idrafts[EM.inner].length, ...clone(innerInfo(EM.inner)?.def || [])); });
+    if (EM.flow) { if (EM.flow.draft) change(() => { EM.flow.draft.splice(0, EM.flow.draft.length, ...clone(FLOW_DEFAULT[EM.flow.def])); ui.le.sel = null; }); }
+    else if (EM.inner) change(() => { EM.idrafts[EM.inner].splice(0, EM.idrafts[EM.inner].length, ...clone(innerInfo(EM.inner)?.def || [])); });
     else change(() => { EM.draft.splice(0, EM.draft.length, ...clone(defaultFor(EM.profile, EM.page) || [])); });
     EM.msg = { ok: true, text: 'Standard geladen, mit Fertig übernehmen' }; draw(); return;
   }
@@ -314,6 +355,16 @@ function action(op, v) {
     return;
   }
   if (op === 'done') save();
+}
+
+/** Aktion des Energiefluss-Editors, mit Rückgängig. */
+async function flowAct(el) {
+  const before = snap();
+  await layoutAction(ui, el.dataset.act.slice(3), el.dataset, draw);
+  remember(before);
+  EM.msg = ui.le?.msg || null;
+  if (el.dataset.act === 'le:fnadd' && !flowHidden(ui).length) EM.tray = false;
+  draw();
 }
 
 /** Karte mit der Tastatur: Pfeile verschieben um eine feine Zelle, mit Umschalt ändert sich die Größe. */
@@ -337,6 +388,7 @@ export function initEditMode(appUi, $view, $stage, drawFn) {
   $stage.appendChild(host);
   setCardChrome(cardChrome);
   setPartChrome(partChrome);
+  setFlowChrome(flowChrome);
 
   // Langes Drücken: Stift anbieten, wenn die Seite ein Raster hat
   let press = null, swallow = false;
@@ -368,20 +420,27 @@ export function initEditMode(appUi, $view, $stage, drawFn) {
   $view.addEventListener('click', (e) => {
     if (!EM.on) return;
     e.preventDefault(); e.stopPropagation();
+    const le = e.target.closest('[data-act^="le:"]');
+    if (le && EM.flow) { flowAct(le); return; }
     const b = e.target.closest('[data-em]');
     if (b) action(b.dataset.em, b.dataset.v);
   }, true);
   host.addEventListener('click', (e) => {
-    const le = e.target.closest('[data-act^="le:"]');   // Energiefluss-Editor im Fenster
-    if (le) { layoutAction(ui, le.dataset.act.slice(3), le.dataset, draw); return; }
+    const le = e.target.closest('[data-act^="le:"]');   // Leitungswerkzeuge und Fach des Energieflusses
+    if (le && EM.flow) { flowAct(le); return; }
     const b = e.target.closest('[data-em]');
     if (b && !b.disabled) action(b.dataset.em, b.dataset.v);
   });
-  layoutPointer(ui, host, draw);
 
   // Ziehen und Größe ändern; über einer anderen Karte kurz halten tauscht beide
   $view.addEventListener('pointerdown', (e) => {
     if (!EM.on) return;
+    if (EM.flow && e.target.closest('[data-lfcanvas]')) {
+      const before = snap();
+      const end = () => { window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); setTimeout(() => { remember(before); draw(); }, 0); };
+      window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+      return;   // Ziehen übernimmt layoutPointer (in app.js an die Ansicht gehängt)
+    }
     e.stopPropagation();
     const part = e.target.closest('[data-emp]');
     if (part && EM.inner && !e.target.closest('[data-em]')) {
@@ -413,11 +472,9 @@ export function initEditMode(appUi, $view, $stage, drawFn) {
   window.addEventListener('keydown', (e) => {
     if (!EM.on) return;
     if (e.key === 'Escape') {
-      if (flowEditorOpen(ui)) layoutAction(ui, 'fback', {}, draw);
-      else if (EM.tray) { EM.tray = false; draw(); } else if (EM.inner) closeInner(); else action('cancel');
+      if (EM.tray) { EM.tray = false; draw(); } else if (EM.inner || EM.flow) closeInner(); else action('cancel');
       return;
     }
-    if (flowEditorOpen(ui)) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); action(e.shiftKey ? 'redo' : 'undo'); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); action('redo'); return; }
     const card = e.target.closest?.('[data-emc]');

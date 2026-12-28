@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.47.0
+
+- Der Energiefluss wird jetzt direkt auf seiner Karte angeordnet statt in einem eigenen Fenster. Nach „Energiefluss“ liegen über den Kästen Rahmen zum Verschieben und Größe ändern. Die Punkte an den Kanten legen fest, wo eine Leitung anschließt. Ein Tipp auf eine Leitung zeigt oben die Werkzeuge, um sie selbst zu führen, Knickpunkte zu setzen oder zu entfernen.
+- Ausgeblendete Kästen kommen über „+ Element“ zurück, „Standard“ lädt die ursprüngliche Anordnung.
+- Rückgängig, Abbrechen und Fertig gelten jetzt auch für den Energiefluss. Der eigene Speichern-Knopf entfällt, alles wird zusammen mit „Fertig“ gespeichert.
+
 ## 0.46.0
 
 - Auch der Inhalt einer Karte wird jetzt direkt auf der Seite angeordnet. Im Bearbeitungsmodus haben die Karten auf dem Tablet unten den Knopf „Inhalt“. Damit lassen sich ihre Elemente auf der Karte selbst verschieben, in der Größe ändern, tauschen, ausblenden und über „+ Element“ zurückholen, zum Beispiel Titel, Diagramm und Infozeile beim Strompreis oder die Raum-Badges. „Karten“ führt zurück zur Seite.

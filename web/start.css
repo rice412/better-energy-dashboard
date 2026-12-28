@@ -559,9 +559,9 @@ html.phone .em-name { pointer-events: auto; touch-action: none; cursor: grab; pa
 .em-cb:hover, .em-cb:focus-visible { outline: 2px solid var(--accent); }
 /* Inhalt einer Karte anordnen: Kartenrahmen weg, andere Karten treten zurück */
 html.em-inner .em-card { display: none; }
-html.em-inner [data-card]:not(:has(.em-igrid)) { opacity: .3; filter: saturate(.4); }
-html.em-inner [data-card]:has(.em-igrid) { z-index: 4; position: relative; }
-html.em-inner [data-card]:has(.em-igrid) > .card, html.em-inner [data-card]:has(.em-igrid) > section { box-shadow: 0 0 0 2px var(--accent), 0 18px 40px rgba(0,0,0,.45); }
+html.em-inner [data-card]:not(:has(.em-igrid, .em-fcanvas)) { opacity: .3; filter: saturate(.4); }
+html.em-inner [data-card]:has(.em-igrid, .em-fcanvas) { z-index: 4; position: relative; }
+html.em-inner [data-card]:has(.em-igrid, .em-fcanvas) > .card, html.em-inner [data-card]:has(.em-igrid, .em-fcanvas) > section { box-shadow: 0 0 0 2px var(--accent), 0 18px 40px rgba(0,0,0,.45); }
 .em-igrid { border-radius: 8px; }
 .em-part { position: absolute; inset: 1px; z-index: 6; pointer-events: auto; border-radius: 10px; border: 2px dashed color-mix(in srgb, var(--accent) 75%, transparent); background: color-mix(in srgb, var(--accent) 9%, transparent); cursor: grab; touch-action: none; }
 .em-part.drag { cursor: grabbing; border-style: solid; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
@@ -570,7 +570,18 @@ html.em-inner [data-card]:has(.em-igrid) > .card, html.em-inner [data-card]:has(
 .em-pname { position: absolute; left: 4px; top: 4px; max-width: calc(100% - 34px); padding: 2px 7px; border-radius: 7px; background: rgba(10,14,19,.8); color: #fff; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .em-px { width: 24px; height: 24px; right: 3px; top: 3px; border-radius: 12px; }
 .em-prz { width: 20px; height: 20px; border-bottom-right-radius: 9px; }
-.em-sheet-back { position: absolute; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 64px 24px 24px; animation: em-pop .18s ease-out; }
-.em-sheet { width: min(1000px, 100%); height: 100%; display: flex; flex-direction: column; min-height: 0; }
-.em-sheet > .card { flex: 1 1 auto !important; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
-html.phone .em-sheet-back { position: fixed; padding: calc(64px + env(safe-area-inset-top)) 8px 8px; }
+/* Energiefluss direkt auf der Karte */
+.em-fcanvas { position: absolute; left: 0; top: 0; z-index: 6; pointer-events: auto; }
+.em-fn { position: absolute; box-sizing: border-box; border: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--accent) 6%, transparent); cursor: grab; touch-action: none; user-select: none; }
+.em-fn.on { border-style: solid; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.em-side { position: absolute; width: 16px; height: 16px; border-radius: 8px; padding: 0; cursor: pointer; border: 2px solid rgba(255,255,255,.55); background: rgba(20,24,34,.92); z-index: 3; }
+.em-side.on { border-color: var(--accent); background: var(--accent); }
+.em-side-t { left: 50%; top: -8px; transform: translateX(-50%); }
+.em-side-b { left: 50%; bottom: -8px; transform: translateX(-50%); }
+.em-side-l { left: -8px; top: 50%; transform: translateY(-50%); }
+.em-side-r { right: -8px; top: 50%; transform: translateY(-50%); }
+.em-via { position: absolute; width: 18px; height: 18px; border-radius: 9px; box-sizing: border-box; border: 2px solid #fff; background: #3DD68C; cursor: grab; touch-action: none; z-index: 5; }
+.em-via.on { background: var(--accent); }
+.em-sub { position: absolute; left: 50%; top: 60px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; max-width: calc(100% - 24px); padding: 8px 12px; border-radius: 14px; background: var(--card, var(--tile)); border: 1px solid var(--line); box-shadow: 0 10px 28px rgba(0,0,0,.45); font-size: 13px; }
+.em-sub .em-b { height: 32px; font-size: 12px; }
+html.phone .em-sub { position: fixed; top: calc(60px + env(safe-area-inset-top)); }
