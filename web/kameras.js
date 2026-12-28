@@ -16,21 +16,36 @@ let api = (p) => p;
 const streamUrl = (e) => api(`api/camera/stream?entity=${encodeURIComponent(e)}`);
 const snapUrl = (e) => api(`api/camera/snapshot?entity=${encodeURIComponent(e)}&t=${Date.now()}`);
 
-/** Livebild-Element. Fällt der Strom aus, wechselt es auf Standbilder. */
+/** Livebild-Element. Darunter liegt sofort ein Standbild, damit nicht schwarz bleibt, bis das erste Bild des Stroms da ist.
+ *  Fällt der Strom aus, wird das Standbild weiter alle 2 s erneuert. */
 function videoHtml(entity, cls = '') {
-  return `<img class="cam-img ${cls}" data-cam="${esc(entity)}" src="${esc(streamUrl(entity))}" alt="Livebild" draggable="false">`;
+  return `<div class="cam-pair"><img class="cam-img cam-snap ${cls}" data-snap="${esc(entity)}" src="${esc(snapUrl(entity))}" alt="" aria-hidden="true" draggable="false">`
+    + `<img class="cam-img cam-live wait ${cls}" data-cam="${esc(entity)}" src="${esc(streamUrl(entity))}" alt="Livebild" draggable="false"></div>`;
 }
-const fallback = new WeakSet();
 function watch(root) {
   root.querySelectorAll('img[data-cam]').forEach((img) => {
     if (img.dataset.watch) return;
     img.dataset.watch = '1';
-    img.addEventListener('error', () => {
-      if (fallback.has(img)) return;
-      fallback.add(img);
-      const tick = () => { if (!img.isConnected) return; img.src = snapUrl(img.dataset.cam); setTimeout(tick, SNAP_MS); };
-      tick();
-    });
+    const snap = img.parentElement?.querySelector('img[data-snap]');
+    let live = false, dead = false;
+    // Standbild erneuern, solange kein Livebild läuft
+    const tick = () => {
+      if (!img.isConnected || live) return;
+      // Erst laden, dann tauschen: ein fehlgeschlagener Abruf soll das letzte gute Bild nicht löschen
+      const next = new Image();
+      next.onload = () => { if (snap && img.isConnected) snap.src = next.src; setTimeout(tick, SNAP_MS); };
+      next.onerror = () => setTimeout(tick, SNAP_MS);
+      next.src = snapUrl(img.dataset.cam);
+    };
+    setTimeout(tick, SNAP_MS);
+    // Bei MJPEG meldet der Browser das erste Bild nicht zuverlässig per load, daher nachsehen
+    const check = () => {
+      if (!img.isConnected || dead || live) return;
+      if (img.naturalWidth > 0) { live = true; img.classList.remove('wait'); return; }
+      setTimeout(check, 250);
+    };
+    check();
+    img.addEventListener('error', () => { dead = true; img.classList.add('wait'); });
   });
 }
 

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.43.2
+
+- Kamerabilder erscheinen sofort. Jede Kamera zeigt gleich beim Öffnen ein aktuelles Standbild, bis das Livebild läuft. Das Livebild holt die App jetzt als Folge von Einzelbildern aus Home Assistant. Bisher versuchte Home Assistant es über den RTSP-Strom, was bei Reolink rund 30 Sekunden dauerte oder ganz scheiterte.
+- Schlägt ein einzelnes Standbild fehl, bleibt das letzte gute Bild stehen statt einer leeren Fläche.
+
 ## 0.43.1
 
 - Der Badge „Kameras“ lässt sich in der Anordnung der Raumkarte auf der Startseite speichern. Bisher kam die Meldung „unbekanntes oder doppeltes Element“, weil die Prüfung beim Speichern den neuen Badge nicht kannte.

@@ -301,6 +301,10 @@ async def camera_proxy(request):
 
 
 async def camera_stream(request):
+    # Wie bei Reolink: ohne "interval" versucht HA es über RTSP und gibt nach einer Weile auf
+    if "interval" not in request.query:
+        await asyncio.sleep(3)
+        raise web.HTTPBadGateway()
     resp = web.StreamResponse(headers={"Content-Type": "multipart/x-mixed-replace;boundary=frame"})
     await resp.prepare(request)
     for n in range(100000):

@@ -175,6 +175,9 @@ async def get_camera_snapshot(entity: str = "") -> Response:
             return Response(body, media_type=resp.headers.get("Content-Type", "image/jpeg"), headers={"Cache-Control": "no-store"})
 
 
+STREAM_INTERVAL = 0.5  # Sekunden zwischen zwei Bildern des Livebilds
+
+
 @app.get("/api/camera/stream")
 async def get_camera_stream(request: Request, entity: str = "") -> StreamingResponse:
     """Livebild als MJPEG, von Home Assistant durchgereicht; endet, sobald der Browser das Bild nicht mehr zeigt."""
@@ -183,9 +186,15 @@ async def get_camera_stream(request: Request, entity: str = "") -> StreamingResp
     if _cam_streams.locked():
         raise HTTPException(429, "Zu viele Livebilder gleichzeitig")
     await _cam_streams.acquire()
-    sess = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=None, sock_connect=15, sock_read=30))
+    sess = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=None, sock_connect=8, sock_read=15))
     try:
-        resp = await sess.get(f"{ha.rest_url}/camera_proxy_stream/{entity}", headers={"Authorization": f"Bearer {ha.token}"})
+        # Mit "interval" baut Home Assistant den Strom aus Einzelbildern der Kamera. Ohne öffnet es je nach
+        # Integration erst den RTSP-Strom über ffmpeg; das dauert bei Reolink lange oder scheitert ganz.
+        resp = await sess.get(
+            f"{ha.rest_url}/camera_proxy_stream/{entity}",
+            params={"interval": str(STREAM_INTERVAL)},
+            headers={"Authorization": f"Bearer {ha.token}"},
+        )
     except Exception as exc:  # noqa: BLE001
         await sess.close()
         _cam_streams.release()
