@@ -83,8 +83,10 @@ export function homeData(S) {
 }
 
 export const card = (cls, inner, extra = '') => `<section class="card ${cls}" style="flex:1 1 0;min-width:0;${extra}">${inner}</section>`;
-const dayName = () => new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
-const timeNow = () => new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' }).format(new Date());
+const DAY_F = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+const TIME_F = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' });
+const dayName = () => DAY_F.format(new Date());
+const timeNow = () => TIME_F.format(new Date());
 
 /** Teil einer Karte, vertikal mittig (für die frei anordenbaren Elemente der Startseite). */
 const mid = (h) => (h ? `<div style="flex:1 1 0;min-height:0;display:flex;align-items:center;min-width:0">${h}</div>` : '');

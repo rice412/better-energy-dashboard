@@ -14,7 +14,7 @@ import { ruhePageHtml } from './ruhe.js';
 import { customCardHtml, customPageHtml, quickService, setCustom, setDrawHook } from './eigene.js';
 import { initCustomUi } from './karteneditor.js';
 import { initReminders } from './erinnerungen.js';
-import { initPriceSettings, leavePriceSettings } from './preiseinstellungen.js';
+import { initPriceSettings, leavePriceSettings, priceDraftDirty } from './preiseinstellungen.js';
 import { initBackup } from './sicherung.js';
 import { startEditNewCard } from './editmode.js';
 import { gridHtml, layoutFor, setCustomRender } from './layout.js';
@@ -429,7 +429,7 @@ async function loadSettings() {
     setCustomFlow(d.flow, d.flow_grid);
     setCustomFlow(d.flow_start, 48, 'start');
     setCustomInner(d.inner);
-    setPriceOpts(d.price);
+    if (!priceDraftDirty()) setPriceOpts(d.price);
     setCustom(d);
     document.documentElement.dataset.theme = ui.theme;
     document.documentElement.style.setProperty('--accent', d.accent || '');
@@ -453,11 +453,33 @@ async function setTheme(id) {
 }
 
 // --- Live-Daten ----------------------------------------------------------------
+/** Geänderte Teile in den Stand übernehmen (Format siehe app/main.py: delta_message). "home.x" sind Unterschlüssel
+ *  der Startseite; ist die Startseite gerade leer, kommt "home": null als ganzer Teil. */
+function applyDelta(S, m) {
+  for (const k of m.removed || []) {
+    if (k.startsWith('home.')) { if (S.home) delete S.home[k.slice(5)]; } else delete S[k];
+  }
+  for (const [k, v] of Object.entries(m.delta)) {
+    if (!k.startsWith('home.')) { S[k] = v; continue; }
+    if (!S.home || typeof S.home !== 'object') S.home = {};
+    S.home[k.slice(5)] = v;
+  }
+  if (m.ts != null) S.ts = m.ts;
+}
+
 function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   const ws = new WebSocket(`${proto}://${location.host}${base}ws`);
   ws.onopen = () => { ui.wsOpen = true; draw(); };
-  ws.onmessage = (ev) => { ui.S = JSON.parse(ev.data); draw(); syncWandtablet(); };
+  ws.onmessage = (ev) => {
+    const m = JSON.parse(ev.data);
+    if (m.delta) {
+      // Nur geänderte Teile (siehe app/main.py): ohne vollen Stand davor nichts tun, der kommt beim Verbinden
+      if (!ui.S) return;
+      applyDelta(ui.S, m);
+    } else ui.S = m;
+    draw(); syncWandtablet();
+  };
   ws.onclose = () => { ui.wsOpen = false; draw(); setTimeout(connect, 2000); };
   ws.onerror = () => ws.close();
 }

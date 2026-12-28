@@ -1,7 +1,13 @@
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-export const fmt = (n, d = 1) =>
-  n == null || Number.isNaN(n) ? '–' : Number(n).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+// Ein Zahlenformat je Nachkommastellen, einmal angelegt: toLocaleString mit Optionen baut das Format bei jedem Aufruf
+// neu, und das ist bei hunderten Zahlen pro Zeichnen (Preisbalken, Tabellen) spürbar langsam.
+const NF = [];
+export const fmt = (n, d = 1) => {
+  if (n == null || Number.isNaN(n)) return '–';
+  const f = NF[d] || (NF[d] = new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }));
+  return f.format(Number(n));
+};
 
 /** Watt in kW mit zwei Nachkommastellen, immer positiv. */
 export const kw = (w) => (w == null ? '–' : fmt(Math.abs(w) / 1000, 2));
@@ -17,11 +23,16 @@ export function render(target, html) {
 }
 
 function syncAttrs(el, ref) {
-  for (const { name, value } of [...ref.attributes]) {
-    if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+  // Ohne Kopie der Attributlisten: läuft für jedes Element bei jedem Zeichnen
+  const want = ref.attributes;
+  for (let i = 0; i < want.length; i++) {
+    const a = want[i];
+    if (el.getAttribute(a.name) !== a.value) el.setAttribute(a.name, a.value);
   }
-  for (const { name } of [...el.attributes]) {
-    if (!ref.hasAttribute(name)) el.removeAttribute(name);
+  const have = el.attributes;
+  if (have.length === want.length) return;   // gleich viele und alle gewünschten vorhanden: keine überzähligen
+  for (let i = have.length - 1; i >= 0; i--) {
+    if (!ref.hasAttribute(have[i].name)) el.removeAttribute(have[i].name);
   }
 }
 

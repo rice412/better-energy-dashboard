@@ -1723,3 +1723,17 @@ def test_wallbox_offline_since():
     assert offline_since({"sensor.wb": {"state": "0.0", "last_changed": "x"}}, "sensor.wb") is None
     assert offline_since({}, "sensor.wb") == ""          # Entität gibt es gar nicht
     assert offline_since({}, "") is None                  # nicht konfiguriert
+
+
+def test_delta_message_only_changed_parts():
+    import json
+    from app.main import split_parts, delta_message
+    a = split_parts({"ts": 1, "power": {"pv": 1}, "home": {"rooms": [1], "lights": []}})
+    b = split_parts({"ts": 2, "power": {"pv": 2}, "home": {"rooms": [1]}})
+    m = json.loads(delta_message(a, b, 2))
+    assert m["delta"] == {"power": {"pv": 2}} and m["removed"] == ["home.lights"] and m["ts"] == 2
+    assert delta_message(b, b, 3) is None
+    # Startseite wird leer (None): ganzer Teil "home", die Unterschlüssel fallen weg
+    c = split_parts({"ts": 3, "power": {"pv": 2}, "home": None})
+    m = json.loads(delta_message(b, c, 3))
+    assert m["delta"] == {"home": None} and m["removed"] == ["home.rooms"]

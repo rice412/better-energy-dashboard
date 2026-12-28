@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.57.0
+
+- Schnellere Live-Verbindung: Nach dem ersten vollen Stand schickt der Server nur noch die Teile, die sich geändert haben. Bei einem großen Home Assistant waren das bisher rund 70 KB pro Sekunde an jedes Gerät, jetzt meist nur wenige KB. Tablet und Smartphone müssen dadurch viel weniger einlesen.
+- Der Server berechnet den Stand pro Durchlauf nur noch einmal statt zweimal.
+- Schnelleres Zeichnen der Seiten, gemessen etwa 35 bis 40 Prozent weniger Rechenzeit auf Start- und Energie-Seite: Zahlen-, Uhrzeit- und Datumsformate werden einmal angelegt statt bei jeder Zahl, der Abgleich mit dem bestehenden Seiteninhalt kommt ohne Zwischenkopien aus, und die Karte auf der Startseite misst ihre Größe nur noch, wenn sie sich geändert hat.
+- Die Seite erscheint sofort, auch wenn die Schrift aus dem Netz noch lädt.
+- Behoben: Unter Einstellungen → Strompreis sprang die Vorschau nach spätestens einer Minute auf den gespeicherten Stand zurück.
+- Behoben: Der Browser fragte bei jedem Laden vergeblich nach einem Seitensymbol.
+
 ## 0.56.0
 
 - Neuer Hinweis „Wallbox antwortet nicht“: Liefert der Leistungssensor der Wallbox länger als fünf Minuten keinen Wert (unbekannt oder nicht verfügbar), erscheint er in der Karte „Hinweise“, mit Uhrzeit, seit wann. In dieser Lage lädt die Wallbox meist im Failsafe ohne Lastmanagement, und ihre Ladeleistung fehlt im Energiefluss.

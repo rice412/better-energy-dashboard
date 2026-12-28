@@ -32,7 +32,9 @@ registry = home.Registry()
 sunblinds = SunBlinds(ha, settings, registry, config.CONFIG_DIR)
 plan = agenda.Agenda()
 clients: set[WebSocket] = set()
-_last: dict = {"json": ""}
+# Zuletzt verschickter Stand, zerlegt in Teile (je Schlüssel, die Startseite je Unterschlüssel) als JSON-Text.
+# Danach gehen nur geänderte Teile raus: bei rund 3 000 Entitäten ändert sich fast jede Sekunde etwas, meist aber wenig.
+_last_parts: dict[str, str] = {}
 
 
 def snapshot() -> dict:
@@ -47,22 +49,46 @@ def snapshot() -> dict:
     return data
 
 
+def split_parts(data: dict) -> dict[str, str]:
+    """Stand in Teile zerlegen: oberste Schlüssel, die Startseite (home) zusätzlich je Unterschlüssel."""
+    out: dict[str, str] = {}
+    for k, v in data.items():
+        if k == "ts":
+            continue
+        if k == "home" and isinstance(v, dict):
+            for hk, hv in v.items():
+                out[f"home.{hk}"] = json.dumps(hv, ensure_ascii=False)
+        else:
+            out[k] = json.dumps(v, ensure_ascii=False)
+    return out
+
+
+def delta_message(old: dict[str, str], new: dict[str, str], ts: float) -> str | None:
+    """Nachricht mit den geänderten und entfernten Teilen, None wenn sich nichts geändert hat."""
+    changed = [k for k, v in new.items() if old.get(k) != v]
+    removed = [k for k in old if k not in new]
+    if not changed and not removed:
+        return None
+    body = ",".join(f"{json.dumps(k)}:{new[k]}" for k in changed)
+    return f'{{"delta":{{{body}}},"removed":{json.dumps(removed)},"ts":{json.dumps(ts)}}}'
+
+
 async def _broadcast_loop() -> None:
-    """Schickt bei Änderungen (höchstens ~1x pro Sekunde) den neuen Stand an alle Clients."""
+    """Schickt bei Änderungen (höchstens ~1x pro Sekunde) die geänderten Teile an alle Clients."""
     while True:
         with contextlib.suppress(asyncio.TimeoutError):
             await asyncio.wait_for(ha.changed.wait(), timeout=15)
         ha.changed.clear()
         await asyncio.sleep(0.7)
         ha.changed.clear()
+        # Auch ohne Clients berechnen: das gelernte Wallbox-Limit (wb_limit) hängt am laufenden Stand
         data = snapshot()
-        data.pop("ts")
-        payload = json.dumps(data, ensure_ascii=False)
-        if payload == _last["json"] or not clients:
-            _last["json"] = payload
+        parts = split_parts(data)
+        message = delta_message(_last_parts, parts, data.get("ts", 0))
+        _last_parts.clear()
+        _last_parts.update(parts)
+        if message is None:
             continue
-        _last["json"] = payload
-        message = json.dumps(snapshot(), ensure_ascii=False)
         for ws in list(clients):
             try:
                 await ws.send_text(message)
