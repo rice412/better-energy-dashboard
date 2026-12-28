@@ -108,6 +108,9 @@ export function initPriceSettings(ui, $view, draw) {
   });
 }
 
+/** Gibt es ungespeicherte Änderungen? Dann darf das minütliche Neuladen der Einstellungen die Vorschau nicht überschreiben. */
+export const priceDraftDirty = () => !!(draft && saved && JSON.stringify(draft) !== JSON.stringify(saved));
+
 /** Beim Verlassen des Reiters ungespeicherte Änderungen zurücknehmen, damit die übrigen Seiten den gespeicherten Stand zeigen. */
 export function leavePriceSettings() {
   if (draft && saved && JSON.stringify(draft) !== JSON.stringify(saved)) setPriceOpts(saved);

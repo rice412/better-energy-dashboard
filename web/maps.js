@@ -70,7 +70,9 @@ export function syncMaps(D) {
     if (!rec) rec = reg[key] = create(key, ph, D.map_tiles || '');
     [...ph.children].forEach((c) => { if (c !== rec.el) c.remove(); });
     if (rec.el.parentNode !== ph) { ph.appendChild(rec.el); }
-    rec.map.invalidateSize();
+    // Größe nur neu messen lassen, wenn sie sich geändert hat: invalidateSize liest das Layout aus und kostet bei jedem Zeichnen
+    const size = `${ph.clientWidth}x${ph.clientHeight}`;
+    if (rec.size !== size) { rec.size = size; rec.map.invalidateSize(); }
     update(rec, D, ph);
   });
 }
