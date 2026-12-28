@@ -427,3 +427,29 @@ html.phone .sn-now { font-size: 18px; }
 .en-attr summary { cursor: pointer; font-size: 13px; color: var(--mute2); padding: 4px 0; }
 .en-kv { display: flex; gap: 12px; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
 .en-kv span:last-child { text-align: right; overflow-wrap: anywhere; }
+
+/* Thermostat-Bogen im Entitäts-Popup */
+.en-dial { --dial: #F5A24B; position: relative; width: 280px; height: 280px; margin: 0 auto; }
+.en-dsvg { width: 100%; height: 100%; touch-action: none; cursor: pointer; overflow: visible; }
+.en-dsvg:focus-visible { outline: none; }
+.en-dsvg:focus-visible .en-dknob { stroke: var(--accent); stroke-width: 4; }
+.en-dtrack { fill: none; stroke: var(--track); stroke-width: 16; stroke-linecap: round; }
+.en-dval { fill: none; stroke: var(--dial); stroke-width: 16; stroke-linecap: round; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--dial) 55%, transparent)); transition: stroke .3s; }
+.en-dknob { fill: #fff; stroke: var(--dial); stroke-width: 3; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
+.en-dcur { fill: var(--text); stroke: var(--card); stroke-width: 2; }
+.en-dmid { position: absolute; inset: 70px 40px 80px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; pointer-events: none; text-align: center; }
+.en-dstat { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--dial); font-weight: 600; }
+.en-dt { font-size: 52px; line-height: 1; font-weight: 600; }
+.en-dt span { font-size: 20px; margin-left: 2px; color: var(--mute2); font-weight: 500; }
+.en-dial.off .en-dt { color: var(--mute2); }
+.en-dbtn { position: absolute; bottom: 0; width: 52px; height: 52px; padding: 0; border-radius: 50%; justify-content: center; font-size: 26px; }
+.en-dbtn.minus { left: 82px; }
+.en-dbtn.plus { right: 82px; }
+.en-modes { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.en-mode { height: 44px; padding: 0 16px; border-radius: 14px; gap: 8px; font-size: 14px; }
+.nav3d.en-mode[aria-pressed="true"].m-heat { color: #fff; background: linear-gradient(180deg, #FF8A50, #E8622A); border-color: transparent; box-shadow: 0 0 16px rgba(255,122,61,.45); }
+.nav3d.en-mode[aria-pressed="true"].m-off { color: var(--text); background: var(--track); border-color: var(--line); box-shadow: none; }
+.en-mode[aria-pressed="true"]:not(.m-heat):not(.m-off) { color: var(--accent); border-color: var(--accent); }
+.en-dial.heating .en-dval { animation: en-glow 2.4s ease-in-out infinite; }
+@keyframes en-glow { 50% { filter: drop-shadow(0 0 12px color-mix(in srgb, var(--dial) 80%, transparent)); } }
+@media (prefers-reduced-motion: reduce) { .en-dial.heating .en-dval { animation: none; } }
