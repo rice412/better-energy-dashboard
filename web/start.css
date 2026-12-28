@@ -606,24 +606,32 @@ html.phone .em-sub { position: fixed; top: calc(60px + env(safe-area-inset-top))
 }
 
 /* Ruhemodus (web/wandtablet.js): schwarz, wenige große Werte, nachts noch dunkler */
-.idl { position: absolute; inset: 0; z-index: 300; background: #000; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #fff; animation: idl-in .8s ease-out; }
+.idl { position: absolute; inset: 0; z-index: 300; background: #000; cursor: pointer; color: #fff; animation: idl-in .8s ease-out; overflow: hidden; }
 .idl[hidden] { display: none; }
 html.phone .idl { position: fixed; }
 @keyframes idl-in { from { opacity: 0; } to { opacity: 1; } }
-.idl-in { display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: .78; transition: transform 2s ease, opacity 1s; }
+/* gleiche Fläche wie eine Seite unter der Kopfleiste, vertikal mittig */
+.idl-in { position: absolute; left: 0; right: 0; top: 26px; height: calc(100% - 52px); display: flex; flex-direction: column; opacity: .8; transform: translate(var(--dx, 0), var(--dy, 0)); transition: transform 2s ease, opacity 1s; }
+html.phone .idl-in { top: 50%; height: auto; transform: translate(var(--dx, 0), calc(var(--dy, 0px) - 50%)); }
 .idl.night .idl-in { opacity: .32; }
-.idl-time { font-size: 168px; font-weight: 300; letter-spacing: -.02em; line-height: 1; }
-.idl-date { font-size: 22px; color: rgba(255,255,255,.7); text-transform: capitalize; }
-.idl-vals { display: flex; gap: 56px; margin-top: 34px; }
-.idl-v { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.idl-v .k { color: rgba(255,255,255,.55); font-size: 14px; letter-spacing: .08em; text-transform: uppercase; }
-.idl-v b { font-size: 52px; font-weight: 500; }
-.idl-v small { font-size: 20px; font-weight: 400; color: rgba(255,255,255,.6); }
-.idl-pill { font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 9px; }
-.idl-hint { margin-top: 30px; font-size: 13px; color: rgba(255,255,255,.35); }
-html.phone .idl-time { font-size: 96px; }
-html.phone .idl-vals { gap: 26px; flex-wrap: wrap; justify-content: center; }
-html.phone .idl-v b { font-size: 34px; }
+.idl-hint { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 13px; color: rgba(255,255,255,.3); }
+/* Elemente des Ruhemodus (web/ruhe.js): ohne Kartenrahmen, weiß auf schwarz */
+.rh-c, .rh-v { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #fff; text-align: center; overflow: hidden; }
+.rh-time { font-weight: 300; letter-spacing: -.02em; line-height: 1; }
+.rh-date { color: rgba(255,255,255,.7); text-transform: capitalize; }
+.rh-l { color: rgba(255,255,255,.55); font-size: 14px; letter-spacing: .08em; text-transform: uppercase; }
+.rh-v b { font-weight: 500; line-height: 1.05; white-space: nowrap; }
+.rh-v b small { font-size: .38em; font-weight: 400; color: rgba(255,255,255,.6); }
+.rh-s { font-size: 13px; color: rgba(255,255,255,.55); }
+.rh-pill { font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 9px; }
+.rh-page { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; background: #000; position: relative; }
+html.phone .rh-page { min-height: calc(100vh - 140px); }
+.rh-bar { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 16px; border-radius: 16px; background: var(--card, var(--tile)); border: 1px solid var(--line); box-shadow: 0 12px 30px rgba(0,0,0,.5); white-space: nowrap; z-index: 3; }
+.rh-bar > span { font-size: 13px; color: var(--mute); }
+.rh-bar .nav3d { height: 38px; padding: 0 14px; border-radius: 11px; font-size: 13px; display: inline-flex; align-items: center; }
+html.phone .rh-bar { position: fixed; bottom: calc(84px + env(safe-area-inset-bottom)); flex-wrap: wrap; justify-content: center; white-space: normal; width: calc(100% - 24px); box-sizing: border-box; }
+html.em-on .rh-bar { display: none; }
+.em-add.on { outline: 2px solid var(--accent); }
 /* Einstellungen „Dieses Gerät“ */
 .dv-row { display: flex; align-items: center; gap: 18px; padding: 14px 4px; border-top: 1px solid var(--line); }
 .dv-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }

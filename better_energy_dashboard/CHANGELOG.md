@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.51.0
+
+- Der Ruhemodus lässt sich gestalten. In den Einstellungen unter „Dieses Gerät“ führt „Ruhemodus gestalten“ zu einer Vorschau. „Anordnen und Elemente wählen“ öffnet dort den gewohnten Bearbeitungsmodus: Elemente verschieben, in der Größe ändern, tauschen und ausblenden. Die Schrift passt sich der Größe an.
+- Zur Auswahl stehen Uhrzeit, Datum, Strompreis, Hausverbrauch, Solarleistung, Hausbatterie, Netz (Bezug oder Einspeisung), Kosten heute, Außentemperatur, Auto, nächster Termin und ein Preisband der nächsten zwölf Stunden.
+- „+ Karte“ zeigt jetzt auf jeder Seite die ganze Liste der Karten: sichtbare mit Haken, ausgeblendete mit Plus. Ein Tipp blendet ein oder aus.
+- Die Anordnung gilt für alle Tablets bzw. alle Smartphones, wie bei den anderen Seiten. Ob und wann der Ruhemodus kommt, bleibt je Gerät einstellbar.
+
 ## 0.50.0
 
 - Die Energie-Seite hat jetzt drei Reiter: „Jetzt“ (die bisherige Übersicht), „Planen“ und „Statistik“.

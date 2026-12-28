@@ -117,8 +117,10 @@ ${btn('reset', I.reset, 'Standard')}
 </span></div>`;
   const what = inner ? 'Element' : 'Karte';
   const tray = EM.tray ? `<div class="em-tray" role="dialog" aria-label="${what} hinzufügen">
-<div class="em-tray-h"><b>${what} hinzufügen</b><span class="k">${hidden.length ? 'Antippen setzt es auf den ersten freien Platz' : inner ? 'Alle Elemente dieser Karte sind schon sichtbar' : 'Alle Karten dieser Seite sind schon sichtbar'}</span></div>
-${hidden.length ? `<div class="em-tray-list">${hidden.map(([id, name]) => `<button type="button" class="nav3d em-add" ${EM.flow ? 'data-act="le:fnadd"' : `data-em="${inner ? 'padd' : 'add'}"`} data-v="${esc(id)}">${svg(I.plus, 16)}${esc(name)}</button>`).join('')}</div>` : ''}
+<div class="em-tray-h"><b>${inner ? `${what} hinzufügen` : 'Karten dieser Seite'}</b><span class="k">${inner ? (hidden.length ? 'Antippen setzt es auf den ersten freien Platz' : 'Alle Elemente dieser Karte sind schon sichtbar') : 'Haken = sichtbar. Antippen blendet ein oder aus, neue Karten kommen auf den ersten freien Platz.'}</span></div>
+${inner ? (hidden.length ? `<div class="em-tray-list">${hidden.map(([id, name]) => `<button type="button" class="nav3d em-add" ${EM.flow ? 'data-act="le:fnadd"' : 'data-em="padd"'} data-v="${esc(id)}">${svg(I.plus, 16)}${esc(name)}</button>`).join('')}</div>` : '')
+    // Karten: alle zeigen, sichtbare mit Haken (antippen blendet aus), ausgeblendete mit Plus
+    : `<div class="em-tray-list">${Object.entries(pageInfo(EM.page)[2]).map(([id, name]) => { const on = EM.draft.some((c) => c.id === id); return `<button type="button" class="nav3d em-add${on ? ' on' : ''}" data-em="${on ? 'hide' : 'add'}" data-v="${esc(id)}" aria-pressed="${on}">${svg(on ? I.check : I.plus, 16)}${esc(name)}</button>`; }).join('')}</div>`}
 </div>` : '';
   const lines = EM.flow ? `<div class="em-sub" role="toolbar" aria-label="Leitung">${flowLineTools(ui)}</div>` : '';
   return bar + lines + tray;
@@ -268,6 +270,9 @@ function flowChrome(W, H) {
   return flowOverlayHtml(ui, W, H);
 }
 
+/** Bearbeiten einer Seite direkt starten (z. B. Knopf „Anordnen“ auf der Vorschau des Ruhemodus). */
+export function startEdit(page) { enter(page); }
+
 export function exitEdit() {
   if (!EM.on) return;
   EM.on = false; EM.draft = null; EM.tray = false; EM.drag = null; EM.swapId = null; EM.inner = null; EM.idrafts = {}; EM.isaved = {}; EM.flow = null; EM.flows = {};
@@ -339,7 +344,6 @@ function action(op, v) {
     const spot = freeSpot(v);
     if (!spot) { EM.msg = { ok: false, text: 'Kein freier Platz: erst eine Karte verkleinern oder ausblenden' }; draw(); return; }
     change(() => { EM.draft.push(spot); });
-    if (!hiddenCards().length) { EM.tray = false; draw(); }
     return;
   }
   if (op === 'reset') {

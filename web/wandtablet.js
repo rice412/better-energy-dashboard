@@ -1,17 +1,17 @@
 // Für das Wandtablet: Ruhemodus nach Leerlauf, Bildschirm wach halten, Klingel-Popup und Wischen zwischen Seiten.
 // Einstellungen je Gerät: web/device.js (Reiter „Dieses Gerät“ in den Einstellungen).
-import { esc, fmt, render } from './util.js';
+import { esc, render } from './util.js';
+import { isPhone } from './layout.js';
+import { ruheGridHtml } from './ruhe.js';
 import { devicePrefs, setDevicePref, WAKE_VIDEO } from './device.js';
-import { priceLevel } from './flow.js';
 import { homeData } from './start.js';
 import { openCamera } from './kameras.js';
-import { EM } from './editmode.js';
+import { EM, startEdit } from './editmode.js';
 
 let ui = null, view = null, layer = null;
 let lastAct = Date.now(), idle = false, swallow = false;
 
 // --- Ruhemodus --------------------------------------------------------------------------------
-const pad = (n) => String(n).padStart(2, '0');
 const mins = (hhmm) => { const [h, m] = String(hhmm || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
 
 /** Liegt die Uhrzeit im Nachtfenster? Fenster über Mitternacht (22:00–06:00) werden richtig behandelt. */
@@ -20,27 +20,13 @@ export function isNight(d = new Date(), from = devicePrefs().nightFrom, to = dev
   return a === b ? false : a < b ? t >= a && t < b : t >= a || t < b;
 }
 
+/** Inhalt des Ruhemodus: das Raster der Seite „ruhe“ (gestaltbar unter #/ruhe). */
 function idleHtml() {
-  const S = ui?.S || {};
-  const d = new Date();
-  const day = d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
-  const lvl = priceLevel(S);
-  const price = S.price?.now;
-  const house = S.power?.house;
-  const pv = S.power?.pv;
   // Gegen Einbrennen: Inhalt wandert jede Minute ein paar Pixel
-  const m = d.getMinutes();
-  const dx = ((m * 7) % 41) - 20, dy = ((m * 11) % 31) - 15;
-  return `<div class="idl-in" style="transform:translate(${dx}px,${dy}px)">
-<div class="idl-time num">${pad(d.getHours())}:${pad(d.getMinutes())}</div>
-<div class="idl-date">${esc(day)}</div>
-<div class="idl-vals">
-<div class="idl-v"><span class="k">Strompreis</span><b class="num" style="color:${lvl.color}">${price == null ? '–' : fmt(price, 1)}<small> ct/kWh</small></b>${lvl.text ? `<span class="idl-pill" style="color:${lvl.color};background:${lvl.bg}">${esc(lvl.text)}</span>` : ''}</div>
-<div class="idl-v"><span class="k">Haus</span><b class="num">${house == null ? '–' : fmt(house / 1000, 2)}<small> kW</small></b></div>
-${pv > 50 ? `<div class="idl-v"><span class="k">Solar</span><b class="num" style="color:#F5B73B">${fmt(pv / 1000, 2)}<small> kW</small></b></div>` : ''}
-</div>
-<div class="idl-hint">Zum Wecken antippen</div>
-</div>`;
+  const m = new Date().getMinutes();
+  const dx = ((m * 7) % 25) - 12, dy = ((m * 11) % 17) - 8;
+  return `<div class="idl-in" style="--dx:${dx}px;--dy:${dy}px">${ruheGridHtml(ui?.S || {}, isPhone() ? 'phone' : 'tablet')}</div>
+<div class="idl-hint">Zum Wecken antippen</div>`;
 }
 
 function showIdle() {
@@ -186,6 +172,9 @@ export function initWandtablet(appUi, $view, $stage, draw) {
     const t = e.target.closest('[data-devt]');
     if (t) { setDevicePref(t.dataset.devt, !devicePrefs()[t.dataset.devt]); if (t.dataset.devt === 'wake') keepAwake(); draw(); return; }
     if (e.target.closest('[data-devidle]')) { showIdle(); }
+    const rh = e.target.closest('[data-rh]');   // Vorschauseite des Ruhemodus
+    if (rh?.dataset.rh === 'edit') startEdit('ruhe');
+    if (rh?.dataset.rh === 'show') showIdle();
   });
   $view.addEventListener('change', (e) => {
     const f = e.target.closest('[data-dev]');
@@ -209,6 +198,7 @@ export function deviceSettingsHtml(phone) {
   return `<section class="card" style="flex:${phone ? '0 0 auto' : '1'};min-height:0;display:flex;flex-direction:column;gap:6px;overflow-y:auto">
 <div style="display:flex;align-items:center;gap:12px"><span class="lbl">Dieses Gerät</span><span class="k" style="margin-left:auto">Gilt nur für diesen Browser, andere Displays behalten ihre Einstellung</span></div>
 ${row('Ruhemodus', 'Nach dieser Zeit ohne Berührung: dunkel, nur Uhr, Strompreis und Verbrauch. Antippen weckt.', `${sel('idle', [[0, 'Aus'], [1, '1 Minute'], [3, '3 Minuten'], [5, '5 Minuten'], [10, '10 Minuten'], [15, '15 Minuten'], [30, '30 Minuten']], 'Ruhemodus nach')}<button type="button" class="nav3d" data-devidle style="height:38px;padding:0 14px;border-radius:11px">Jetzt zeigen</button>`)}
+${row('Ruhemodus gestalten', 'Welche Elemente er zeigt und wo: Uhr, Strompreis, Verbrauch, Solar, Batterie, Auto, Termine und mehr.', '<a class="nav3d" href="#/ruhe" style="height:38px;padding:0 14px;border-radius:11px;display:inline-flex;align-items:center">Gestalten</a>')}
 ${row('Nachts dunkler', 'In dieser Zeit ist der Ruhemodus noch dunkler.', `${time('nightFrom', 'Nachts ab')}<span class="k">bis</span>${time('nightTo', 'Nachts bis')}`)}
 ${row('Bildschirm wach halten', 'Das Tablet geht nicht in den Standby, solange die Seite offen ist.', sw('wake', 'Bildschirm wach halten'))}
 ${row('Klingel-Popup', 'Klingelt es, öffnet sich das Livebild der Klingel mit Ton, egal auf welcher Seite.', sw('bell', 'Klingel-Popup'))}
