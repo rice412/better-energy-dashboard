@@ -5,12 +5,14 @@ import { gridHtml, layoutFor } from './layout.js';
 import { priceLevel } from './flow.js';
 import { homeData } from './start.js';
 import { priceSlots } from './planen.js';
+import { axisOf } from './charts.js';
+import { PO, priceColorer, nowColor } from './preisopts.js';
 
 /** Alle Elemente, die der Ruhemodus zeigen kann. Muss zu app/settings.py (LAYOUT_PAGES["ruhe"]) passen. */
 export const RUHE_ITEMS = {
   uhr: 'Uhrzeit', datum: 'Datum', preis: 'Strompreis', haus: 'Hausverbrauch', solar: 'Solarleistung',
   batterie: 'Hausbatterie', netz: 'Netz', kosten: 'Kosten heute', aussen: 'Außentemperatur', auto: 'Auto',
-  termin: 'Nächster Termin', preisband: 'Strompreis nächste Stunden',
+  termin: 'Nächster Termin', preisband: 'Strompreis-Diagramm',
 };
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -64,18 +66,37 @@ export function ruheCard(id, S, ctx) {
       return `<div class="rh-v"><span class="rh-l">Nächster Termin</span><b style="font-size:${f.toFixed(0)}px;font-weight:500">${esc(ev.title || 'Termin')}</b><span class="rh-s">${esc(day)}${ev.all_day ? '' : ` · ${hm(ev.t)}`}</span></div>`;
     }
     case 'preisband': {
-      const now = Date.now();
-      const slots = priceSlots(S).filter((s) => s.end > now).slice(0, 48);
-      if (!slots.length) return '<div class="rh-v"><span class="rh-l">Strompreis</span><span class="rh-s">keine Preise</span></div>';
-      const t0 = Math.max(now, slots[0].t), t1 = Math.min(slots[slots.length - 1].end, now + 12 * 3600e3);
-      const W = Math.max(100, (ctx.w || 300) - 20), Hh = Math.max(20, (ctx.h || 80) - 46);
-      const x = (t) => ((t - t0) / (t1 - t0)) * W;
-      const vis = slots.filter((s) => s.t < t1);
-      const lo = Math.min(...vis.map((s) => s.ct)), hi = Math.max(...vis.map((s) => s.ct));
-      const col = (ct) => { const f = hi > lo ? (ct - lo) / (hi - lo) : 0; return f < 0.33 ? '#3DD68C' : f < 0.66 ? '#5AA9FF' : '#F5B73B'; };
-      const bars = vis.map((s) => { const a = x(Math.max(s.t, t0)), b = x(Math.min(s.end, t1)); const h = hi > lo ? 0.25 + 0.75 * ((s.ct - lo) / (hi - lo)) : 0.6; return `<rect x="${a.toFixed(1)}" y="${(Hh * (1 - h)).toFixed(1)}" width="${Math.max(1, b - a - 1).toFixed(1)}" height="${(Hh * h).toFixed(1)}" rx="2" fill="${col(s.ct)}"/>`; }).join('');
-      const ticks = [0, 4, 8, 12].map((h) => t0 + h * 3600e3).filter((t) => t <= t1).map((t) => `<text x="${Math.min(W - 14, Math.max(14, x(t))).toFixed(1)}" y="${Hh + 14}" font-size="11" fill="rgba(255,255,255,.5)" text-anchor="middle">${hm(t)}</text>`).join('');
-      return `<div class="rh-v" style="align-items:stretch"><span class="rh-l" style="text-align:center">Preis · 12 Stunden</span><svg width="${W}" height="${Hh + 18}" viewBox="0 0 ${W} ${Hh + 18}" aria-hidden="true">${bars}${ticks}</svg></div>`;
+      // Stundenbalken ab der aktuellen Stunde, Preise je nach Einstellung über den Balken und/oder an einer Achse
+      const now = Date.now(), HR = 3600e3;
+      const slots = priceSlots(S).filter((s) => s.end > now);
+      const h0 = new Date(now).setMinutes(0, 0, 0);
+      const hrs = [];
+      for (let k = 0; k < PO.ruhe_hours; k++) {
+        const t = h0 + k * HR, g = slots.filter((s) => s.t < t + HR && s.end > t);
+        if (!g.length) break;
+        hrs.push({ t, ct: g.reduce((a, s) => a + s.ct, 0) / g.length });
+      }
+      if (!hrs.length) return '<div class="rh-v"><span class="rh-l">Strompreis</span><span class="rh-s">keine Preise</span></div>';
+      const lab = PO.ruhe_labels, onBars = lab === 'balken' || lab === 'beides', axis = lab === 'achse' || lab === 'beides';
+      const AXW = axis ? 34 : 0;
+      const W = Math.max(100, (ctx.w || 300) - 20), plotW = W - AXW;
+      const top = onBars ? 18 : 6, Hh = Math.max(30, (ctx.h || 120) - 54);
+      const vals = hrs.map((h) => h.ct);
+      const ax = axisOf(Math.min(0, ...vals), Math.max(...vals));
+      const y = (v) => top + ((ax.max - v) / (ax.max - ax.min)) * Hh;
+      const bw = plotW / hrs.length, color = priceColorer(vals);
+      const step = onBars ? Math.max(1, Math.ceil(26 / bw)) : 0;
+      const nowP = S.price?.now ?? hrs[0].ct;
+      const bars = hrs.map((h, i) => {
+        const x = AXW + i * bw, yt = y(Math.max(0, h.ct)), yb = y(Math.min(0, h.ct));
+        const fill = i === 0 ? nowColor() : color(h.ct);
+        const txt = onBars && i % step === 0 ? `<text x="${(x + bw / 2).toFixed(1)}" y="${(yt - 5).toFixed(1)}" font-size="${bw >= 34 ? 13 : 11}" text-anchor="middle" style="fill:${i === 0 ? '#fff' : 'rgba(255,255,255,.75)'};font-weight:${i === 0 ? 700 : 400}">${fmt(h.ct, 0)}</text>` : '';
+        return `<rect x="${(x + 1).toFixed(1)}" y="${yt.toFixed(1)}" width="${Math.max(1, bw - 3).toFixed(1)}" height="${Math.max(2, yb - yt).toFixed(1)}" rx="3" style="fill:${fill}"/>${txt}`;
+      }).join('');
+      const grid = axis ? ax.ticks.map((v) => `<line x1="${AXW}" x2="${W}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="rgba(255,255,255,${v === 0 ? 0.3 : 0.1})"/><text x="${AXW - 6}" y="${(y(v) + 4).toFixed(1)}" font-size="11" text-anchor="end" style="fill:rgba(255,255,255,.5)">${fmt(v, ax.step < 1 ? 1 : 0)}</text>`).join('') : '';
+      const every = bw >= 40 ? 1 : bw >= 20 ? 2 : bw >= 13 ? 3 : 4;
+      const ticks = hrs.map((h, i) => (i % every ? '' : `<text x="${(AXW + i * bw + bw / 2).toFixed(1)}" y="${(top + Hh + 16).toFixed(1)}" font-size="11" text-anchor="middle" style="fill:rgba(255,255,255,.5)">${i ? hm(h.t) : 'jetzt'}</text>`)).join('');
+      return `<div class="rh-v" style="align-items:stretch;gap:2px"><span class="rh-l" style="text-align:center">Strompreis · jetzt ${fmt(nowP, 1)} ct</span><svg width="${W}" height="${top + Hh + 20}" viewBox="0 0 ${W} ${top + Hh + 20}" role="img" aria-label="Strompreis der nächsten ${hrs.length} Stunden">${grid}${bars}${ticks}${axis ? `<text x="${AXW - 6}" y="${Math.max(10, top - 6)}" font-size="10" text-anchor="end" style="fill:rgba(255,255,255,.45)">ct</text>` : ''}</svg></div>`;
     }
     default: return '';
   }

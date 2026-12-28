@@ -1,6 +1,7 @@
 // Energie · Planen: günstige Zeitfenster für Geräte und eine Karte mit Hinweisen, die Aufmerksamkeit brauchen.
 // Alles wird im Browser aus dem aktuellen Stand berechnet (Tibber-Preise heute/morgen, PV-Prognose, Haus, Auto).
 import { esc, fmt } from './util.js';
+import { PO, priceColorer, nowColor } from './preisopts.js';
 import { priceLevel } from './flow.js';
 import { homeData } from './start.js';
 
@@ -144,9 +145,8 @@ function strip(S, wins, ctx) {
   if (!slots.length) return '';
   const t0 = Math.max(now, slots[0].t), t1 = slots[slots.length - 1].end, span = t1 - t0;
   const W = Math.max(200, (ctx.w || 600) - 40), x = (t) => ((t - t0) / span) * W;
-  const lo = Math.min(...slots.map((s) => s.ct)), hi = Math.max(...slots.map((s) => s.ct));
-  const col = (ct) => { const f = hi > lo ? (ct - lo) / (hi - lo) : 0; return f < 0.33 ? '#3DD68C' : f < 0.66 ? '#5AA9FF' : '#F5B73B'; };
-  const bars = slots.map((s) => `<rect x="${x(Math.max(s.t, t0)).toFixed(1)}" y="0" width="${Math.max(1, x(s.end) - x(Math.max(s.t, t0)) - 0.6).toFixed(1)}" height="14" rx="2" fill="${col(s.ct)}" opacity=".85"><title>${hm(s.t)} · ${fmt(s.ct, 1)} ct</title></rect>`).join('');
+  const col = priceColorer(slots.map((s) => s.ct));
+  const bars = slots.map((s, i) => `<rect x="${x(Math.max(s.t, t0)).toFixed(1)}" y="0" width="${Math.max(1, x(s.end) - x(Math.max(s.t, t0)) - 0.6).toFixed(1)}" height="14" rx="2" style="fill:${i === 0 && PO.now_label ? nowColor() : col(s.ct)}" opacity=".85"><title>${hm(s.t)} · ${fmt(s.ct, 1)} ct</title></rect>`).join('');
   const marks = wins.filter((w) => w.w).map((w, i) => `<rect x="${x(w.w.start).toFixed(1)}" y="${20 + i * 7}" width="${Math.max(3, x(w.w.end) - x(w.w.start)).toFixed(1)}" height="4" rx="2" fill="var(--text)" opacity=".75"><title>${esc(w.name)}</title></rect>`).join('');
   const ticks = [];
   for (let t = Math.ceil(t0 / (6 * H)) * 6 * H; t < t1; t += 6 * H) ticks.push(`<text x="${x(t).toFixed(1)}" y="${30 + wins.length * 7}" font-size="10" fill="var(--mute)" text-anchor="middle">${hm(t)}</text>`);

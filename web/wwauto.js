@@ -1,6 +1,7 @@
 import { layoutFor, gridHtml } from './layout.js';
 import { innerGrid } from './inner.js';
-import { esc, fmt, TIER, priceTier, tierLegend } from './util.js';
+import { esc, fmt } from './util.js';
+import { PO, priceColorer, priceLegend, nowColor, priceOverlay } from './preisopts.js';
 
 // Reiter "Warmwasser": großes Vorschau-Diagramm (Strompreis und geplante Boost-Zeiten) mit Schalter und Einstellwerten.
 // Die Planung rechnet der Server (app/ww_auto.py, S.ww_auto.plan). Hier wird sie nur gezeichnet.
@@ -53,17 +54,19 @@ function windows(rows, from, to) {
   return out.map((w) => `${hhmm(w.start)}–${hhmm(w.end)}`);
 }
 
-function chart(rows, A, limit, boostT, baseT, on) {
+function chart(rows, A, limit, boostT, baseT, on, ctx = {}) {
   if (rows.length < 24) return '<div style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:13px">Keine Preisdaten für die Vorschau</div>';
   const prices = rows.map((r) => r.p);
   const hi = Math.max(...prices, Number.isFinite(limit) ? limit : 0, 1), lo = Math.min(...prices, 0);
   const range = hi - lo || 1;
   const zero = ((0 - lo) / range) * 100;
-  const tier = priceTier(prices);
-  const bars = rows.map((s) => {
+  const color = priceColorer(prices);
+  const top = (i) => ((hi - Math.max(0, prices[i])) / range) * 100;
+  const nowI = rows.findIndex((r) => r.t <= Date.now() && Date.now() < r.t + r.dur * 3600000);
+  const bars = rows.map((s, i) => {
     const bottom = s.p >= 0 ? zero : ((s.p - lo) / range) * 100;
     const h = (Math.abs(s.p) / range) * 100;
-    const col = TIER[tier(s.p)];
+    const col = i === nowI && PO.now_label ? nowColor() : color(s.p);
     const op = (s.code === 2 ? 1 : s.code === 1 ? 0.75 : 0.42) * (s.past ? 0.45 : 1); // kräftig = es wird geheizt, blass = nicht
     return `<div style="flex:1 1 0;min-width:0;position:relative;height:100%"><div style="position:absolute;left:0;right:0;bottom:${bottom.toFixed(2)}%;height:${h.toFixed(2)}%;min-height:2px;border-radius:2px;background:${col};opacity:${op}"></div></div>`;
   }).join('');
@@ -85,13 +88,14 @@ function chart(rows, A, limit, boostT, baseT, on) {
     ? `<div style="position:absolute;top:0;bottom:0;left:${x(mid.getTime())}%;border-left:1px dashed var(--line);pointer-events:none"><span style="position:absolute;top:-13px;left:6px;font-size:10px;color:var(--mute)">Morgen</span></div>` : '';
   const nowRow = rows.find((r) => r.now);
   const nowT = nowRow ? Date.now() : null;
-  const nowLine = nowT ? `<div style="position:absolute;top:-4px;bottom:0;left:${x(nowT)}%;border-left:2px solid var(--accent);pointer-events:none"><span style="position:absolute;top:-14px;left:5px;font-size:10px;font-weight:600;color:var(--accent);white-space:nowrap">jetzt ${hhmm(nowT)}</span></div>` : '';
+  // Das Schild „jetzt … ct“ steht schon über dem Balken, dann zeigt die Linie keine Uhrzeit
+  const nowLine = nowT && PO.now_line ? `<div style="position:absolute;top:-4px;bottom:0;left:${x(nowT)}%;border-left:2px solid var(--accent);pointer-events:none">${PO.now_label ? '' : `<span style="position:absolute;top:-14px;left:5px;font-size:10px;font-weight:600;color:var(--accent);white-space:nowrap">jetzt ${hhmm(nowT)}</span>`}</div>` : '';
   const limitLine = Number.isFinite(limit) && limit <= hi && limit >= lo
     ? `<div style="position:absolute;left:0;right:0;top:${(((hi - limit) / range) * 100).toFixed(2)}%;border-top:1px dashed ${GREEN};pointer-events:none"><span style="position:absolute;right:4px;top:-13px;font-size:10px;color:${GREEN};white-space:nowrap">Preisgrenze ${fmt(limit, 1)} ct</span></div>` : '';
-  return `<div style="position:relative;flex:1 1 0;min-height:0;margin:18px 0 0 34px">
+  return `<div style="position:relative;flex:1 1 0;min-height:0;margin:${PO.now_label || PO.labels === 'auto' ? 26 : 18}px 0 0 34px">
 <span style="position:absolute;right:100%;margin-right:6px;top:-2px;font-size:10px;color:var(--mute);white-space:nowrap">${fmt(hi, 0)} ct</span>
 <span style="position:absolute;right:100%;margin-right:6px;bottom:-2px;font-size:10px;color:var(--mute);white-space:nowrap">${fmt(lo, 0)}</span>
-<div style="position:absolute;inset:0;display:flex;gap:1px">${bars}</div>${dayLine}${limitLine}${nowLine}</div>
+<div style="position:absolute;inset:0;display:flex;gap:1px">${bars}</div>${dayLine}${limitLine}${nowLine}${priceOverlay(prices, top, nowI, (ctx.w || 800) - 70, ((hi - prices.reduce((a, b) => a + b, 0) / prices.length) / range) * 100)}</div>
 <div style="position:relative;height:12px;margin:2px 0 0 34px">${ticks.join('')}</div>
 <div style="position:relative;display:flex;align-items:center;margin:4px 0 0 34px;height:16px"><span style="position:absolute;right:100%;margin-right:6px;font-size:10px;color:var(--mute);white-space:nowrap">Soll</span><div style="flex:1;height:100%;display:flex;gap:1px;border-radius:4px;overflow:hidden">${strip}</div></div>`;
 }
@@ -200,12 +204,12 @@ function previewCard(S, U, ctx = {}) {
   const rule = `${hours > 0 ? `heizt in den günstigsten ${fmt(hours, 1)} h je Tag und ` : 'heizt '}in allen Zeiten bis ${fmt(Number(val('limit_ct')), 1)} ct${Number(val('pv_surplus_w')) > 0 ? ` oder bei Einspeisung ab ${fmt(Number(val('pv_surplus_w')) / 1000, 2)} kW` : ''}`;
   const pvTom = S.energy?.pv_forecast_tomorrow;
   const dot = (c) => `<i style="width:9px;height:9px;border-radius:3px;background:${c}"></i>`;
-  const chartHtml = chart(rows, A, Number(val('limit_ct')), Number(val('boost_temp')), Number(val('base_temp')), on);
+  const chartHtml = chart(rows, A, Number(val('limit_ct')), Number(val('boost_temp')), Number(val('base_temp')), on, ctx);
   const parts = {
     kopf: `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="lbl">Warmwasservorschau · heute und morgen</span>${on ? '' : '<span class="pill" style="background:rgba(245,183,59,.14);color:#F5B73B">Automatik aus: nur Vorschau</span>'}<span class="k" style="margin-left:auto;${ctx.phone ? 'flex:1 1 100%' : ''}">${rule}${pvTom != null ? ` · PV-Prognose morgen ${fmt(pvTom, 1)} kWh` : ''}</span></div>`,
     zeile: `<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--soft)"><b style="color:${GREEN}">Heute noch: ${todayTxt}</b><span>Morgen: ${tomTxt}</span></div>`,
     diagramm: `<div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column">${chartHtml}</div>`,
-    legende: `<div style="display:flex;gap:${ctx.phone ? 10 : 16}px;font-size:11px;color:var(--soft);align-items:center;flex-wrap:wrap">${tierLegend()}<span>kräftig: Heizen geplant (am kräftigsten in den günstigsten Stunden) · blass: kein Heizen</span><span class="k" style="margin-left:auto;${ctx.phone ? 'flex:1 1 100%' : ''}">Streifen „Soll“: ${fmt(Number(val('boost_temp')), 0)} °C beim Heizen (hell), sonst ${fmt(Number(val('base_temp')), 0)} °C · PV-Überschuss und Umschaltsperre nicht eingerechnet</span></div>`,
+    legende: `<div style="display:flex;gap:${ctx.phone ? 10 : 16}px;font-size:11px;color:var(--soft);align-items:center;flex-wrap:wrap">${priceLegend()}<span>kräftig: Heizen geplant (am kräftigsten in den günstigsten Stunden) · blass: kein Heizen</span><span class="k" style="margin-left:auto;${ctx.phone ? 'flex:1 1 100%' : ''}">Streifen „Soll“: ${fmt(Number(val('boost_temp')), 0)} °C beim Heizen (hell), sonst ${fmt(Number(val('base_temp')), 0)} °C · PV-Überschuss und Umschaltsperre nicht eingerechnet</span></div>`,
   };
   const own = innerGrid('wp-ww.vorschau', parts, ctx);
   return `<section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:6px">

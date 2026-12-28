@@ -822,3 +822,14 @@ html.phone .ce-grid { grid-template-columns: 1fr; overflow-y: auto; }
 .es-prog td .k { display: block; font-size: 11px; }
 .es-prog th i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 7px; }
 .bk-sum { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 14px; background: var(--tile); border: 1px solid var(--accent); }
+
+/* Strompreisdiagramme: Preise über den Balken und Schild mit dem aktuellen Preis (web/preisopts.js) */
+.pr-lab { position: absolute; transform: translate(-50%, -100%); margin-top: -2px; font-size: 10px; line-height: 1; color: var(--soft); white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+.pr-now { position: absolute; margin-top: -3px; padding: 2px 6px; border-radius: 6px; background: var(--pr-now, var(--accent)); color: var(--on-accent); font-size: 11px; font-weight: 700; line-height: 1.2; white-space: nowrap; pointer-events: none; z-index: 2; box-shadow: 0 1px 4px rgba(0,0,0,.35); font-variant-numeric: tabular-nums; }
+/* Einstellungen → Strompreis */
+.po-h { margin-top: 12px; padding: 6px 0 2px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+.po-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 2px 2px; border-top: 1px solid var(--line); font-size: 14px; color: var(--text); cursor: pointer; }
+.po-row > span:first-child { flex: 1 1 auto; min-width: 0; }
+.po-color { width: 46px; height: 30px; padding: 0 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--track); cursor: pointer; }
+.po-check { width: 22px; height: 22px; accent-color: var(--accent); cursor: pointer; }
+.po-ruhe { background: #000; border-radius: 18px; padding: 10px; }
