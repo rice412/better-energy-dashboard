@@ -233,6 +233,27 @@ async def get_camera_stream(request: Request, entity: str = "") -> StreamingResp
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 
+@app.get("/api/entity/picture")
+async def get_entity_picture(id: str = "") -> Response:  # noqa: A002
+    try:
+        data, ctype = await entity.picture(ha, registry, settings.get(), id)
+    except home.HomeError as exc:
+        raise HTTPException(exc.status, exc.message) from exc
+    return Response(content=data, media_type=ctype, headers={"Cache-Control": "max-age=60"})
+
+
+@app.get("/api/weather")
+async def get_weather(id: str = "", type: str = "daily") -> dict:  # noqa: A002
+    if not ha.connected:
+        raise HTTPException(503, "Home Assistant nicht verbunden")
+    try:
+        return await entity.forecast(ha, registry, settings.get(), id, type)
+    except home.HomeError as exc:
+        raise HTTPException(exc.status, exc.message) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(502, f"Vorhersage nicht lesbar: {exc}") from exc
+
+
 @app.get("/api/entities")
 async def get_all_entities() -> dict:
     """Auswahl für eigene Karten: alle Entitäten außer den ausgeschlossenen."""

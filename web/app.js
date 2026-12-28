@@ -307,9 +307,14 @@ $view.addEventListener('click', (e) => {
     // Schalter und Tasten eigener Karten: passender Dienst je Art, über die geprüfte Aktion des Servers
     const service = quickService(ui.S, id);
     if (!service) { openEntity(ui, id); return; }
-    fetch(api('api/entity/action'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, service }) })
-      .then((r) => { if (!r.ok) r.json().then((j) => toast(typeof j.detail === 'string' ? j.detail : 'Nicht ausgeführt')).catch(() => toast('Nicht ausgeführt')); })
-      .catch(() => toast('Keine Verbindung'));
+    entityAction(id, service);
+    return;
+  }
+  if (kind === 'cact') {
+    // Bedienelemente eigener Karten (Thermostat, Rollo, Medien): Dienst und Wert stehen am Knopf, der Server prüft beides
+    const raw = a.dataset.val;
+    const value = raw == null ? undefined : raw === 'true' ? true : raw === 'false' ? false : Number.isFinite(Number(raw)) && raw !== '' ? Number(raw) : raw;
+    entityAction(id, a.dataset.svc, value);
     return;
   }
   if (kind === 'ccam') {
@@ -377,11 +382,25 @@ initWandtablet(ui, $view, $stage, draw);
 initCustomUi(ui, $view, draw);
 setDrawHook(draw);
 setCustomRender((id, ctx) => customCardHtml(id, ui.S, ctx, ui));
+// Schieber eigener Karten (Helligkeit, Rollo-Position, Lautstärke): beim Loslassen senden
+$view.addEventListener('change', (e) => {
+  const r = e.target.closest('[data-cset]');
+  if (!r) return;
+  entityAction(r.dataset.cset, r.dataset.svc, Number(r.value) * Number(r.dataset.scale || 1));
+});
+$view.addEventListener('input', (e) => { const r = e.target.closest('.ec-range'); if (r) r.style.setProperty('--p', `${r.value}%`); });
 // Leere eigene Ansicht: Knopf „Karte hinzufügen“
 $view.addEventListener('click', (e) => { const b = e.target.closest('[data-ep]'); if (b) startEditNewCard(b.dataset.ep); });
 window.addEventListener('resize', () => { fit(); draw(); });
 window.addEventListener('hashchange', () => { ui.fpPop = false; draw(); });
 fit();
+
+/** Aktion an einer Entität über den Server (prüft Freigabe, Dienst und Wert). Fehler als kurze Meldung. */
+function entityAction(id, service, value) {
+  fetch(api('api/entity/action'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, service, value }) })
+    .then((r) => { if (!r.ok) r.json().then((j) => toast(typeof j.detail === 'string' ? j.detail : 'Nicht ausgeführt')).catch(() => toast('Nicht ausgeführt')); })
+    .catch(() => toast('Keine Verbindung'));
+}
 
 /** Kurze Meldung unten auf dem Bildschirm (z. B. wenn Home Assistant eine Aktion ablehnt). */
 function toast(msg) {

@@ -63,15 +63,60 @@ def allowed_ids(states: dict, reg: home.Registry, cfg: dict) -> set[str]:
 
 
 def custom_ids(cfg: dict) -> set[str]:
-    """Entitäten aller eigenen Karten (display.cards)."""
-    cards = ((cfg.get("display") or {}).get("cards") or {}).values()
-    return {e for c in cards if isinstance(c, dict) for e in c.get("entities") or []}
+    """Entitäten aller eigenen Karten (display.cards), auch die aus Bedingungen."""
+    cards = [c for c in ((cfg.get("display") or {}).get("cards") or {}).values() if isinstance(c, dict)]
+    ids = {e for c in cards for e in c.get("entities") or []}
+    ids |= {k.get("e") for c in cards for k in (c.get("opts") or {}).get("cond") or [] if isinstance(k, dict) and k.get("e")}
+    return ids
+
+
+async def picture(ha: HAClient, reg: home.Registry, cfg: dict, eid: Any) -> tuple[bytes, str]:
+    """Bild einer Entität (Cover eines Medienplayers), über Home Assistant geholt. Nur freigegebene, nur HA-eigene Pfade."""
+    st = _check(ha.states, reg, cfg, eid)
+    pic = (st.get("attributes") or {}).get("entity_picture")
+    if not isinstance(pic, str) or not pic.startswith("/api/"):
+        raise EntityError(404, "Kein Bild")
+    import aiohttp
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as sess:
+        async with sess.get(ha.rest_url[: -len("/api")] + pic if ha.rest_url.endswith("/api") else ha.rest_url + pic[4:],
+                            headers={"Authorization": f"Bearer {ha.token}"}) as resp:
+            if resp.status != 200:
+                raise EntityError(502, "Bild nicht erreichbar")
+            ctype = resp.headers.get("Content-Type", "image/jpeg")
+            if not ctype.startswith("image/"):
+                raise EntityError(502, "Kein Bild")
+            return await resp.read(), ctype
+
+
+_fc_cache: dict[tuple, tuple[float, Any]] = {}
+
+
+async def forecast(ha: HAClient, reg: home.Registry, cfg: dict, eid: Any, kind: str) -> dict:
+    """Wettervorhersage (weather.get_forecasts), 10 Minuten zwischengespeichert."""
+    import time
+    if kind not in ("daily", "hourly"):
+        raise EntityError(422, "daily oder hourly")
+    _check(ha.states, reg, cfg, eid)
+    if not str(eid).startswith("weather."):
+        raise EntityError(422, "Keine Wetter-Entität")
+    hit = _fc_cache.get((eid, kind))
+    if hit and time.time() - hit[0] < 600:
+        return hit[1]
+    res = await ha.call_service("weather", "get_forecasts", {"entity_id": eid, "type": kind}, return_response=True)
+    fc = (((res or {}).get("response") or {}).get(eid) or {}).get("forecast") or []
+    out = {"forecast": [{k: _safe(f.get(k)) for k in ("datetime", "condition", "temperature", "templow", "precipitation", "precipitation_probability", "wind_speed") if k in f} for f in fc[:24] if isinstance(f, dict)]}
+    _fc_cache[(eid, kind)] = (time.time(), out)
+    return out
 
 
 # Attribute, die eigene Karten zum Zeichnen brauchen (der Rest bleibt fürs Popup im Abruf von /api/entity)
 CUSTOM_ATTRS = ("friendly_name", "unit_of_measurement", "device_class", "current_position", "brightness", "hvac_action",
                 "temperature", "current_temperature", "hvac_mode", "media_title", "percentage", "options", "min", "max", "step",
-                "supported_features", "state_class", "battery_level")
+                "supported_features", "state_class", "battery_level",
+                # Thermostat, Medienplayer, Wetter
+                "min_temp", "max_temp", "target_temp_step", "hvac_modes", "preset_mode", "media_artist", "media_album_name",
+                "volume_level", "is_volume_muted", "source", "entity_picture", "humidity", "wind_speed", "wind_speed_unit",
+                "temperature_unit", "pressure", "precipitation_unit")
 
 
 def custom_states(states: dict, reg: home.Registry, cfg: dict) -> dict[str, dict]:
@@ -207,5 +252,8 @@ async def action(ha: HAClient, reg: home.Registry, cfg: dict, eid: Any, service:
         data["percentage" if service == "set_percentage" else "position"] = int(round(v))
     elif service == "trigger":
         data["skip_condition"] = True   # wie „Ausführen“ in Home Assistant
+    elif service == "turn_on" and domain == "light" and value is not None:
+        need_range(1, 100, "Helligkeit")   # Helligkeitsschieber eigener Karten
+        data["brightness_pct"] = int(round(v))
     await ha.call_service(domain, service, data)
     return {"ok": True}

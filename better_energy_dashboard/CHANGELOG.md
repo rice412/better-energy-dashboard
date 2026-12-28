@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.53.0
+
+- Fünf neue Kartentypen für eigene Karten:
+  - **Thermostat:** Drehregler mit Soll- und Ist-Temperatur, Knöpfen für wärmer und kälter und Wahl der Betriebsart.
+  - **Licht:** jedes Licht mit Schalter und Helligkeitsschieber.
+  - **Rollo:** Positionsschieber und Auf, Stopp, Zu.
+  - **Medienplayer:** Cover, Titel und Interpret, Zurück, Abspielen/Pause, Weiter, Lautstärke und Stumm.
+  - **Wetter:** aktuelles Wetter mit Feuchte und Wind, dazu die Vorhersage für die nächsten Tage oder Stunden.
+- Bedingte Karten: Im Karten-Editor legt „Nur zeigen, wenn …“ bis zu fünf Bedingungen fest, etwa „switch.waschmaschine ist on“ oder „sensor.leistung über 100“. Die Karte erscheint nur, wenn alle zutreffen. Im Bearbeitungsmodus bleibt sie blass sichtbar, mit dem Hinweis, ob die Bedingung gerade erfüllt ist.
+- „Duplizieren“ im Karten-Editor legt eine Kopie der Karte an und setzt sie auf den nächsten freien Platz der Seite.
+
 ## 0.52.0
 
 - Eigene Karten wie in Home Assistant: Im Bearbeitungsmodus öffnet „+ Karte“ jetzt auch „Neue Karte anlegen“. Zur Wahl stehen acht Kartentypen: Entitäten (Liste mit Schaltern), Kacheln, Großer Wert, Anzeige (Halbkreis mit Minimum und Maximum), Verlauf (bis zu sechs Sensoren über 24 Stunden, 7 oder 30 Tage), Schaltflächen, Kamera und Text.

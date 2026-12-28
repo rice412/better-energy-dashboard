@@ -144,10 +144,11 @@ class HAClient:
         except Exception:  # noqa: BLE001 - Abo ist auf unserer Seite ohnehin beendet
             pass
 
-    async def call_service(self, domain: str, service: str, data: dict | None = None) -> Any:
-        return await self.command(
-            {"type": "call_service", "domain": domain, "service": service, "service_data": data or {}}
-        )
+    async def call_service(self, domain: str, service: str, data: dict | None = None, return_response: bool = False) -> Any:
+        payload = {"type": "call_service", "domain": domain, "service": service, "service_data": data or {}}
+        if return_response:
+            payload["return_response"] = True   # z. B. weather.get_forecasts liefert die Vorhersage als Antwort
+        return await self.command(payload)
 
     # --- REST (Verlauf) ---------------------------------------------------
     async def rest_get(self, path: str, params: dict | None = None) -> Any:

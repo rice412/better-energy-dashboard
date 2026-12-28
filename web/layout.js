@@ -57,7 +57,7 @@ export function gridHtml(profile, cards, render, opts = {}) {
   const cells = cards.map((c) => {
     const w = c.w * px - m.gap;
     const h = c.h * py - m.gap;
-    const cctx = { w: Math.round(w), h: Math.round(h), phone };
+    const cctx = { w: Math.round(w), h: Math.round(h), phone, editing };
     // Eigene Karten (c-xxxxxx) zeichnet web/eigene.js, auf jeder Seite
     let inner = /^c-/.test(c.id) && customRender ? customRender(c.id, cctx) : render(c.id, cctx);
     // Leere Karten (z. B. Karte ohne Ort) beim Bearbeiten trotzdem zeigen, sonst ließen sie sich nicht anfassen

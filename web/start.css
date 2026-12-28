@@ -771,3 +771,48 @@ html.phone .ce-grid { grid-template-columns: 1fr; overflow-y: auto; }
 .ce-ps { flex: none; font-size: 13px; color: var(--soft, var(--text)); max-width: 30%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ec-btn b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.2; }
 .ec-btn { min-height: 84px; }
+/* Eigene Karten: Thermostat, Licht, Rollo, Medien, Wetter, Bedingungen */
+.ec-th { flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.ec-dial { position: relative; cursor: pointer; flex: none; }
+.ec-dv { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; pointer-events: none; }
+.ec-dv b small { font-size: .45em; color: var(--mute); margin-left: 2px; }
+.ec-thb { display: flex; flex-direction: column; gap: 10px; }
+.ec-rb { width: 48px; height: 48px; border-radius: 24px; padding: 0; justify-content: center; flex: none; }
+.ec-rb.sm { width: 36px; height: 36px; border-radius: 11px; }
+.ec-rb.big { width: 60px; height: 60px; border-radius: 30px; }
+.ec-modes { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; flex: none; }
+.ec-sl { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 12px; background: var(--tile); }
+.ec-slb { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ec-sln { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.ec-sln b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.ec-sln .k { margin-left: auto; white-space: nowrap; }
+.ec-rbs { display: flex; gap: 6px; flex: none; }
+.ec-range { -webkit-appearance: none; appearance: none; width: 100%; height: 26px; background: transparent; cursor: pointer; margin: 0; }
+.ec-range::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--accent) var(--p, 0%), var(--track) var(--p, 0%)); }
+.ec-range::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--accent) var(--p, 0%), var(--track) var(--p, 0%)); }
+.ec-range::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff; margin-top: -7px; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+.ec-range::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 0; }
+.ec-sl.on .ec-range::-webkit-slider-runnable-track { background: linear-gradient(to right, #F5B73B var(--p, 0%), var(--track) var(--p, 0%)); }
+.ec-mp { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.ec-mp.wide { flex-direction: row; align-items: center; }
+.ec-cover { width: 120px; height: 120px; border-radius: 14px; object-fit: cover; flex: none; background: var(--tile); }
+.ec-nocover { display: flex; align-items: center; justify-content: center; color: var(--mute); }
+.ec-mpi { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; width: 100%; }
+.ec-mp.wide .ec-mpi { align-items: stretch; text-align: left; }
+.ec-mpi b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; max-width: 100%; }
+.ec-mpi .k { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ec-mpb { display: flex; gap: 12px; align-items: center; justify-content: center; }
+.ec-vol { display: flex; align-items: center; gap: 8px; width: 100%; }
+.ec-wx { display: flex; align-items: center; gap: 16px; cursor: pointer; flex: none; }
+.ec-wx > div { display: flex; flex-direction: column; }
+.ec-wx b small { font-size: .4em; color: var(--mute); }
+.ec-wxi { color: #F5B73B; flex: none; }
+.ec-fcs { flex: 1 1 0; min-height: 0; display: flex; gap: 6px; justify-content: space-between; align-items: stretch; }
+.ec-fc { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px 2px; border-radius: 12px; background: var(--tile); }
+.ec-fc b { font-size: 15px; }
+.ec-cond { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 8px; background: rgba(245,183,59,.16); color: #F5B73B; flex: none; }
+.ec-cond.ok { background: rgba(61,214,140,.16); color: #3DD68C; }
+.ec-off { opacity: .45; }
+.ce-conds { display: flex; flex-direction: column; gap: 6px; }
+.ce-cond { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 12px; background: var(--tile); }
+.ce-cnow { width: 100%; }

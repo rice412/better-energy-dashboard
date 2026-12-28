@@ -1670,3 +1670,18 @@ def test_eigene_karten_und_ansichten(tmp_path):
     out = s.update({"display": {"cards": {"c-abc123": None}}})
     assert list(out["display"]["cards"]) == ["c-def456"]
     assert list(Settings(tmp_path).get()["display"]["cards"]) == ["c-def456"]
+
+
+def test_eigene_karten_bedingungen_und_typen():
+    from app import entity
+    from app.settings import validate
+
+    ok = {"type": "wetter", "entities": ["weather.zuhause"], "opts": {"fc": "hourly", "cond": [{"e": "switch.waschmaschine", "op": "is", "v": "on"}, {"e": "sensor.leistung", "op": "above", "v": "100,5"}]}}
+    got = validate({"display": {"cards": {"c-abc123": ok}}})["display"]["cards"]["c-abc123"]
+    assert got["opts"]["cond"][1] == {"e": "sensor.leistung", "op": "above", "v": "100,5"}
+    for bad in ({"cond": [{"e": "switch.x", "op": "gleich", "v": "on"}]}, {"cond": [{"e": "switch.x", "op": "above", "v": "viel"}]}, {"fc": "monthly"}):
+        with pytest.raises(ValueError):
+            validate({"display": {"cards": {"c-abc123": {"type": "liste", "opts": bad}}}})
+    # Entitäten aus Bedingungen werden mitgeschickt und sind freigegeben
+    cfg = {"display": {"cards": {"c-abc123": got}}}
+    assert entity.custom_ids(cfg) == {"weather.zuhause", "switch.waschmaschine", "sensor.leistung"}
