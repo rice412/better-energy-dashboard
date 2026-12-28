@@ -273,7 +273,7 @@ ROOM_INNER_KEY = re.compile(r"^raum-[a-z0-9-]{1,40}\.([a-z]+)$")
 
 # Badges der Raumleiste auf der Startseite: Räume wechseln, deshalb Elemente per Name statt fester Liste
 BADGE_KEY = "start.raeume"
-BADGE_ID = re.compile(r"^(e-(energie|heizung|tavascan)|r-[a-z0-9-]{1,40})$")
+BADGE_ID = re.compile(r"^(e-(energie|heizung|tavascan|kameras)|r-[a-z0-9-]{1,40})$")
 BADGE_MAX = 40
 
 

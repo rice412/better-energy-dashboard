@@ -1544,3 +1544,11 @@ def test_kameras_je_geraet_mit_funktionen():
     # Funktionen der Kamera sind über das Entitäts-Popup bedienbar, versteckte nicht
     allowed = entity.allowed_ids(states, reg, cfg)
     assert {"light.hof_flutlicht", "button.hof_ptz_left"} <= allowed and "switch.hof_versteckt" not in allowed
+
+
+def test_badge_kameras_speicherbar(tmp_path):
+    from app.settings import Settings
+
+    s = Settings(tmp_path)
+    out = s.update({"display": {"inner": {"start.raeume": [{"id": "r-kueche", "x": 1, "y": 1, "w": 6, "h": 12}, {"id": "e-kameras", "x": 7, "y": 1, "w": 6, "h": 12}]}}})
+    assert [c["id"] for c in out["display"]["inner"]["start.raeume"]] == ["r-kueche", "e-kameras"]

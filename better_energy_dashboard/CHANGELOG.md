@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.43.1
+
+- Der Badge „Kameras“ lässt sich in der Anordnung der Raumkarte auf der Startseite speichern. Bisher kam die Meldung „unbekanntes oder doppeltes Element“, weil die Prüfung beim Speichern den neuen Badge nicht kannte.
+
 ## 0.43.0
 
 - **Kameras:** Neben „Energie“ gibt es den Badge „Kameras“, sobald Home Assistant mindestens eine Kamera kennt. Er führt zu einer Seite mit einer Karte je Kamera. Jede Karte zeigt das Livebild, den Raum und „Erkannt“, wenn die Kamera gerade Bewegung oder eine Person meldet. Neue Kameras erscheinen von selbst. Hat eine Kamera mehrere Streams, zeigt die Karte den kleineren und das Popup den größeren; Standbild-Kameras werden übersprungen.
