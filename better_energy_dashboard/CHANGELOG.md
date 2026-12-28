@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.43.0
+
+- **Kameras:** Neben „Energie“ gibt es den Badge „Kameras“, sobald Home Assistant mindestens eine Kamera kennt. Er führt zu einer Seite mit einer Karte je Kamera. Jede Karte zeigt das Livebild, den Raum und „Erkannt“, wenn die Kamera gerade Bewegung oder eine Person meldet. Neue Kameras erscheinen von selbst. Hat eine Kamera mehrere Streams, zeigt die Karte den kleineren und das Popup den größeren; Standbild-Kameras werden übersprungen.
+- Ein Tipp auf die Karte öffnet das Popup mit großem Livebild und allen Funktionen des Kamera-Geräts: Erkennung (Bewegung, Person, Fahrzeug …), Steuerung (Licht, Sirene mit Rückfrage), Aktionen (Tasten), Einstellungen (Schalter, Auswahlen, Werte) und Diagnose. Kameras mit Schwenken und Neigen bekommen ein Steuerkreuz im Bild: gedrückt halten bewegt, loslassen stoppt; dazu Zoom. Oben lassen sich HD/SD umschalten, ein Standbild speichern und über das Zahnrad Labels setzen. Ein Tipp auf den Namen einer Funktion öffnet deren eigenes Popup mit Verlauf und Aktivität.
+- Das Livebild läuft über die App, nicht direkt über Home Assistant. Kommt kein Livebild an, zeigt die Karte alle zwei Sekunden ein Standbild. Höchstens acht Livebilder laufen gleichzeitig.
+
 ## 0.42.0
 
 - **Thermostat-Ansicht:** Das Popup von Thermostaten, etwa den Wall Displays, zeigt jetzt einen runden Bogen wie in Home Assistant. In der Mitte stehen groß die Solltemperatur, darüber ob gerade geheizt wird, darunter Raumtemperatur und Luftfeuchte. Den Sollwert stellt man durch Ziehen am Bogen, mit den Tasten − und + oder mit den Pfeiltasten. Ein Punkt auf dem Bogen zeigt die aktuelle Raumtemperatur. Der Bogen leuchtet orange, solange geheizt wird, und wird grau, wenn das Thermostat aus ist. Darunter liegen große Tasten für die Betriebsart (Aus, Heizen, Automatik …).

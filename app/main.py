@@ -8,8 +8,9 @@ import os
 import logging
 from pathlib import Path
 
-from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, Response
+import aiohttp
+from fastapi import Body, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import agenda, compute, config, control, entity, history, home, hp_history, sensor_history, tiles
@@ -148,6 +149,68 @@ async def get_sensor_history(ids: str = "", range: str = "24h") -> dict:  # noqa
     except Exception as exc:  # noqa: BLE001
         log.warning("Sensorverlauf nicht lesbar: %s", exc)
         raise HTTPException(502, "Verlauf nicht lesbar") from exc
+
+
+_cam_streams = asyncio.Semaphore(8)   # so viele Livebilder gleichzeitig, damit Home Assistant nicht überlastet
+
+
+@app.get("/api/camera")
+async def get_camera(id: str = "") -> dict:  # noqa: A002
+    try:
+        return home.camera_info(ha.states, registry, settings.get(), id)
+    except home.HomeError as exc:
+        raise HTTPException(exc.status, exc.message) from exc
+
+
+@app.get("/api/camera/snapshot")
+async def get_camera_snapshot(entity: str = "") -> Response:
+    if not home.camera_entity_ok(ha.states, registry, settings.get(), entity):
+        raise HTTPException(403, "Diese Kamera ist nicht freigegeben")
+    headers = {"Authorization": f"Bearer {ha.token}"}
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20)) as sess:
+        async with sess.get(f"{ha.rest_url}/camera_proxy/{entity}", headers=headers) as resp:
+            if resp.status != 200:
+                raise HTTPException(502, f"Kein Bild ({resp.status})")
+            body = await resp.read()
+            return Response(body, media_type=resp.headers.get("Content-Type", "image/jpeg"), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/camera/stream")
+async def get_camera_stream(request: Request, entity: str = "") -> StreamingResponse:
+    """Livebild als MJPEG, von Home Assistant durchgereicht; endet, sobald der Browser das Bild nicht mehr zeigt."""
+    if not home.camera_entity_ok(ha.states, registry, settings.get(), entity):
+        raise HTTPException(403, "Diese Kamera ist nicht freigegeben")
+    if _cam_streams.locked():
+        raise HTTPException(429, "Zu viele Livebilder gleichzeitig")
+    await _cam_streams.acquire()
+    sess = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=None, sock_connect=15, sock_read=30))
+    try:
+        resp = await sess.get(f"{ha.rest_url}/camera_proxy_stream/{entity}", headers={"Authorization": f"Bearer {ha.token}"})
+    except Exception as exc:  # noqa: BLE001
+        await sess.close()
+        _cam_streams.release()
+        raise HTTPException(502, "Livebild nicht erreichbar") from exc
+    if resp.status != 200:
+        resp.release()
+        await sess.close()
+        _cam_streams.release()
+        raise HTTPException(502, f"Livebild nicht erreichbar ({resp.status})")
+
+    async def gen():
+        try:
+            async for chunk in resp.content.iter_chunked(65536):
+                if await request.is_disconnected():
+                    break
+                yield chunk
+        except Exception:  # noqa: BLE001
+            pass
+        finally:
+            resp.release()
+            await sess.close()
+            _cam_streams.release()
+
+    return StreamingResponse(gen(), media_type=resp.headers.get("Content-Type", "multipart/x-mixed-replace"),
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 
 @app.get("/api/entity")

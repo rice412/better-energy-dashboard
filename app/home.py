@@ -329,6 +329,65 @@ def _cover_extra(st: dict) -> dict:
     }
 
 
+# --- Kameras ---------------------------------------------------------------------------------
+
+CAM_FUNC_DOMAINS = ("switch", "light", "siren", "button", "select", "number", "binary_sensor", "sensor")
+CAM_LOW = ("sub", "fluent", "standard", "ausgewogen", "balanced", "low", "niedrig")
+CAM_HIGH = ("main", "clear", "hoch", "high", "hd")
+CAM_STREAM = 2   # supported_features: Livestream
+
+
+def _cameras(states: dict[str, dict], reg: Registry, slugs: dict[str, str]) -> list[dict]:
+    """Eine Karte je Kamera-Gerät: niedrige Auflösung für die Karte, hohe fürs Popup, dazu alle Funktionen des Geräts."""
+    groups: dict[str, list[str]] = {}
+    for eid, st in states.items():
+        if not eid.startswith("camera.") or reg.excluded(eid) or st.get("state") == "unavailable" or "snapshot" in eid:
+            continue
+        dev = (reg.entities.get(eid) or {}).get("device_id") or eid
+        groups.setdefault(dev, []).append(eid)
+    out = []
+    for dev, cams in groups.items():
+        cams.sort(key=lambda e: (not int((states[e].get("attributes") or {}).get("supported_features") or 0) & CAM_STREAM, e))
+        low = next((e for e in cams if any(k in e.split(".", 1)[1] for k in CAM_LOW)), cams[0])
+        high = next((e for e in cams if e != low and any(k in e.split(".", 1)[1] for k in CAM_HIGH)), None)
+        d = reg.devices.get(dev) or {}
+        name = d.get("name_by_user") or d.get("name") or (states[low].get("attributes") or {}).get("friendly_name") or low
+        aid = reg.area_of(low)
+        funcs = sorted(e for e, ent in reg.entities.items() if ent.get("device_id") == dev and dev in reg.devices
+                       and e.split(".", 1)[0] in CAM_FUNC_DOMAINS and e in states and not reg.excluded(e))
+        alarm = [e for e in funcs if e.startswith("binary_sensor.") and states[e].get("state") == "on"]
+        out.append({"id": dev, "name": str(name), "room": slugs.get(aid, "") if aid else "", "stream": low, "hd": high,
+                    "cams": cams, "entities": funcs, "alarm": alarm})
+    return sorted(out, key=lambda c: c["name"].lower())
+
+
+def camera_info(states: dict[str, dict], reg: Registry, cfg: dict, cam_id: Any) -> dict:
+    """Alles fürs Kamera-Popup: Streams und die Funktionen des Geräts mit Zustand und Angaben zur Bedienung."""
+    home = build(states, reg, cfg)
+    if home is None:
+        raise HomeError(503, "Räume sind noch nicht geladen")
+    cam = next((c for c in home["cameras"] if c["id"] == cam_id), None)
+    if cam is None:
+        raise HomeError(404, "Diese Kamera gibt es nicht")
+    dev_name = str(cam["name"])
+    ents = []
+    for e in cam["entities"]:
+        st = states[e]
+        a = st.get("attributes") or {}
+        nm = str(a.get("friendly_name") or e)
+        short = nm[len(dev_name):].strip(" -:") if nm.lower().startswith(dev_name.lower()) and len(nm) > len(dev_name) else nm
+        ents.append({"id": e, "domain": e.split(".", 1)[0], "name": short, "state": st.get("state"),
+                     "category": (reg.entities.get(e) or {}).get("entity_category") or "", "device_class": a.get("device_class") or "",
+                     "unit": a.get("unit_of_measurement") or "", "options": a.get("options") if isinstance(a.get("options"), list) else None,
+                     "min": a.get("min"), "max": a.get("max"), "step": a.get("step"), "mode": a.get("mode")})
+    return {**cam, "entities": ents}
+
+
+def camera_entity_ok(states: dict[str, dict], reg: Registry, cfg: dict, eid: Any) -> bool:
+    home = build(states, reg, cfg)
+    return bool(home) and isinstance(eid, str) and any(eid in c["cams"] for c in home["cameras"])
+
+
 def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] | None = None) -> dict | None:
     """Nutzdaten für die Startseite. None, solange die Registry noch nicht geladen ist."""
     if not reg.ready:
@@ -424,6 +483,7 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
         "persons": _persons(states, cfg),
         "rooms": out_rooms,
         "lights": lights, "covers": covers, "contacts": contacts, "batteries": batteries, "automations": automations,
+        "cameras": _cameras(states, reg, slugs),
         "battery_low": low,
         "school": _school(states, cfg),
         "info": _fuel(states, cfg),

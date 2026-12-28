@@ -18,6 +18,7 @@ import { openRollo, syncRollo } from './rollo.js';
 import { openLicht, syncLicht } from './licht.js';
 import { openSensor, sensorKeys } from './sensor.js';
 import { openEntity } from './entity.js';
+import { kamerasHtml, syncCams, openCamera } from './kameras.js';
 import { startHtml, listeHtml, listAction, schoolAck, kartePageHtml, homeData } from './start.js';
 import { syncMaps, mapAction } from './maps.js';
 import { kalenderHtml, calAction } from './kalender.js';
@@ -72,6 +73,7 @@ const route = () => {
   if (r.startsWith('liste/')) return 'liste';
   if (r.startsWith('karte/')) return 'karte';
   if (r === 'kalender') return 'kalender';
+  if (r === 'kameras') return 'kameras';
   return NAV.some((n) => n[0] === r) ? r : 'start';
 };
 const listKind = () => (location.hash || '').replace(/^#\/?liste\//, '');
@@ -79,7 +81,7 @@ const karteId = () => decodeURIComponent((location.hash || '').replace(/^#\/?kar
 const roomSlug = () => decodeURIComponent((location.hash || '').replace(/^#\/?raum\//, ''));
 
 
-const isOn = (id, cur) => id === cur || (id === 'start' && (cur === 'raum' || cur === 'liste' || cur === 'karte' || cur === 'kalender'));
+const isOn = (id, cur) => id === cur || (id === 'start' && (cur === 'raum' || cur === 'liste' || cur === 'karte' || cur === 'kalender' || cur === 'kameras'));
 
 function topHtml(cur) {
   const tabs = NAV.map(([id, label, d]) => {
@@ -115,7 +117,7 @@ function bottomHtml(cur) {
 }
 
 // Seiten, die schon ein Smartphone-Layout haben. Für die anderen erscheint ein Hinweis.
-const PHONE_PAGES = new Set(['start', 'raum', 'liste', 'karte', 'kalender', 'uebersicht', 'auto', 'waermepumpe', 'einstellungen']);
+const PHONE_PAGES = new Set(['start', 'raum', 'liste', 'karte', 'kalender', 'kameras', 'uebersicht', 'auto', 'waermepumpe', 'einstellungen']);
 
 function viewHtml(cur) {
   if (!ui.S) {
@@ -129,6 +131,7 @@ function viewHtml(cur) {
   if (cur === 'raum') return raumHtml(roomSlug(), ui.S, ui, phone ? 'phone' : 'tablet');
   if (cur === 'liste') return listeHtml(listKind(), ui.S, phone ? 'phone' : 'tablet', ui);
   if (cur === 'karte') return kartePageHtml(karteId(), ui.S);
+  if (cur === 'kameras') return kamerasHtml(ui.S, ui, phone ? 'phone' : 'tablet');
   if (cur === 'kalender') return kalenderHtml(homeData(ui.S), ui, phone ? 'phone' : 'tablet');
   if (cur === 'uebersicht') return overviewHtml(ui.S, ui.H, ui, phone ? 'phone' : 'tablet');
   if (cur === 'waermepumpe') return wpHtml(ui.S, ui, phone ? 'phone' : 'tablet');
@@ -151,6 +154,7 @@ function draw() {
     render($view, viewHtml(cur));
     if (ui.S) syncMaps(homeData(ui.S));
     syncRollo();
+    syncCams();
     syncLicht();
   });
 }
@@ -283,6 +287,7 @@ $view.addEventListener('click', (e) => {
   if (kind === 'cv') { openRollo(ui, id); return; }
   if (kind === 'lt') { openLicht(ui, id); return; }
   if (kind === 'ent') { openEntity(ui, id); return; }
+  if (kind === 'cam') { openCamera(ui, id); return; }
   if (kind === 'sn') { openSensor(ui, id.split(','), a.dataset.title || ''); return; }
   if (kind === 'map') { mapAction(id); return; }
   if (kind === 'cal') { calAction(ui, id); draw(); return; }
