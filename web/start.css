@@ -585,3 +585,11 @@ html.em-inner [data-card]:has(.em-igrid, .em-fcanvas) > .card, html.em-inner [da
 .em-sub { position: absolute; left: 50%; top: 60px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; max-width: calc(100% - 24px); padding: 8px 12px; border-radius: 14px; background: var(--card, var(--tile)); border: 1px solid var(--line); box-shadow: 0 10px 28px rgba(0,0,0,.45); font-size: 13px; }
 .em-sub .em-b { height: 32px; font-size: 12px; }
 html.phone .em-sub { position: fixed; top: calc(60px + env(safe-area-inset-top)); }
+
+/* Raumleiste am Tablet: eine Zeile zum Wischen, Verlauf zeigt, auf welcher Seite es weitergeht */
+.st-bar.row { flex-wrap: nowrap; justify-content: flex-start; align-items: center; align-content: normal; overflow-x: auto; overflow-y: hidden; gap: 8px; padding: 4px 2px; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-x; --fl: 0px; --fr: 0px; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%); }
+.st-bar.row::-webkit-scrollbar { display: none; }
+.st-bar.row.fl { --fl: 36px; }
+.st-bar.row.fr { --fr: 56px; }
+.st-bar.row .st-b { flex: none; height: 44px; padding: 0 16px 0 13px; font-size: 14px; border-radius: 14px; gap: 8px; scroll-snap-align: start; }
+.st-bar.row .st-bi svg { width: 18px; height: 18px; }

@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.48.0
+
+- Die Raumleiste braucht auf dem Tablet nur noch eine Zeile. Wer mehr Räume sehen will, wischt sie seitlich weiter. Ein sanfter Verlauf am Rand zeigt, auf welcher Seite es weitergeht. Die Badges sind dafür etwas größer und leichter zu treffen.
+- Auf den Raumseiten rückt der geöffnete Raum in der Leiste automatisch ins Bild. Am Rechner schiebt das Mausrad die Leiste seitlich.
+- Eine eigene Anordnung der Raum-Badges bestimmt weiter Reihenfolge und Auswahl, gelesen Zeile für Zeile. Wer die Räume-Karte vorher für zwei Reihen höher gezogen hatte, kann sie jetzt unter „Bearbeiten“ wieder flacher machen.
+- Auf dem Smartphone bleibt die Raumleiste wie bisher.
+
 ## 0.47.0
 
 - Der Energiefluss wird jetzt direkt auf seiner Karte angeordnet statt in einem eigenen Fenster. Nach „Energiefluss“ liegen über den Kästen Rahmen zum Verschieben und Größe ändern. Die Punkte an den Kanten legen fest, wo eine Leitung anschließt. Ein Tipp auf eine Leitung zeigt oben die Werkzeuge, um sie selbst zu führen, Knickpunkte zu setzen oder zu entfernen.
