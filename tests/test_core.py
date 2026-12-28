@@ -1597,3 +1597,25 @@ def test_ha_abo_ereignisse_landen_in_queue():
         assert q.get_nowait() is None
 
     asyncio.run(run())
+
+
+def test_klingel_sensor_erkannt():
+    from app import home
+
+    reg = home.Registry()
+    reg.load([], [{"id": "d1", "name": "Klingel"}, {"id": "d2", "name": "Hof"}],
+             [{"entity_id": "camera.klingel_sub", "device_id": "d1"},
+              {"entity_id": "binary_sensor.klingel_bewegung", "device_id": "d1"},
+              {"entity_id": "binary_sensor.klingel_besucher", "device_id": "d1"},
+              {"entity_id": "camera.hof_sub", "device_id": "d2"},
+              {"entity_id": "binary_sensor.hof_taste", "device_id": "d2", "translation_key": "visitor"}])
+    st = lambda s, **a: {"state": s, "attributes": a}  # noqa: E731
+    states = {"camera.klingel_sub": st("idle", supported_features=2), "binary_sensor.klingel_bewegung": st("on"),
+              "binary_sensor.klingel_besucher": st("on"), "camera.hof_sub": st("idle", supported_features=2),
+              "binary_sensor.hof_taste": st("off")}
+    for k, v in states.items():
+        v["entity_id"] = k
+    cams = {c["id"]: c for c in home.build(states, reg, {"system": {}, "home": {}})["cameras"]}
+    # Bewegung ist kein Klingeln, auch wenn "klingel" im Namen steht
+    assert cams["d1"]["bell"] == "binary_sensor.klingel_besucher" and cams["d1"]["ringing"] is True
+    assert cams["d2"]["bell"] == "binary_sensor.hof_taste" and cams["d2"]["ringing"] is False

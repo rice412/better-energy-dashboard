@@ -260,6 +260,7 @@ for _eid, _dev, _state, _attrs, _cat in (
     ("switch.kamera_hof_infrarot", "cam1", "on", {"friendly_name": "Kamera Hof Infrarot"}, "config"),
     ("binary_sensor.kamera_hof_bewegung", "cam1", "on", {"friendly_name": "Kamera Hof Bewegung", "device_class": "motion"}, None),
     ("binary_sensor.kamera_hof_person", "cam1", "off", {"friendly_name": "Kamera Hof Person", "device_class": "occupancy"}, None),
+    ("binary_sensor.kamera_hof_besucher", "cam1", "off", {"friendly_name": "Kamera Hof Besucher"}, None),
     ("button.kamera_hof_ptz_left", "cam1", "unknown", {"friendly_name": "Kamera Hof PTZ left"}, None),
     ("button.kamera_hof_ptz_right", "cam1", "unknown", {"friendly_name": "Kamera Hof PTZ right"}, None),
     ("button.kamera_hof_ptz_up", "cam1", "unknown", {"friendly_name": "Kamera Hof PTZ up"}, None),
@@ -369,6 +370,31 @@ async def _fake_webrtc(ws, mid, kind, data):
         await ws.send_json({"id": mid, "type": "event", "event": {"type": "answer", "answer": pc.localDescription.sdp}})
 
 
+LISTENERS: list = []   # (websocket, Abo-ID) aller verbundenen Clients, für Testauslöser
+
+
+async def _push(eid: str) -> None:
+    for ws, sid in list(LISTENERS):
+        try:
+            await ws.send_json({"id": sid, "type": "event", "event": {"event_type": "state_changed", "data": {"entity_id": eid, "new_state": STATES[eid]}}})
+        except Exception:  # noqa: BLE001
+            LISTENERS.remove((ws, sid))
+
+
+async def fake_ring(request: web.Request) -> web.Response:
+    """Zum Ausprobieren: es klingelt an der Hof-Kamera (Besucher-Sensor 5 s an)."""
+    eid = "binary_sensor.kamera_hof_besucher"
+    STATES[eid]["state"] = "on"
+    await _push(eid)
+
+    async def _off():
+        await asyncio.sleep(5)
+        STATES[eid]["state"] = "off"
+        await _push(eid)
+    asyncio.ensure_future(_off())
+    return web.json_response({"ok": True})
+
+
 async def websocket(request: web.Request) -> web.WebSocketResponse:
     ws = web.WebSocketResponse()
     await ws.prepare(request)
@@ -387,6 +413,7 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
             await ws.send_json({"id": mid, "type": "result", "success": True, "result": list(STATES.values())})
         elif kind == "subscribe_events":
             subs.append(mid)
+            LISTENERS.append((ws, mid))
             await ws.send_json({"id": mid, "type": "result", "success": True, "result": None})
         elif kind in ("config/area_registry/list", "config/device_registry/list", "config/entity_registry/list"):
             await ws.send_json({"id": mid, "type": "result", "success": True, "result": HOME_REG[kind.split("/")[1]]})
@@ -521,6 +548,7 @@ async def calendars(request: web.Request) -> web.Response:
 def main() -> None:
     app = web.Application()
     app.router.add_get("/api/websocket", websocket)
+    app.router.add_post("/fake/ring", fake_ring)
     app.router.add_get("/api/config", config)
     app.router.add_get("/api/calendars/{cal}", calendars)
     app.router.add_get("/api/history/period/{ts}", history)

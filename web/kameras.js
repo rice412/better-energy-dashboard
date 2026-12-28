@@ -175,14 +175,18 @@ export function syncCams() {
 // --- Popup --------------------------------------------------------------------------------------
 
 let ui = null, box = null, camId = '', info = null, err = '', timer = null, req = 0, hd = true, muted = true;
+let ring = false, closeTimer = null;   // Popup nach Klingeln: Hinweis zeigen, ohne Bedienung wieder schließen
 const armed = new Map();
 
-export function openCamera(appUi, id) {
+/** opts.ring: geöffnet, weil es geklingelt hat (Hinweis, Ton an, schließt nach opts.closeAfter Sekunden ohne Bedienung). */
+export function openCamera(appUi, id, opts = {}) {
   ui = appUi; api = ui.api;
+  if (opts.ring && box && camId === id) return;   // schon offen: nicht neu aufbauen
   closeCamera();
   const c = (homeData(ui.S).cameras || []).find((x) => x.id === id);
   if (!c) return;
   camId = id;
+  ring = !!opts.ring;
   hd = !!c.hd;
   box = document.createElement('div');
   box.className = 'cv-back';
@@ -193,6 +197,13 @@ export function openCamera(appUi, id) {
   document.getElementById('stage').appendChild(box);
   watch(box);
   muted = true;
+  if (ring) {
+    // Ton versuchen, sobald das Video läuft. Ohne vorherige Berührung erlaubt der Browser das nicht: dann stumm weiter.
+    box.querySelector('.cam-vid video')?.addEventListener('playing', tryUnmute, { once: true });
+    closeTimer = setTimeout(closeCamera, (opts.closeAfter || 60) * 1000);
+    // Wer das Fenster bedient, will es behalten
+    box.addEventListener('pointerdown', () => { clearTimeout(closeTimer); closeTimer = null; ring = false; paint(); }, { once: true });
+  }
   box.addEventListener('click', onClick);
   box.addEventListener('change', onChange);
   box.addEventListener('pointerdown', onPtzDown);
@@ -202,9 +213,21 @@ export function openCamera(appUi, id) {
   timer = setInterval(load, REFRESH_MS);
 }
 
+function tryUnmute() {
+  const v = box?.querySelector('.cam-vid video');
+  if (!v) return;
+  muted = false;
+  v.muted = false;
+  setTimeout(() => {
+    if (v.paused) { muted = true; v.muted = true; v.play().catch(() => {}); }
+    paint();
+  }, 200);
+}
+
 export function closeCamera() {
   box?.remove();   // entfernt das Livebild, damit endet auch der Strom
   clearInterval(timer);
+  clearTimeout(closeTimer); closeTimer = null; ring = false;
   box = null; info = null; err = ''; timer = null; req++; armed.clear();
 }
 
@@ -319,7 +342,7 @@ function paint() {
   if (!box) return;
   const c = info || (homeData(ui.S).cameras || []).find((x) => x.id === camId) || { name: '', room: '' };
   const room = homeData(ui.S).rooms.find((r) => r.slug === c.room)?.name || '';
-  box.querySelector('.cam-ph').innerHTML = `<div class="cv-head"><button class="nav3d cv-x" data-cm="exit" aria-label="Fenster schließen">${svg('M6 6l12 12M18 6L6 18')}</button><span class="cv-title"><span class="k">${esc(room || 'Kamera')}</span><b>${esc(c.name)}</b></span>
+  box.querySelector('.cam-ph').innerHTML = `<div class="cv-head"><button class="nav3d cv-x" data-cm="exit" aria-label="Fenster schließen">${svg('M6 6l12 12M18 6L6 18')}</button><span class="cv-title"><span class="k">${esc(room || 'Kamera')}</span><b>${esc(c.name)}</b></span>${ring ? `<span class="cam-ring" role="status">${svg('M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0', 16)}Es klingelt</span>` : ''}
 <span class="cam-tools"><button class="nav3d cam-b" data-cm="mute" aria-pressed="${!muted}" aria-label="${muted ? 'Ton einschalten' : 'Ton ausschalten'}" title="Ton">${svg(muted ? 'M11 5L6 9H2v6h4l5 4zM23 9l-6 6M17 9l6 6' : 'M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14', 18)}</button>${c.hd ? `<button class="nav3d cam-b" data-cm="hd" aria-pressed="${hd}" title="Auflösung">${hd ? 'HD' : 'SD'}</button>` : ''}<a class="nav3d cam-b" href="${esc(snapUrl(hd && c.hd ? c.hd : c.stream))}" download="${esc(c.name)}.jpg" aria-label="Standbild speichern" title="Standbild speichern">${svg('M12 4v11M7 10l5 5 5-5M5 20h14', 18)}</a>${info ? gearButton('data-cm="labels"') : ''}</span></div>`;
   // Vor dem Neuzeichnen: keine Bedienung ersetzen, während ein Schieber oder eine Auswahl benutzt wird
   const act = document.activeElement;
