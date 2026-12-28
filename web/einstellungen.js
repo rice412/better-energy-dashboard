@@ -1,4 +1,5 @@
 // Seite "Einstellungen": Design (Themes). Weitere Punkte folgen.
+import { priceSettingsHtml } from './preiseinstellungen.js';
 import { esc } from './util.js';
 import { layoutEditorHtml } from './layouteditor.js';
 import { gridHtml, layoutFor } from './layout.js';
@@ -27,7 +28,7 @@ function preview(id) {
 </div></div>`;
 }
 
-const TABS = [['themes', 'Themes'], ['geraet', 'Dieses Gerät'], ['hinweise', 'Hinweise'], ['layout', 'Layout']];
+const TABS = [['themes', 'Themes'], ['geraet', 'Dieses Gerät'], ['preis', 'Strompreis'], ['hinweise', 'Hinweise'], ['layout', 'Layout']];
 
 export function settingsHtml(S, ui, profile = 'tablet') {
   const phone = profile === 'phone';
@@ -35,7 +36,7 @@ export function settingsHtml(S, ui, profile = 'tablet') {
   const tabs = TABS.map(([id, label]) => `<button type="button" role="tab" class="nav3d" aria-selected="${id === tab}" data-act="settab:${id}" style="justify-content:center;height:38px;padding:0 ${phone ? 14 : 20}px;border-radius:11px">${label}</button>`).join('');
   return `<main style="flex:${phone ? '0 0 auto' : '1'};min-height:0;display:flex;flex-direction:column;gap:12px;padding:${phone ? 12 : 14}px">
 <div style="flex:0 0 50px;display:flex;align-items:center"><div role="tablist" aria-label="Einstellungen" style="display:flex;gap:8px;padding:5px 7px 8px;border-radius:16px;background:var(--tile)">${tabs}</div></div>
-${tab === 'themes' ? gridHtml(profile, layoutFor(profile, 'einst-themes'), (id, ctx) => (id === 'design' ? themesHtml(ui, phone, ctx) : ''), { inner: true }) : tab === 'layout' ? layoutEditorHtml(ui, phone) : tab === 'geraet' ? deviceSettingsHtml(phone) : tab === 'hinweise' ? remindersHtml(ui, phone) : ''}
+${tab === 'themes' ? gridHtml(profile, layoutFor(profile, 'einst-themes'), (id, ctx) => (id === 'design' ? themesHtml(ui, phone, ctx) : ''), { inner: true }) : tab === 'layout' ? layoutEditorHtml(ui, phone) : tab === 'geraet' ? deviceSettingsHtml(phone) : tab === 'hinweise' ? remindersHtml(ui, phone) : tab === 'preis' ? priceSettingsHtml(ui, phone) : ''}
 </main>`;
 }
 

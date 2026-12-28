@@ -113,6 +113,8 @@ async def run() -> None:
             check(await pg.locator(sel).count() > 0, f"Energie {tab}: {sel}")
             if tab == "statistik":
                 check(await pg.locator("[data-card='prognose'] .es-prog").count() > 0, "Energie statistik: Hochrechnung")
+            if tab == "jetzt":
+                check(await pg.locator("[data-card='preis'] .pr-now").count() > 0, "Energie jetzt: aktueller Preis im Diagramm")
         await page_ok(pg, errs, "#/auto", "[data-egrid='auto']", "Auto")
         await page_ok(pg, errs, "#/waermepumpe", "[data-act^='wptab:']", "Wärmepumpe")
         for tab in ("live", "stat", "ww", "modi", "ctl"):
@@ -120,7 +122,7 @@ async def run() -> None:
             await asyncio.sleep(0.6)
             check(await pg.locator(f"[data-egrid='wp-{tab}']").count() > 0, f"Wärmepumpe {tab}")
         await page_ok(pg, errs, "#/einstellungen", "[data-act='settab:themes']", "Einstellungen")
-        for tab, sel in (("geraet", "[data-devt='swipe']"), ("hinweise", "[data-rma='add']"), ("layout", "[data-bk='export']"), ("themes", "[data-act^='theme:']")):
+        for tab, sel in (("geraet", "[data-devt='swipe']"), ("preis", "[data-po='colors']"), ("hinweise", "[data-rma='add']"), ("layout", "[data-bk='export']"), ("themes", "[data-act^='theme:']")):
             await pg.click(f"[data-act='settab:{tab}']")
             await asyncio.sleep(0.4)
             check(await pg.locator(sel).count() > 0, f"Einstellungen {tab}: {sel}")

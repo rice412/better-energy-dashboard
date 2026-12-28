@@ -32,8 +32,10 @@ export function axisOf(lo, hi) {
 
 const tickText = (v, step) => fmt(v, step < 1 ? (step < 0.25 ? 2 : 1) : 0);
 
-export function gridHtml(ax, unit) {
+export function gridHtml(ax, unit, labels = true) {
   const top = (v) => ((ax.max - v) / (ax.max - ax.min)) * 100;
+  // labels = false: nur die Rasterlinien, ohne Zahlen an der Achse
+  if (!labels) return ax.ticks.map((v) => `<div style="position:absolute;left:0;right:0;top:${top(v).toFixed(2)}%;border-top:1px solid ${v === 0 ? 'var(--mute)' : 'var(--line)'};opacity:${v === 0 ? 0.35 : 0.6};pointer-events:none"></div>`).join('');
   return ax.ticks.map((v) => `<div style="position:absolute;left:0;right:0;top:${top(v).toFixed(2)}%;border-top:1px solid ${v === 0 ? 'var(--mute)' : 'var(--line)'};opacity:${v === 0 ? 0.35 : 1};pointer-events:none"></div><span style="position:absolute;right:100%;margin-right:6px;top:${top(v).toFixed(2)}%;transform:translateY(-50%);font-size:10px;line-height:1;color:var(--mute);white-space:nowrap;pointer-events:none">${tickText(v, ax.step)}</span>`).join('')
     + `<span style="position:absolute;right:100%;margin-right:6px;top:-15px;font-size:10px;line-height:1;color:var(--mute);pointer-events:none">${unit}</span>`;
 }

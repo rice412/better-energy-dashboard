@@ -40,6 +40,8 @@ DEFAULTS: dict[str, Any] = {
         "cards": {},
         # Eigene Ansichten mit Badge in der Raumleiste: [{slug, name, icon}], Layout-Seite seite-<slug>.
         "pages": [],
+        # Darstellung der Strompreisdiagramme (web/preisopts.js). Fehlende Felder = Standard der Oberfläche.
+        "price": {},
     },
     # Startseite: je Person Kürzel und Farbe ({person.xyz: {initials, color}}), Schwelle für "Batterie schwach".
     "home": {"persons": {}, "battery_low": 20, "school": {}, "fuel": {}, "calendars": [], "map_tiles": "", "fireplace": {}, "room_temp": {}, "rooms": {},
@@ -188,6 +190,49 @@ HEADER = (
     "# Diese Datei kann in der Oberfläche oder von Hand geändert werden.\n"
     "# Änderungen gelten sofort, ein Neustart ist nicht nötig.\n"
 )
+
+
+# Strompreisdiagramme: Feld -> erlaubte Werte (Menge), ("num", min, max), "color" oder bool
+PRICE_OPTS: dict[str, Any] = {
+    "colors": {"stufen", "verlauf", "schwellen", "einfarbig"},
+    "c_lo": "color", "c_mid": "color", "c_hi": "color", "c_one": "color", "c_now": "color",
+    "thr_lo": ("num", -50, 200), "thr_hi": ("num", -50, 200),
+    "now_label": bool, "now_line": bool, "axis": bool, "avg": bool, "best": bool, "peak": bool,
+    "past": bool, "tomorrow": bool, "legend": bool, "pv": bool, "house": bool,
+    "labels": {"keine", "auto"},
+    "best_h": ("int", 1, 8),
+    "ruhe_hours": ("int", 4, 24),
+    "ruhe_labels": {"balken", "achse", "beides", "keine"},
+}
+
+
+def _price(val: Any) -> dict:
+    if not isinstance(val, dict):
+        raise ValueError("price: Objekt erwartet")
+    unknown = set(val) - set(PRICE_OPTS)
+    if unknown:
+        raise ValueError(f"price: unbekannte Felder {', '.join(sorted(map(str, unknown)))}")
+    out: dict[str, Any] = {}
+    for k, v in val.items():
+        rule = PRICE_OPTS[k]
+        if rule is bool:
+            if not isinstance(v, bool):
+                raise ValueError(f"price.{k}: true oder false")
+            out[k] = v
+        elif rule == "color":
+            if not isinstance(v, str) or (v != "" and not _COLOR_RE.match(v)):
+                raise ValueError(f"price.{k}: Farbe wie #5AA9FF oder leer")
+            out[k] = v
+        elif isinstance(rule, set):
+            if v not in rule:
+                raise ValueError(f"price.{k}: eines von {', '.join(sorted(rule))}")
+            out[k] = v
+        else:
+            n = _num(v, rule[1], rule[2], f"price.{k}")
+            out[k] = int(n) if rule[0] == "int" else n
+    if "thr_lo" in out and "thr_hi" in out and out["thr_lo"] >= out["thr_hi"]:
+        raise ValueError("price: Grenze günstig muss unter Grenze teuer liegen")
+    return out
 
 
 def _merge(base: dict, patch: dict) -> dict:
@@ -634,6 +679,8 @@ def validate(patch: Any) -> dict:
                     clean[key] = val
                 elif key == "layout":
                     clean[key] = _layout(val)
+                elif key == "price":
+                    clean[key] = _price(val)
                 elif key == "flow":
                     clean[key] = _flow(val)
                 elif key == "inner":
@@ -878,6 +925,15 @@ def validate_lenient(raw: Any) -> dict:
                             print(f"[settings] layout.{prof}.{page} wird ignoriert (Standard gilt): {exc}", flush=True)
                             continue
                         out.setdefault("display", {}).setdefault("layout", {}).setdefault(prof, {}).update(got.get(prof, {}))
+            elif section == "display" and key == "price" and isinstance(val, dict):
+                # Feld für Feld: ein ungültiger Wert setzt nur dieses Feld auf den Standard zurück
+                for pk, pv in val.items():
+                    try:
+                        got = _price({pk: pv})
+                    except ValueError as exc:
+                        print(f"[settings] display.price.{str(pk)[:30]} wird ignoriert: {exc}", flush=True)
+                        continue
+                    out.setdefault("display", {}).setdefault("price", {}).update(got)
             else:
                 take(section, key, val, f"{section}.{key}")
     return out

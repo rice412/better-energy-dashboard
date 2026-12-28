@@ -1,6 +1,7 @@
 import { layoutFor, gridHtml } from './layout.js';
 import { innerGrid } from './inner.js';
-import { esc, fmt, snAttr, TIER, priceTier, tierLegend } from './util.js';
+import { esc, fmt, snAttr } from './util.js';
+import { PO, priceColorer, priceLegend, nowColor, priceOverlay } from './preisopts.js';
 import { sensorKeys } from './sensor.js';
 import { clock } from './charts.js';
 
@@ -100,18 +101,20 @@ function windows(P) {
   return out.map((w) => `${hhmm(w.start)}–${hhmm(w.end)}`);
 }
 
-function chart(P) {
+function chart(P, ctx = {}) {
   const rows = P.rows;
   if (rows.length < 4) return '<div style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:13px">Keine Preisdaten für die Vorschau</div>';
   const prices = rows.map((r) => r.p);
   const hi = Math.max(...prices, P.limit || 0, 1), lo = Math.min(...prices, 0);
   const range = hi - lo || 1;
   const zero = ((0 - lo) / range) * 100;
-  const tier = priceTier(prices);
-  const bars = rows.map((s) => {
+  const color = priceColorer(prices);
+  const top = (i) => ((hi - Math.max(0, prices[i])) / range) * 100;
+  const nowI = rows.findIndex((r) => r.t <= Date.now() && Date.now() < r.t + r.dur * 3600000);
+  const bars = rows.map((s, i) => {
     const bottom = s.p >= 0 ? zero : ((s.p - lo) / range) * 100;
     const h = (Math.abs(s.p) / range) * 100;
-    const col = TIER[tier(s.p)];
+    const col = i === nowI && PO.now_label ? nowColor() : color(s.p);
     const op = s.share > 0 ? 0.55 + 0.45 * s.share : 0.42; // kräftig = es wird geladen, blass = nicht
     return `<div style="flex:1 1 0;min-width:0;position:relative;height:100%"><div style="position:absolute;left:0;right:0;bottom:${bottom.toFixed(2)}%;height:${h.toFixed(2)}%;min-height:2px;border-radius:2px;background:${col};opacity:${op.toFixed(2)}"></div></div>`;
   }).join('');
@@ -126,11 +129,11 @@ function chart(P) {
   }
   const dl = ((P.deadline - first) / span) * 100;
   const deadlineLine = dl > 0 && dl <= 100 ? `<div style="position:absolute;top:-4px;bottom:0;left:${dl.toFixed(2)}%;border-left:2px solid var(--accent);pointer-events:none"><span style="position:absolute;top:-12px;${dl > 85 ? 'right' : 'left'}:6px;font-size:10px;font-weight:600;color:var(--accent);white-space:nowrap">Abfahrt ${hhmm(P.deadline)}</span></div>` : '';
-  const limitLine = Number.isFinite(P.limit) && P.limit <= hi ? `<div style="position:absolute;left:0;right:0;top:${(((hi - P.limit) / range) * 100).toFixed(2)}%;border-top:1px dashed ${GREEN};pointer-events:none"><span style="position:absolute;left:0;top:-13px;font-size:10px;color:${GREEN};white-space:nowrap">Preisgrenze ${fmt(P.limit, 1)} ct</span></div>` : '';
-  return `<div style="position:relative;flex:1 1 0;min-height:0;margin:16px 0 0 34px">
+  const limitLine = Number.isFinite(P.limit) && P.limit <= hi ? `<div style="position:absolute;left:0;right:0;top:${(((hi - P.limit) / range) * 100).toFixed(2)}%;border-top:1px dashed ${GREEN};pointer-events:none"><span style="position:absolute;${PO.now_label ? 'right:4px' : 'left:0'};top:-13px;font-size:10px;color:${GREEN};white-space:nowrap">Preisgrenze ${fmt(P.limit, 1)} ct</span></div>` : '';
+  return `<div style="position:relative;flex:1 1 0;min-height:0;margin:${PO.now_label || PO.labels === 'auto' ? 24 : 16}px 0 0 34px">
 <span style="position:absolute;right:100%;margin-right:6px;top:-2px;font-size:10px;color:var(--mute);white-space:nowrap">${fmt(hi, 0)} ct</span>
 <span style="position:absolute;right:100%;margin-right:6px;bottom:-2px;font-size:10px;color:var(--mute);white-space:nowrap">${fmt(lo, 0)}</span>
-<div style="position:absolute;inset:0;display:flex;gap:1px">${bars}</div>${limitLine}${deadlineLine}</div>
+<div style="position:absolute;inset:0;display:flex;gap:1px">${bars}</div>${limitLine}${deadlineLine}${priceOverlay(prices, top, nowI, (ctx.w || 800) - 70, ((hi - prices.reduce((a, b) => a + b, 0) / prices.length) / range) * 100)}</div>
 <div style="position:relative;height:12px;margin:2px 0 0 34px">${ticks.join('')}</div>`;
 }
 
@@ -148,12 +151,12 @@ function previewCard(S, ctx = {}) {
   const assume = P.known ? '' : `<span class="pill" style="background:rgba(245,183,59,.14);color:#F5B73B">Annahme: Akku bei 30 %</span>`;
   const cost = P.got > 0 ? `<span>Kosten ca. <b class="num" style="color:var(--text)">${fmt(P.cost, 2)} €</b></span>` : '';
   const when = wins.length ? `<span>Laden: ${wins.slice(0, 5).join(', ')}${wins.length > 5 ? ' …' : ''} Uhr</span>` : '';
-  const chartHtml = chart(P);
+  const chartHtml = chart(P, ctx);
   const parts = {
     kopf: `<div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Ladevorschau bis zur Abfahrt</span>${assume}<span class="k" style="margin-left:auto">${P.sofort ? 'Sofortladen: lädt sofort' : `lädt mit ${fmt(P.power, 1)} kW in allen Zeiten bis ${Number.isFinite(P.limit) ? fmt(P.limit, 1) : '–'} ct`}${pvTom != null ? ` · PV-Prognose morgen ${fmt(pvTom, 1)} kWh` : ''}</span></div>`,
     ergebnis: `<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--soft)"><b style="color:${ok ? GREEN : '#F5B73B'}">${esc(result)}</b>${cost}${when}</div>`,
     diagramm: `<div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column">${chartHtml}</div>`,
-    legende: `<div style="display:flex;gap:4px 16px;flex-wrap:wrap;font-size:11px;color:var(--soft);align-items:center">${tierLegend()}<span>kräftig: Laden geplant · blass: nicht nötig oder zu teuer</span>${ctx.phone ? '' : '<span class="k" style="margin-left:auto">PV-Überschuss und das Tibber-Bestpreisfenster kommen zusätzlich dazu und sind hier nicht eingerechnet.</span>'}</div>`,
+    legende: `<div style="display:flex;gap:4px 16px;flex-wrap:wrap;font-size:11px;color:var(--soft);align-items:center">${priceLegend()}<span>kräftig: Laden geplant · blass: nicht nötig oder zu teuer</span>${ctx.phone ? '' : '<span class="k" style="margin-left:auto">PV-Überschuss und das Tibber-Bestpreisfenster kommen zusätzlich dazu und sind hier nicht eingerechnet.</span>'}</div>`,
   };
   const own = innerGrid('auto.vorschau', parts, ctx);
   return `<section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:6px">

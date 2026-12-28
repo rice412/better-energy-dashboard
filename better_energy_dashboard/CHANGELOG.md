@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.55.0
+
+- Alle Strompreisdiagramme zeigen jetzt den aktuellen Preis als Schild über dem aktuellen Balken: Energie, Startseite, Auto, Warmwasser und Ruhemodus. Das große Diagramm auf der Energie-Seite zeigt ihn zusätzlich oben neben der Überschrift.
+- Das Preisdiagramm im Ruhemodus hat Stundenbalken mit dem Preis über jedem Balken und eine Preisachse. Ob Preise über den Balken, an der Achse, beides oder nichts erscheinen und wie viele Stunden es zeigt (4 bis 24), lässt sich einstellen.
+- Neuer Reiter Einstellungen → Strompreis mit Vorschau, die jede Änderung sofort zeigt:
+  - Farbgebung: drei Stufen nach Drittel des Tages, stufenloser Verlauf, feste Preisgrenzen in ct/kWh oder eine Farbe. Die Farben für günstig, mittel, teuer und den aktuellen Abschnitt sind frei wählbar; „Theme“ nimmt wieder die Farben des Designs.
+  - Preise über den Balken, so dicht, wie Platz ist.
+  - Ein- und ausschaltbar: aktueller Preis, Linie bei der aktuellen Uhrzeit, Preisachse, Durchschnittslinie, günstigstes Zeitfenster (Länge 1 bis 8 Stunden), teuerste Zeit, blasse Vergangenheit, Preise für morgen, Legende sowie PV-Prognose und Verbrauch im großen Diagramm.
+- Die Darstellung der Preisdiagramme ist Teil der Sicherung unter Einstellungen → Layout.
+
 ## 0.54.0
 
 - Erinnerungen aus dem Kalender: Steht morgen laut Kalender eine Abfuhr an, erscheint am Vorabend in der Karte „Hinweise“ zum Beispiel „Restabfalltonne rausstellen“. Ganztägige Termine bleiben am Tag selbst bis 10 Uhr stehen. Unter Einstellungen → Hinweise lassen sich eigene Stichwörter anlegen, etwa „Arzt“ 24 Stunden vorher, mit eigenem Text oder ohne. Voreingestellt sind Müll, Abfall, Tonne, Papier, Gelber Sack und Wertstoff, jeweils 8 Stunden vorher.

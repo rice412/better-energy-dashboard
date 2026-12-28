@@ -1698,3 +1698,19 @@ def test_reminders_validation():
         except ValueError:
             continue
         raise AssertionError(bad)
+
+
+def test_price_opts_validation(tmp_path):
+    from app.settings import validate, Settings
+    out = validate({"display": {"price": {"colors": "schwellen", "thr_lo": 15, "thr_hi": 30, "c_lo": "#00FF00", "labels": "auto", "ruhe_hours": 8}}})
+    assert out["display"]["price"]["ruhe_hours"] == 8 and out["display"]["price"]["c_lo"] == "#00FF00"
+    for bad in ({"colors": "bunt"}, {"c_lo": "grün"}, {"best_h": 0}, {"now_label": "ja"}, {"foo": 1}, {"thr_lo": 40, "thr_hi": 30}):
+        try:
+            validate({"display": {"price": bad}})
+        except ValueError:
+            continue
+        raise AssertionError(bad)
+    # nachsichtig laden: ein kaputtes Feld verwirft nur sich selbst
+    (tmp_path / "settings.yaml").write_text("display:\n  price:\n    colors: bunt\n    labels: auto\n", encoding="utf-8")
+    s = Settings(tmp_path)
+    assert s.get()["display"]["price"] == {"labels": "auto"}

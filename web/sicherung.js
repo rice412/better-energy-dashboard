@@ -3,7 +3,7 @@
 // Nicht enthalten: Entitäten-Zuordnung, Zugangsdaten und Geräteeinstellungen (die bleiben in settings.yaml bzw. im Browser).
 import { esc } from './util.js';
 
-const DISPLAY_KEYS = ['layout', 'inner', 'flow', 'flow_grid', 'flow_start', 'cards', 'pages'];
+const DISPLAY_KEYS = ['layout', 'inner', 'flow', 'flow_grid', 'flow_start', 'cards', 'pages', 'price'];
 const APP = 'better-energy-dashboard';
 let st = { msg: null, pending: null };
 

@@ -1,3 +1,4 @@
+import { setPriceOpts } from './preisopts.js';
 import { esc, render } from './util.js';
 import { overviewHtml } from './overview.js';
 import { isPhone } from './layout.js';
@@ -13,6 +14,7 @@ import { ruhePageHtml } from './ruhe.js';
 import { customCardHtml, customPageHtml, quickService, setCustom, setDrawHook } from './eigene.js';
 import { initCustomUi } from './karteneditor.js';
 import { initReminders } from './erinnerungen.js';
+import { initPriceSettings, leavePriceSettings } from './preiseinstellungen.js';
 import { initBackup } from './sicherung.js';
 import { startEditNewCard } from './editmode.js';
 import { gridHtml, layoutFor, setCustomRender } from './layout.js';
@@ -361,7 +363,7 @@ $view.addEventListener('click', (e) => {
   }
   if (kind === 'estm') ui.estatMetric = id;
   if (kind === 'esty') ui.estatYear = Number(id);
-  if (kind === 'settab') { ui.setTab = id; try { localStorage.setItem('bed.settab', id); } catch { /* egal */ } }
+  if (kind === 'settab') { if (id !== 'preis') leavePriceSettings(); ui.setTab = id; try { localStorage.setItem('bed.settab', id); } catch { /* egal */ } }
   if (kind === 'theme') { setTheme(id); return; }
   if (kind === 'le') { layoutAction(ui, id, a.dataset, draw); return; }
   if (kind === 'day') { ui.priceDay = id; ui.sel.price = null; }
@@ -383,6 +385,7 @@ initEditMode(ui, $view, $stage, draw);
 initWandtablet(ui, $view, $stage, draw);
 initCustomUi(ui, $view, draw);
 initReminders(ui, $view, draw);
+initPriceSettings(ui, $view, draw);
 initBackup(ui, $view, draw);
 setDrawHook(draw);
 setCustomRender((id, ctx) => customCardHtml(id, ui.S, ctx, ui));
@@ -396,7 +399,7 @@ $view.addEventListener('input', (e) => { const r = e.target.closest('.ec-range')
 // Leere eigene Ansicht: Knopf „Karte hinzufügen“
 $view.addEventListener('click', (e) => { const b = e.target.closest('[data-ep]'); if (b) startEditNewCard(b.dataset.ep); });
 window.addEventListener('resize', () => { fit(); draw(); });
-window.addEventListener('hashchange', () => { ui.fpPop = false; draw(); });
+window.addEventListener('hashchange', () => { ui.fpPop = false; if (!location.hash.startsWith('#/einstellungen')) leavePriceSettings(); draw(); });
 fit();
 
 /** Aktion an einer Entität über den Server (prüft Freigabe, Dienst und Wert). Fehler als kurze Meldung. */
@@ -426,6 +429,7 @@ async function loadSettings() {
     setCustomFlow(d.flow, d.flow_grid);
     setCustomFlow(d.flow_start, 48, 'start');
     setCustomInner(d.inner);
+    setPriceOpts(d.price);
     setCustom(d);
     document.documentElement.dataset.theme = ui.theme;
     document.documentElement.style.setProperty('--accent', d.accent || '');
