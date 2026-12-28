@@ -151,7 +151,9 @@ export function roomBar(D, cur = null, ctx = null) {
     const order = [...innerLayout('start.raeume')].sort((a, b) => a.y - b.y || a.x - b.x);
     list = order.map((c) => all.find((r) => r.id === c.id)).filter(Boolean);
   }
-  return `<div class="st-bar row" data-rowbar role="navigation" aria-label="Räume">${list.map((r) => badge(r)).join('')}</div>`;
+  // Pfeile für Maus und Touchpad (nur bei Geräten mit Maus sichtbar, siehe start.css)
+  const arrow = (dir, label, d) => `<button type="button" class="nav3d st-arr ${dir}" data-rowarr="${dir}" aria-label="${label}" tabindex="-1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg></button>`;
+  return `<div class="st-rowwrap">${arrow('l', 'Räume nach links schieben', 'M15 18l-6-6 6-6')}<div class="st-bar row" data-rowbar role="navigation" aria-label="Räume">${list.map((r) => badge(r)).join('')}</div>${arrow('r', 'Räume nach rechts schieben', 'M9 18l6-6-6-6')}</div>`;
 }
 
 /** Wischbare Raumleisten: Verlauf an der Seite, an der es weitergeht, und der geöffnete Raum ins Bild. Nach jedem Zeichnen aufgerufen. */
@@ -166,6 +168,26 @@ export function syncRoomBars(root) {
         e.preventDefault();
         bar.scrollLeft += e.deltaY;
       }, { passive: false });
+      // Pfeile: um etwa drei Viertel der sichtbaren Breite weiter
+      bar.parentElement?.querySelectorAll('[data-rowarr]').forEach((b) => b.addEventListener('click', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        bar.scrollBy({ left: (b.dataset.rowarr === 'l' ? -1 : 1) * bar.clientWidth * 0.75, behavior: 'smooth' });
+      }));
+      // Mit gedrückter Maustaste ziehen; wer zieht, soll dabei keinen Raum öffnen
+      let drag = null, moved = false;
+      bar.addEventListener('pointerdown', (e) => {
+        if (e.pointerType !== 'mouse' || e.button !== 0) return;
+        drag = { x: e.clientX, left: bar.scrollLeft }; moved = false;
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        const dx = e.clientX - drag.x;
+        if (!moved && Math.abs(dx) > 6) { moved = true; bar.classList.add('drag'); }
+        if (moved) bar.scrollLeft = drag.left - dx;
+      });
+      window.addEventListener('pointerup', () => { drag = null; bar.classList.remove('drag'); });
+      bar.addEventListener('click', (e) => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+      bar.addEventListener('dragstart', (e) => e.preventDefault());   // Links nicht als Datei wegziehen
       const cur = bar.querySelector('[aria-current="page"]');
       if (cur) bar.scrollLeft = Math.max(0, cur.offsetLeft - (bar.clientWidth - cur.offsetWidth) / 2);
     }
@@ -174,8 +196,11 @@ export function syncRoomBars(root) {
 }
 function fades(bar) {
   const max = bar.scrollWidth - bar.clientWidth;
-  bar.classList.toggle('fl', bar.scrollLeft > 4);
-  bar.classList.toggle('fr', max > 4 && bar.scrollLeft < max - 4);
+  const l = bar.scrollLeft > 4, r = max > 4 && bar.scrollLeft < max - 4;
+  bar.classList.toggle('fl', l);
+  bar.classList.toggle('fr', r);
+  bar.parentElement?.classList.toggle('fl', l);
+  bar.parentElement?.classList.toggle('fr', r);
 }
 
 function raeume(D, ctx) {

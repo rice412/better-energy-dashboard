@@ -593,3 +593,14 @@ html.phone .em-sub { position: fixed; top: calc(60px + env(safe-area-inset-top))
 .st-bar.row.fr { --fr: 56px; }
 .st-bar.row .st-b { flex: none; height: 44px; padding: 0 16px 0 13px; font-size: 14px; border-radius: 14px; gap: 8px; scroll-snap-align: start; }
 .st-bar.row .st-bi svg { width: 18px; height: 18px; }
+.st-rowwrap { position: relative; flex: 1 1 0; min-height: 0; min-width: 0; display: flex; align-items: center; }
+.st-rowwrap > .st-bar.row { flex: 1 1 auto; min-width: 0; align-self: stretch; }
+.st-bar.row.drag { cursor: grabbing; scroll-snap-type: none; }
+.st-bar.row.drag .st-b { pointer-events: none; }
+.st-arr { display: none; position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 38px; height: 38px; border-radius: 19px; padding: 0; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.st-arr.l { left: 2px; }
+.st-arr.r { right: 2px; }
+/* nur mit Maus oder Touchpad; am Tablet wird gewischt */
+@media (hover: hover) and (pointer: fine) {
+  .st-rowwrap.fl .st-arr.l, .st-rowwrap.fr .st-arr.r { display: flex; }
+}
