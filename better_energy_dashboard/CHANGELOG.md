@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.46.0
+
+- Auch der Inhalt einer Karte wird jetzt direkt auf der Seite angeordnet. Im Bearbeitungsmodus haben die Karten auf dem Tablet unten den Knopf „Inhalt“. Damit lassen sich ihre Elemente auf der Karte selbst verschieben, in der Größe ändern, tauschen, ausblenden und über „+ Element“ zurückholen, zum Beispiel Titel, Diagramm und Infozeile beim Strompreis oder die Raum-Badges. „Karten“ führt zurück zur Seite.
+- Beim Energiefluss öffnet „Energiefluss“ den Editor für Kästen und Leitungen als Fenster über der Seite.
+- Rückgängig, Wiederholen, Abbrechen und Fertig gelten für Karten und Inhalte gemeinsam. Gespeichert wird alles mit einem Tipp auf „Fertig“.
+- Der alte Layout-Editor in den Einstellungen ist entfernt. Der Reiter „Layout“ erklärt jetzt kurz, wie man direkt auf den Seiten anordnet. Bisher gespeicherte Anordnungen bleiben unverändert erhalten.
+
 ## 0.45.0
 
 - Jede Seite lässt sich jetzt direkt dort bearbeiten, wo man gerade ist. Lange auf die Seite drücken, dann erscheint oben rechts „Bearbeiten“. Im Bearbeitungsmodus bleibt die Seite mit echten Daten sichtbar: Karten verschieben, an Rand oder Ecke die Größe ändern, über einer anderen Karte kurz halten tauscht beide Plätze, das Kreuz blendet eine Karte aus.

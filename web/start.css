@@ -554,3 +554,23 @@ html.phone .em-name { pointer-events: auto; touch-action: none; cursor: grab; pa
 .em-rz-r { right: -5px; top: 24px; bottom: 24px; width: 12px; cursor: ew-resize; }
 .em-rz-b { bottom: -5px; left: 24px; right: 24px; height: 12px; cursor: ns-resize; }
 .em-rz-c { right: -2px; bottom: -2px; width: 30px; height: 30px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 52%, var(--accent) 52%); border-bottom-right-radius: 15px; }
+.em-tools-c { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 6px; max-width: calc(100% - 48px); }
+.em-cb { height: 32px; padding: 0 10px; border-radius: 10px; gap: 6px; font-size: 12px; font-weight: 600; background: rgba(10,14,19,.82) !important; color: #fff !important; white-space: nowrap; }
+.em-cb:hover, .em-cb:focus-visible { outline: 2px solid var(--accent); }
+/* Inhalt einer Karte anordnen: Kartenrahmen weg, andere Karten treten zurück */
+html.em-inner .em-card { display: none; }
+html.em-inner [data-card]:not(:has(.em-igrid)) { opacity: .3; filter: saturate(.4); }
+html.em-inner [data-card]:has(.em-igrid) { z-index: 4; position: relative; }
+html.em-inner [data-card]:has(.em-igrid) > .card, html.em-inner [data-card]:has(.em-igrid) > section { box-shadow: 0 0 0 2px var(--accent), 0 18px 40px rgba(0,0,0,.45); }
+.em-igrid { border-radius: 8px; }
+.em-part { position: absolute; inset: 1px; z-index: 6; pointer-events: auto; border-radius: 10px; border: 2px dashed color-mix(in srgb, var(--accent) 75%, transparent); background: color-mix(in srgb, var(--accent) 9%, transparent); cursor: grab; touch-action: none; }
+.em-part.drag { cursor: grabbing; border-style: solid; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.em-part.swap { border-style: solid; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.em-part:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.em-pname { position: absolute; left: 4px; top: 4px; max-width: calc(100% - 34px); padding: 2px 7px; border-radius: 7px; background: rgba(10,14,19,.8); color: #fff; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.em-px { width: 24px; height: 24px; right: 3px; top: 3px; border-radius: 12px; }
+.em-prz { width: 20px; height: 20px; border-bottom-right-radius: 9px; }
+.em-sheet-back { position: absolute; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 64px 24px 24px; animation: em-pop .18s ease-out; }
+.em-sheet { width: min(1000px, 100%); height: 100%; display: flex; flex-direction: column; min-height: 0; }
+.em-sheet > .card { flex: 1 1 auto !important; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+html.phone .em-sheet-back { position: fixed; padding: calc(64px + env(safe-area-inset-top)) 8px 8px; }

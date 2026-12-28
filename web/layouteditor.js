@@ -1,37 +1,19 @@
-// Layout-Editor: Karten je Seite und Gerät verschieben, in der Größe ändern, ausblenden und wieder einblenden.
-// Gespeichert wird in settings.yaml (display.layout). Der Server prüft alles noch einmal.
+// Bausteine fürs Anordnen: Ziehen und Tauschen (beginDrag), Raumdaten (roomsOf) und der Editor für die Elemente
+// des Energieflusses (als Fenster über der Seite). Karten und Kartenelemente ordnet web/editmode.js direkt auf der Seite an.
+// Gespeichert wird in settings.yaml (display.flow, display.flow_start). Der Server prüft alles noch einmal.
 import { esc } from './util.js';
-import { LAYOUT_PAGES, SUB, cardPx, defaultFor, fineGeom, hasCustom, isRoomPage, layoutFor, roomPages, setCustomLayout, setDeviceRooms, setFireplaceRoom, setGateRooms } from './layout.js';
+import { SUB, cardPx, setDeviceRooms, setFireplaceRoom, setGateRooms } from './layout.js';
 import { homeData, badgeItems } from './start.js';
-import { INNER_COLS, INNER_ROWS, hasCustomInner, innerArea, innerInfo, innerKeyFor, innerLayout, setCustomInner } from './inner.js';
 import { FLOW_COLS, FLOW_DEFAULT, FLOW_NODES, FLOW_ROWS, flowGridHtml, flowPaths, flowNodes, flowShape, hasCustomFlow, setCustomFlow } from './flow.js';
 
-const PHONE_MAX_ROWS = 60 * SUB;
 const SWAP_MS = 380; // so lange ruhig über einer anderen Karte halten, dann tauschen beide die Plätze
 
-const pageInfo = (id, rooms = []) => LAYOUT_PAGES.find((p) => p[0] === id) || roomPages(rooms).find((p) => p[0] === id) || LAYOUT_PAGES[0];
 export const roomsOf = (ui) => { const D = ui.S ? homeData(ui.S) : null; setFireplaceRoom(D?.fireplace?.room); setDeviceRooms(D?.devices); setGateRooms(D?.gates); if (D) badgeItems(D); return D?.rooms || []; };
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
 function state(ui) {
-  if (!ui.le) ui.le = { profile: 'tablet', page: 'uebersicht', draft: null, dirty: false, msg: null, drag: null };
-  const le = ui.le;
-  roomsOf(ui); // Kamin-Raum kennen, bevor das Standardlayout gewählt wird
-  if (!le.draft) le.draft = clone(layoutFor(le.profile, le.page));
-  return le;
-}
-
-function geom(le, phoneView) {
-  const f = fineGeom(le.profile, le.page);
-  const avail = phoneView ? window.innerWidth - 24 - 28 : le.profile === 'phone' ? 340 : 940;
-  // Passt in die Breite und (Tablet) in etwa 430 px Höhe, damit nichts abgeschnitten wird
-  const k = Math.min(1.5, avail / f.W0, f.H0 ? 430 / f.H0 : 9);
-  let rows = f.rows;
-  if (le.profile === 'phone') {
-    const bottom = Math.max(0, ...le.draft.map((c) => c.y + c.h - 1));
-    rows = Math.min(PHONE_MAX_ROWS, Math.max(10 * SUB, bottom + 3 * SUB));
-  }
-  return { cols: f.cols, rows, cw: f.px * k, ch: f.py * k, k };
+  if (!ui.le) ui.le = { page: 'uebersicht', msg: null, drag: null };
+  return ui.le;
 }
 
 /** Feines Raster als Hintergrund: dünne Linien je feiner Zelle, kräftigere je grober Zelle. */
@@ -48,111 +30,35 @@ function handles(attr, id) {
     + `<span data-${attr}="${id}" data-rz="c" style="${base}right:0;bottom:0;width:22px;height:22px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 55%,var(--accent) 55%);border-bottom-right-radius:6px"></span>`;
 }
 
-function fits(le, g, c, ignoreId) {
-  if (c.x < 1 || c.y < 1 || c.w < 1 || c.h < 1 || c.x + c.w - 1 > g.cols || c.y + c.h - 1 > g.rows) return false;
-  return !le.draft.some((o) => o.id !== ignoreId && c.x < o.x + o.w && o.x < c.x + c.w && c.y < o.y + o.h && o.y < c.y + c.h);
-}
-
-function freeSpot(le, g, id) {
-  const def = (defaultFor(le.profile, le.page) || []).find((c) => c.id === id) || { w: 2, h: 2 };
-  for (let w = Math.min(def.w, g.cols), h = def.h; w >= 1; w -= 1) {
-    for (let y = 1; y + h - 1 <= g.rows; y += 1) {
-      for (let x = 1; x + w - 1 <= g.cols; x += 1) {
-        if (fits(le, g, { x, y, w, h }, id)) return { id, x, y, w, h };
-      }
-    }
-    h = Math.max(1, Math.min(h, 2));
-  }
-  return null;
-}
-
+/** Reiter „Layout“ in den Einstellungen: angeordnet wird jetzt direkt auf den Seiten. */
 export function layoutEditorHtml(ui, phoneView) {
+  return `<section class="card" style="flex:${phoneView ? '0 0 auto' : '1'};min-height:0;display:flex;flex-direction:column;gap:12px;padding:22px">
+<span class="lbl">Layout</span>
+<b style="font-size:18px">Angeordnet wird direkt auf jeder Seite</b>
+<ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.45;color:var(--soft)">
+<li>Auf der Seite, die du ändern möchtest, etwa eine halbe Sekunde lang drücken.</li>
+<li>Oben rechts auf <b>Bearbeiten</b> tippen.</li>
+<li>Karten ziehen, an Rand oder Ecke die Größe ändern, über einer anderen Karte kurz halten tauscht beide. Das Kreuz blendet aus, <b>+ Karte</b> holt zurück.</li>
+<li>Auf dem Tablet ordnet <b>Inhalt</b> auf einer Karte deren Elemente an, <b>Energiefluss</b> die Kästen und Leitungen im Energiefluss.</li>
+<li>Mit <b>Fertig</b> speichern. Bearbeitet wird immer die Anordnung des Geräts, auf dem du gerade bist.</li>
+</ol>
+</section>`;
+}
+
+// --- Energiefluss: Elemente anordnen (als Fenster über der Seite, aus web/editmode.js) ------------
+
+/** Energiefluss-Editor für die Startseite oder die Energie-Seite öffnen. */
+export function openFlowEditor(ui, page, draw) {
   const le = state(ui);
-  if (le.mode === 'flow') return flowEditorHtml(ui, le, phoneView);
-  if (le.mode === 'inner') return innerEditorHtml(ui, le, phoneView);
-  const g = geom(le, phoneView);
-  const rooms = roomsOf(ui);
-  const labels = pageInfo(le.page, rooms)[2];
-  const seg = (items, cur, kind) => items.map(([id, label]) => `<button type="button" class="nav3d" data-act="le:${kind}" data-v="${id}" aria-pressed="${id === cur}" style="justify-content:center;height:34px;padding:0 12px;border-radius:10px;font-size:13px;${id === cur ? 'outline:2px solid var(--accent)' : ''}">${esc(label)}</button>`).join('');
-  const W = g.cols * g.cw;
-  const H = g.rows * g.ch;
-  const grid = gridBg(g.cw, g.ch);
-  const cards = le.draft.map((c) => {
-    const act = le.drag && le.drag.id === c.id;
-    const sw = le.swapId === c.id;
-    return `<div data-lec="${c.id}" style="position:absolute;left:${(c.x - 1) * g.cw}px;top:${(c.y - 1) * g.ch}px;width:${c.w * g.cw}px;height:${c.h * g.ch}px;box-sizing:border-box;border-radius:8px;background:${sw ? 'color-mix(in srgb,var(--accent) 22%,var(--tile))' : 'var(--tile)'};border:2px solid ${act || sw ? 'var(--accent)' : 'var(--line)'};${act ? 'z-index:3;box-shadow:0 8px 22px rgba(0,0,0,.35);' : ''}touch-action:none;cursor:grab;overflow:hidden;display:flex;align-items:flex-start;justify-content:center;text-align:center;font-size:11px;color:var(--text);padding:7px 26px 2px;user-select:none">
-<span style="pointer-events:none;line-height:1.15">${sw ? '⇄ Tauschen' : esc(labels[c.id] || c.id)}</span>${le.profile === 'tablet' && c.id === 'fluss' ? `<button type="button" class="nav3d" data-act="le:flow" style="position:absolute;left:6px;bottom:6px;height:26px;padding:0 10px;border-radius:8px;font-size:11px;max-width:calc(100% - 36px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis">Anordnen ▸</button>` : le.profile === 'tablet' && innerKeyFor(le.page, c.id) ? `<button type="button" class="nav3d" data-act="le:inner" data-v="${innerKeyFor(le.page, c.id)}" style="position:absolute;left:6px;bottom:6px;height:26px;padding:0 10px;border-radius:8px;font-size:11px;max-width:calc(100% - 36px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis">Anordnen ▸</button>` : ''}
-<button type="button" data-act="le:rm" data-v="${c.id}" aria-label="Karte ausblenden" style="position:absolute;right:2px;top:2px;width:18px;height:18px;border-radius:9px;border:0;background:rgba(0,0,0,.35);color:#fff;font-size:11px;line-height:1;padding:0;cursor:pointer">✕</button>
-${handles('lers', c.id)}</div>`;
-  }).join('');
-  const used = new Set(le.draft.map((c) => c.id));
-  const hidden = Object.entries(labels).filter(([id]) => !used.has(id));
-  const hiddenHtml = hidden.length
-    ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="k">Ausgeblendet:</span>${hidden.map(([id, name]) => `<button type="button" class="nav3d" data-act="le:add" data-v="${id}" style="height:30px;padding:0 10px;border-radius:9px;font-size:12px">+ ${esc(name)}</button>`).join('')}</div>`
-    : '';
-  const msg = le.msg ? `<span class="pill" style="background:${le.msg.ok ? 'rgba(61,214,140,.16)' : 'rgba(239,83,80,.18)'};color:${le.msg.ok ? '#3DD68C' : '#EF5350'}">${esc(le.msg.text)}</span>` : '';
-  const custom = hasCustom(le.profile, le.page);
-  return `<section class="card" style="flex:${phoneView ? '0 0 auto' : '1'};min-height:0;display:flex;flex-direction:column;gap:10px">
-<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="lbl">Layout</span>${msg}<span class="k" style="margin-left:auto">${custom ? 'Eigenes Layout aktiv' : 'Standardlayout'}${le.dirty ? ' · nicht gespeichert' : ''}</span></div>
-<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="k">Gerät</span>${seg([['tablet', 'Tablet'], ['phone', 'Smartphone']], le.profile, 'profile')}</div>
-<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="k">Seite</span>${seg(LAYOUT_PAGES.map((p) => [p[0], p[1]]), le.page, 'page')}</div>
-${rooms.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="k">Räume</span>${seg(roomPages(rooms).map((p) => [p[0], p[1]]), le.page, 'page')}</div>` : ''}
-<div style="flex:1;min-height:0;overflow:auto"><div data-lecanvas style="position:relative;width:${W}px;height:${H}px;${grid};border-radius:6px">${cards}</div></div>
-${hiddenHtml}
-<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:save" style="height:38px;padding:0 18px;border-radius:11px;${le.dirty ? 'outline:2px solid var(--accent)' : ''}">Speichern</button><button type="button" class="nav3d" data-act="le:reset" style="height:38px;padding:0 18px;border-radius:11px">Auf Standard zurücksetzen</button><span class="k">Schneller: auf der Seite selbst lange drücken, dann „Bearbeiten“. Karten ziehen; Rand rechts, unten oder die Ecke ändert die Größe. Über einer anderen Karte kurz halten, dann tauschen beide den Platz. ✕ blendet aus. Das Raster ist fein (je grobe Zelle 4 x 4).</span></div>
-</section>`;
+  le.page = page === 'start' ? 'start' : 'uebersicht';
+  le.msg = null;
+  layoutAction(ui, 'flow', {}, draw);
 }
-
-// --- Karte: Elemente anordnen (generisch) -------------------------------------------------------
-
-function innerGeom(le, phoneView) {
-  const I = innerInfo(le.ikey);
-  const px = cardPx('tablet', I.page, I.card) || { w: 500, h: 300 };
-  // genau die Fläche, die das Raster in der Karte bekommt (ohne Kartenrand)
-  const { W0, H0 } = innerArea(le.ikey, px.w, px.h);
-  const avail = phoneView ? window.innerWidth - 24 - 28 : 880;
-  const k = Math.min(2, avail / W0, 460 / H0);
-  return { W0, H0, k, W: Math.round(W0 * k), H: Math.round(H0 * k) };
+export const flowEditorOpen = (ui) => ui.le?.mode === 'flow';
+/** Inhalt des Fensters, solange der Energiefluss-Editor offen ist. */
+export function flowSheetHtml(ui) {
+  return flowEditorOpen(ui) ? flowEditorHtml(ui, ui.le, ui.phoneView) : '';
 }
-
-function innerFits(le, c, ignoreId) {
-  if (c.x < 1 || c.y < 1 || c.w < 1 || c.h < 1 || c.x + c.w - 1 > INNER_COLS || c.y + c.h - 1 > INNER_ROWS) return false;
-  return !le.idraft.some((o) => o.id !== ignoreId && c.x < o.x + o.w && o.x < c.x + c.w && c.y < o.y + o.h && o.y < c.y + c.h);
-}
-
-function innerEditorHtml(ui, le, phoneView) {
-  const I = innerInfo(le.ikey);
-  if (!le.idraft) le.idraft = clone(innerLayout(le.ikey));
-  const g = innerGeom(le, phoneView);
-  const cw = g.W0 / INNER_COLS, ch = g.H0 / INNER_ROWS;
-  const grid = gridBg(cw, ch);
-  const tiles = le.idraft.map((n) => {
-    const act = (le.drag && le.drag.id === n.id) || le.swapId === n.id;
-    return `<div data-lin="${n.id}" style="position:absolute;left:${(n.x - 1) * cw}px;top:${(n.y - 1) * ch}px;width:${n.w * cw}px;height:${n.h * ch}px;box-sizing:border-box;border:2px solid ${act ? 'var(--accent)' : 'rgba(255,255,255,.28)'};border-radius:8px;background:var(--tile);touch-action:none;cursor:grab;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;color:var(--text);padding:2px;user-select:none">
-<span style="pointer-events:none;line-height:1.15">${le.swapId === n.id ? '⇄ Tauschen' : esc(I.parts[n.id] || n.id)}</span>
-<button type="button" data-act="le:inrm" data-v="${n.id}" aria-label="Element ausblenden" style="position:absolute;right:2px;top:2px;width:20px;height:20px;border-radius:10px;border:0;background:rgba(0,0,0,.4);color:#fff;font-size:11px;padding:0;cursor:pointer">✕</button>
-${handles('linr', n.id)}</div>`;
-  }).join('');
-  const used = new Set(le.idraft.map((n) => n.id));
-  const hidden = Object.entries(I.parts).filter(([id]) => !used.has(id));
-  const hiddenHtml = hidden.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="k">Ausgeblendet:</span>${hidden.map(([id, name]) => `<button type="button" class="nav3d" data-act="le:inadd" data-v="${id}" style="height:30px;padding:0 10px;border-radius:9px;font-size:12px">+ ${esc(name)}</button>`).join('')}</div>` : '';
-  const msg = le.msg ? `<span class="pill" style="background:${le.msg.ok ? 'rgba(61,214,140,.16)' : 'rgba(239,83,80,.18)'};color:${le.msg.ok ? '#3DD68C' : '#EF5350'}">${esc(le.msg.text)}</span>` : '';
-  return `<section class="card" style="flex:${phoneView ? '0 0 auto' : '1'};min-height:0;display:flex;flex-direction:column;gap:10px">
-<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:iback" style="height:32px;padding:0 12px;border-radius:10px;font-size:13px">‹ Zurück</button><span class="lbl">${esc(I.label)} · Elemente anordnen</span>${msg}<span class="k" style="margin-left:auto">${hasCustomInner(le.ikey) ? 'Eigene Anordnung aktiv' : 'Standardanordnung'}${le.idirty ? ' · nicht gespeichert' : ''}</span></div>
-<div style="flex:1;min-height:0;overflow:auto"><div style="width:${g.W}px;height:${g.H}px;position:relative;border-radius:10px;background:var(--bg-card, var(--tile));border:1px solid var(--line)"><div data-lincanvas style="position:absolute;left:0;top:0;width:${g.W0}px;height:${g.H0}px;transform:scale(${g.k.toFixed(4)});transform-origin:0 0;${grid}">${tiles}</div></div></div>
-${hiddenHtml}
-<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="nav3d" data-act="le:isave" style="height:38px;padding:0 18px;border-radius:11px;${le.idirty ? 'outline:2px solid var(--accent)' : ''}">Speichern</button><button type="button" class="nav3d" data-act="le:ireset" style="height:38px;padding:0 18px;border-radius:11px">Auf Standard zurücksetzen</button><span class="k">Elemente ziehen; Rand rechts, unten oder die Ecke ändert die Größe. Über einem anderen Element kurz halten = Plätze tauschen. ✕ blendet aus. Gilt nur auf dem Tablet, auf dem Smartphone bleibt es wie bisher.</span></div>
-</section>`;
-}
-
-async function putInner(key, list) {
-  const r = await fetch(window.__bedApi('api/settings'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ display: { inner: { [key]: list } } }) });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : `Fehler ${r.status}`);
-  setCustomInner(j.display?.inner);
-}
-
-// --- Energiefluss: Elemente anordnen ----------------------------------------------------------
 
 /** Welche Anordnung gerade bearbeitet wird: 'start' (Startseite) oder 'uebersicht' (Energie). */
 const flowKey = (ui) => (ui.le?.fkey === 'start' ? 'start' : 'uebersicht');
@@ -219,44 +125,10 @@ async function putFlow(list, key = 'uebersicht') {
   else setCustomFlow(j.display?.flow, j.display?.flow_grid);
 }
 
-async function put(ui, page, cards) {
-  const le = ui.le;
-  const body = { display: { layout: { [le.profile]: { [page]: cards } } } };
-  const r = await fetch(ui.api('api/settings'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : `Fehler ${r.status}`);
-  setCustomLayout(j.display?.layout);
-}
-
 export async function layoutAction(ui, id, d, draw) {
   const le = state(ui);
   le.msg = null;
   if (id === 'flow') { le.mode = 'flow'; le.fkey = le.page === 'start' ? 'start' : 'uebersicht'; le.fdraft = null; le.sel = null; le.vsel = null; le.fdirty = false; draw(); return; }
-  if (id === 'inner') { le.mode = 'inner'; le.ikey = d.v; le.idraft = null; le.idirty = false; draw(); return; }
-  if (id === 'iback') { le.mode = null; le.idraft = null; draw(); return; }
-  if (id === 'inrm') { le.idraft = le.idraft.filter((n) => n.id !== d.v); le.idirty = true; draw(); return; }
-  if (id === 'inadd') {
-    const def = innerInfo(le.ikey).def.find((n) => n.id === d.v) || { w: 6, h: 6 };
-    let spot = null;
-    for (let h = def.h; h >= 1 && !spot; h -= 1) {
-      for (let w = def.w; w >= 1 && !spot; w -= 1) {
-        for (let y = 1; y + h - 1 <= INNER_ROWS && !spot; y += 1) {
-          for (let x = 1; x + w - 1 <= INNER_COLS && !spot; x += 1) if (innerFits(le, { x, y, w, h }, d.v)) spot = { id: d.v, x, y, w, h };
-        }
-      }
-    }
-    if (spot) { le.idraft.push(spot); le.idirty = true; } else le.msg = { ok: false, text: 'Kein freier Platz, erst ein Element verkleinern' };
-    draw(); return;
-  }
-  if (id === 'isave') {
-    if (!le.idraft.length) { le.msg = { ok: false, text: 'Mindestens ein Element muss sichtbar bleiben' }; draw(); return; }
-    try { await putInner(le.ikey, le.idraft); le.idirty = false; le.msg = { ok: true, text: 'Gespeichert' }; } catch (e) { le.msg = { ok: false, text: String(e.message || e) }; }
-    draw(); return;
-  }
-  if (id === 'ireset') {
-    try { await putInner(le.ikey, []); le.idraft = null; le.idirty = false; le.msg = { ok: true, text: 'Standard wiederhergestellt' }; } catch (e) { le.msg = { ok: false, text: String(e.message || e) }; }
-    draw(); return;
-  }
   if (id === 'fback') { le.mode = null; le.fdraft = null; draw(); return; }
   if (id === 'fvia' || id === 'fpadd' || id === 'fpdel' || id === 'fvauto') {
     const n = le.fdraft.find((o) => o.id === le.sel);
@@ -314,20 +186,6 @@ export async function layoutAction(ui, id, d, draw) {
     try { await putFlow([], flowKey(ui)); le.fdraft = null; le.fdirty = false; le.msg = { ok: true, text: 'Standard wiederhergestellt' }; } catch (e) { le.msg = { ok: false, text: String(e.message || e) }; }
     draw(); return;
   }
-  if (id === 'profile' || id === 'page') {
-    if (id === 'profile') le.profile = d.v; else le.page = d.v;
-    le.draft = null; le.dirty = false;
-  } else if (id === 'rm') {
-    le.draft = le.draft.filter((c) => c.id !== d.v); le.dirty = true;
-  } else if (id === 'add') {
-    const spot = freeSpot(le, geom(le, false), d.v);
-    if (spot) { le.draft.push(spot); le.dirty = true; } else le.msg = { ok: false, text: 'Kein freier Platz, erst eine Karte verkleinern' };
-  } else if (id === 'save') {
-    if (!le.draft.length) { le.msg = { ok: false, text: 'Mindestens eine Karte muss sichtbar bleiben' }; return; }
-    try { await put(ui, le.page, le.draft); le.dirty = false; le.msg = { ok: true, text: 'Gespeichert' }; } catch (e) { le.msg = { ok: false, text: String(e.message || e) }; }
-  } else if (id === 'reset') {
-    try { await put(ui, le.page, []); le.draft = null; le.dirty = false; le.msg = { ok: true, text: 'Standard wiederhergestellt' }; } catch (e) { le.msg = { ok: false, text: String(e.message || e) }; }
-  }
   draw();
 }
 
@@ -361,15 +219,6 @@ export function layoutPointer(ui, view, draw) {
     }
     // Karten, Elemente und Flusselemente laufen über denselben Ziehen-und-Tauschen-Ablauf (beginDrag)
     const rz = e.target.closest('[data-rz]');
-    const inn = e.target.closest('[data-lin]');
-    if (inn && !e.target.closest('[data-act]')) {
-      const le = state(ui);
-      const canvas = inn.closest('[data-lincanvas]');
-      if (!canvas || !le.idraft) return;
-      const ig = innerGeom(le, ui.phoneView);
-      beginDrag(e, { le, draw, list: le.idraft, id: inn.dataset.lin, canvas, cols: INNER_COLS, rows: INNER_ROWS, cw: ig.W0 / INNER_COLS, ch: ig.H0 / INNER_ROWS, rz: rz?.dataset.rz, dirty: () => { le.idirty = true; } });
-      return;
-    }
     const fn = e.target.closest('[data-lfn]');
     if (fn && !e.target.closest('[data-act]')) {
       const le = state(ui);
@@ -381,13 +230,6 @@ export function layoutPointer(ui, view, draw) {
       beginDrag(e, { le, draw, list: le.fdraft, id, canvas, cols: FLOW_COLS, rows: FLOW_ROWS, cw: fg.W0 / FLOW_COLS, ch: fg.H0 / FLOW_ROWS, rz: rz?.dataset.rz, dirty: () => { le.fdirty = true; } });
       return;
     }
-    const card = e.target.closest('[data-lec]');
-    if (!card || e.target.closest('[data-act]')) return;
-    const le = state(ui);
-    const canvas = card.closest('[data-lecanvas]');
-    if (!canvas) return;
-    const g = geom(le, ui.phoneView);
-    beginDrag(e, { le, draw, list: le.draft, id: card.dataset.lec, canvas, cols: g.cols, rows: g.rows, cw: g.cw, ch: g.ch, rz: rz?.dataset.rz, dirty: () => { le.dirty = true; } });
   });
 }
 
