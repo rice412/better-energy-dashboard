@@ -513,6 +513,7 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
         "school": _school(states, cfg),
         "info": _fuel(states, cfg),
         "calendar": events or [],
+        "reminders": (cfg.get("home") or {}).get("reminders") or [],
         "calendar_names": [str((states.get(c) or {}).get("attributes", {}).get("friendly_name") or c) for c in ((cfg.get("home") or {}).get("calendars") or [])],
         "map_tiles": (cfg.get("home") or {}).get("map_tiles") or "",
         "fireplace": _fireplace(states, cfg),

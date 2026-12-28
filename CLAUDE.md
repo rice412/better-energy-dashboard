@@ -37,6 +37,7 @@ Reine Dokumentation ändert die Version nicht.
 ```bash
 python -m pytest -q          # muss vollständig grün sein
 node --check web/*.js        # Syntax der Frontend-Module
+python tools/ui_smoke.py     # Browser-Rundgang (läuft auch bei jedem PR in GitHub Actions)
 ```
 
 Oberfläche ohne echtes Home Assistant ansehen:

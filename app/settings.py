@@ -42,7 +42,9 @@ DEFAULTS: dict[str, Any] = {
         "pages": [],
     },
     # Startseite: je Person Kürzel und Farbe ({person.xyz: {initials, color}}), Schwelle für "Batterie schwach".
-    "home": {"persons": {}, "battery_low": 20, "school": {}, "fuel": {}, "calendars": [], "map_tiles": "", "fireplace": {}, "room_temp": {}, "rooms": {}},
+    "home": {"persons": {}, "battery_low": 20, "school": {}, "fuel": {}, "calendars": [], "map_tiles": "", "fireplace": {}, "room_temp": {}, "rooms": {},
+             # Erinnerungen aus dem Kalender: Termin mit Stichwort im Titel erscheint lead Stunden vorher in den Hinweisen
+             "reminders": [{"word": w, "lead": 8, "say": "rausstellen"} for w in ("müll", "abfall", "tonne", "papier", "gelber sack", "wertstoff")]},
     "system": {
         "pv_kwp": 11.1,
         # false = die App zeigt nur an und schaltet nichts
@@ -204,7 +206,7 @@ LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
     "uebersicht": (8, ("kpi-netz", "kpi-haus", "kpi-pv", "kpi-kosten", "fluss", "preis")),
     "e-plan": (8, ("fenster", "hinweise")),
     "ruhe": (8, ("uhr", "datum", "preis", "haus", "solar", "batterie", "netz", "kosten", "aussen", "auto", "termin", "preisband")),
-    "e-stat": (8, ("jahr", "monate", "tabelle")),
+    "e-stat": (8, ("jahr", "monate", "tabelle", "prognose")),
     "auto": (8, ("fahrzeug", "laden", "vorschau")),
     "wp-live": (12, ("status", "verlauf")),
     "wp-stat": (12, ("k0", "k1", "k2", "k3", "k4", "k5", "tage", "strom")),
@@ -655,7 +657,22 @@ def validate(patch: Any) -> dict:
                         raise ValueError("animations: true oder false")
                     clean[key] = val
             elif section == "home":
-                if key == "battery_low":
+                if key == "reminders":
+                    if not isinstance(val, list) or len(val) > 30:
+                        raise ValueError("home.reminders: Liste mit höchstens 30 Regeln erwartet")
+                    rules = []
+                    for r in val:
+                        if not isinstance(r, dict) or set(r) - {"word", "lead", "say"}:
+                            raise ValueError("home.reminders: Regel mit word, lead, say erwartet")
+                        word = r.get("word")
+                        if not isinstance(word, str) or not 2 <= len(word.strip()) <= 40:
+                            raise ValueError("home.reminders.word: Stichwort mit 2 bis 40 Zeichen")
+                        say = r.get("say", "")
+                        if not isinstance(say, str) or len(say) > 40:
+                            raise ValueError("home.reminders.say: Text bis 40 Zeichen")
+                        rules.append({"word": word.strip().lower(), "lead": int(_num(r.get("lead", 8), 1, 72, "home.reminders.lead")), "say": say.strip()})
+                    clean[key] = rules
+                elif key == "battery_low":
                     clean[key] = int(_num(val, 1, 60, "battery_low"))
                 elif key == "fuel":
                     # Spritpreise: je ein Sensor für Diesel und Super, dazu optional der Name der Tankstelle

@@ -3,6 +3,7 @@
 // Gespeichert wird in settings.yaml (display.flow, display.flow_start). Der Server prüft alles noch einmal.
 import { esc } from './util.js';
 import { pagesHtml } from './karteneditor.js';
+import { backupHtml } from './sicherung.js';
 import { SUB, cardPx, setDeviceRooms, setFireplaceRoom, setGateRooms } from './layout.js';
 import { homeData, badgeItems } from './start.js';
 import { FLOW_COLS, FLOW_DEFAULT, FLOW_NODES, FLOW_ROWS, flowPaths } from './flow.js';
@@ -39,7 +40,7 @@ export function layoutEditorHtml(ui, phoneView) {
 <li>Mit <b>Fertig</b> speichern. Bearbeitet wird immer die Anordnung des Geräts, auf dem du gerade bist. Am Handy übernimmt <b>Vom Tablet</b> die Tablet-Anordnung als Ausgangspunkt.</li>
 <li>Eigene Karten: im Bearbeitungsmodus <b>+ Karte</b>, dann <b>Neue Karte anlegen</b>. Kartentyp wählen und beliebige Entitäten aus Home Assistant darauf legen.</li>
 </ol>
-</section>${pagesHtml()}</div>`;
+</section>${pagesHtml()}${backupHtml()}</div>`;
 }
 
 // --- Energiefluss: Kästen und Leitungen direkt auf der Karte (aus web/editmode.js) -------------

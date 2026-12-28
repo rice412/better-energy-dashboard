@@ -131,7 +131,8 @@ const COARSE_LAYOUT = {
     'e-stat': [
       { id: 'jahr', x: 1, y: 1, w: 12, h: 2 },
       { id: 'monate', x: 1, y: 3, w: 7, h: 6 },
-      { id: 'tabelle', x: 8, y: 3, w: 5, h: 6 },
+      { id: 'prognose', x: 8, y: 3, w: 5, h: 3 },
+      { id: 'tabelle', x: 8, y: 6, w: 5, h: 3 },
     ],
     'wp-live': [
       { id: 'status', x: 1, y: 1, w: 4, h: 12 },
@@ -222,7 +223,8 @@ const COARSE_LAYOUT = {
     'e-stat': [
       { id: 'jahr', x: 1, y: 1, w: 4, h: 4 },
       { id: 'monate', x: 1, y: 5, w: 4, h: 5 },
-      { id: 'tabelle', x: 1, y: 10, w: 4, h: 6 },
+      { id: 'prognose', x: 1, y: 10, w: 4, h: 4 },
+      { id: 'tabelle', x: 1, y: 14, w: 4, h: 6 },
     ],
     'wp-live': [
       { id: 'status', x: 1, y: 1, w: 4, h: 6 },
@@ -286,6 +288,33 @@ export const DEFAULT_LAYOUT = Object.fromEntries(Object.entries(COARSE_LAYOUT).m
 // --- Eigene Layouts (aus settings.yaml, display.layout) -------------------------------------
 
 let custom = {};
+/** Tablet-Anordnung als Ausgangspunkt fürs Handy: Karten zeilenweise von oben nach unten, schmale Karten (bis ein
+ *  Drittel der Breite) paarweise nebeneinander, Höhe so, dass das Seitenverhältnis ungefähr bleibt. */
+export function phoneFromTablet(list) {
+  const cols = PHONE.cols * SUB, half = cols / 2;
+  // Fläche einer feinen Zelle: Tablet etwa 26 x 21 px, Handy quadratisch etwa 22 px
+  const tabW = 26.2, tabH = 21.3, ph = 22;
+  const sorted = [...list].sort((a, b) => a.y - b.y || a.x - b.x);
+  const out = [];
+  let y = 1, pend = null;
+  // Handyzellen sind quadratisch: Höhe in Zellen = Breite in Zellen mal Seitenverhältnis der Tablet-Karte
+  const height = (c, w) => Math.max(2 * SUB, Math.min(10 * SUB, Math.round(((c.h * tabH) / (c.w * tabW)) * w)));
+  for (const c of sorted) {
+    if (c.w <= 4 * SUB) {
+      const h = Math.max(SUB, Math.min(4 * SUB, Math.round((c.h * tabH) / ph)));
+      if (pend) { out.push({ id: c.id, x: half + 1, y: pend.y, w: half, h: pend.h }); y = pend.y + pend.h; pend = null; continue; }
+      out.push({ id: c.id, x: 1, y, w: half, h });
+      pend = { y, h };
+      continue;
+    }
+    if (pend) { y = pend.y + pend.h; pend = null; }
+    const h = height(c, cols);
+    out.push({ id: c.id, x: 1, y, w: cols, h });
+    y += h;
+  }
+  return out;
+}
+
 /** Gespeicherte Layouts (zum Entfernen einer gelöschten eigenen Karte von allen Seiten). */
 export const savedLayouts = () => custom || {};
 export function setCustomLayout(v) { custom = v && typeof v === 'object' ? v : {}; }
@@ -346,7 +375,8 @@ export function defaultFor(profile, page) {
       : DEFAULT_LAYOUT[profile][fire ? (dev ? 'raum-kamin-geraete' : 'raum') : (dev ? 'raum-geraete' : 'raum-ohne-kamin')];
     return autoRooms.has(slug) ? withAutos(profile, base) : base;
   }
-  if (/^seite-/.test(String(page))) return [];   // eigene Ansicht: anfangs leer
+  // Eigene Ansicht: anfangs leer; auf dem Handy ohne eigene Anordnung aus der Tablet-Anordnung abgeleitet
+  if (/^seite-/.test(String(page))) return profile === 'phone' && custom?.tablet?.[page]?.length ? phoneFromTablet(custom.tablet[page]) : [];
   return DEFAULT_LAYOUT[profile][page];
 }
 
@@ -365,7 +395,7 @@ export const LAYOUT_PAGES = [
   // Muss zu web/ruhe.js (RUHE_ITEMS) passen
   ['ruhe', 'Ruhemodus', { uhr: 'Uhrzeit', datum: 'Datum', preis: 'Strompreis', haus: 'Hausverbrauch', solar: 'Solarleistung', batterie: 'Hausbatterie', netz: 'Netz', kosten: 'Kosten heute', aussen: 'Außentemperatur', auto: 'Auto', termin: 'Nächster Termin', preisband: 'Strompreis nächste Stunden' }],
   ['e-plan', 'Energie · Planen', { fenster: 'Günstige Zeitfenster', hinweise: 'Hinweise' }],
-  ['e-stat', 'Energie · Statistik', { jahr: 'Jahr', monate: 'Je Monat', tabelle: 'Monatstabelle' }],
+  ['e-stat', 'Energie · Statistik', { jahr: 'Jahr', monate: 'Je Monat', tabelle: 'Monatstabelle', prognose: 'Hochrechnung' }],
   ['auto', 'Auto', { fahrzeug: 'Fahrzeug', laden: 'Ladeeinstellungen', vorschau: 'Ladevorschau' }],
   ['wp-live', 'WP · Live', { status: 'Status', verlauf: 'Letzte 24 Stunden' }],
   ['wp-stat', 'WP · Statistik', { k0: 'Strom gesamt', k1: 'Wärme gesamt', k2: 'Arbeitszahl', k3: 'Kompressorstarts', k4: 'Betriebsstunden', k5: 'Zusatzheizer', tage: 'Tagesverbrauch', strom: 'Wofür der Strom geht' }],

@@ -1685,3 +1685,16 @@ def test_eigene_karten_bedingungen_und_typen():
     # Entitäten aus Bedingungen werden mitgeschickt und sind freigegeben
     cfg = {"display": {"cards": {"c-abc123": got}}}
     assert entity.custom_ids(cfg) == {"weather.zuhause", "switch.waschmaschine", "sensor.leistung"}
+
+
+def test_reminders_validation():
+    from app.settings import validate, DEFAULTS
+    assert any(r["word"] == "müll" for r in DEFAULTS["home"]["reminders"])
+    out = validate({"home": {"reminders": [{"word": " Arzt ", "lead": 24, "say": ""}]}})
+    assert out["home"]["reminders"] == [{"word": "arzt", "lead": 24, "say": ""}]
+    for bad in ([{"word": "x"}], [{"word": "müll", "lead": 0}], [{"word": "müll", "foo": 1}], "müll"):
+        try:
+            validate({"home": {"reminders": bad}})
+        except ValueError:
+            continue
+        raise AssertionError(bad)

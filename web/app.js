@@ -12,6 +12,8 @@ import { loadStats } from './statistik.js';
 import { ruhePageHtml } from './ruhe.js';
 import { customCardHtml, customPageHtml, quickService, setCustom, setDrawHook } from './eigene.js';
 import { initCustomUi } from './karteneditor.js';
+import { initReminders } from './erinnerungen.js';
+import { initBackup } from './sicherung.js';
 import { startEditNewCard } from './editmode.js';
 import { gridHtml, layoutFor, setCustomRender } from './layout.js';
 import { setCustomLayout } from './layout.js';
@@ -380,6 +382,8 @@ layoutPointer(ui, $view, draw);
 initEditMode(ui, $view, $stage, draw);
 initWandtablet(ui, $view, $stage, draw);
 initCustomUi(ui, $view, draw);
+initReminders(ui, $view, draw);
+initBackup(ui, $view, draw);
 setDrawHook(draw);
 setCustomRender((id, ctx) => customCardHtml(id, ui.S, ctx, ui));
 // Schieber eigener Karten (Helligkeit, Rollo-Position, Lautstärke): beim Loslassen senden

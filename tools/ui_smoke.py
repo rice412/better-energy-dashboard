@@ -1,0 +1,232 @@
+"""Oberflächentest: klickt mit einem echten Browser die wichtigsten Seiten durch, gegen das nachgebaute Home Assistant.
+
+Läuft bei jedem Pull Request (.github/workflows/ui-test.yml) und lokal:
+    pip install playwright && python -m playwright install chromium
+    python tools/ui_smoke.py               (BED_CHROME=/pfad/zu/chrome nutzt einen vorhandenen Browser)
+
+Geprüft wird je Seite: keine JavaScript-Fehler, das erwartete Element ist da. Dazu Abläufe, die schon einmal
+kaputt waren: Bearbeiten und Speichern (auch der Raum-Badges), eigene Ansicht mit eigener Karte, Klingel-Popup,
+die Seiten auf dem Smartphone. Ergebnis: Liste der Fehler, Rückgabewert 1 bei Fehlern.
+"""
+from __future__ import annotations
+
+import asyncio
+import re
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+from playwright.async_api import async_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+HA_PORT, APP_PORT = 18123, 18099
+BASE = f"http://127.0.0.1:{APP_PORT}/"
+NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+# Meldungen, die in der Testumgebung normal sind (Kartenkacheln aus dem Netz, absichtlich fehlende Standbilder)
+IGNORE = ("Failed to load resource", "accounts.google", "tile", "net::ERR")
+
+failures: list[str] = []
+SHOTS = os.path.join(tempfile.gettempdir(), "ui-smoke")
+
+
+def check(ok: bool, what: str) -> None:
+    print(("  ok   " if ok else "  FEHLER ") + what, flush=True)
+    if not ok:
+        failures.append(what)
+
+
+def http(path: str, data: dict | None = None, method: str = "GET", base: str = BASE) -> dict:
+    req = urllib.request.Request(base + path, method=method, data=json.dumps(data).encode() if data is not None else None,
+                                 headers={"Content-Type": "application/json"})
+    with NO_PROXY.open(req, timeout=10) as r:
+        return json.loads(r.read() or b"{}")
+
+
+def wait_up(url: str, secs: float = 30) -> None:
+    end = time.time() + secs
+    while time.time() < end:
+        try:
+            NO_PROXY.open(url, timeout=2)
+            return
+        except Exception:  # noqa: BLE001
+            time.sleep(0.3)
+    raise SystemExit(f"{url} startet nicht")
+
+
+async def page_ok(pg, errs: list, hash_: str, selector: str, name: str, wait: float = 0.8) -> None:
+    before = len(errs)
+    await pg.goto(BASE + hash_) if not pg.url.startswith(BASE) else await pg.evaluate(f"location.hash = {json.dumps(hash_)}")
+    try:
+        await pg.wait_for_selector(selector, timeout=8000)
+        found = True
+    except Exception:  # noqa: BLE001
+        found = False
+    await asyncio.sleep(wait)
+    check(found, f"{name}: {selector} sichtbar")
+    check(len(errs) == before, f"{name}: keine JavaScript-Fehler" + (f" ({errs[before:]})" if len(errs) > before else ""))
+    if not found or len(errs) > before:
+        # Bildschirmfoto für die Fehlersuche; GitHub Actions lädt den Ordner bei Fehlern hoch
+        os.makedirs(SHOTS, exist_ok=True)
+        await pg.screenshot(path=os.path.join(SHOTS, re.sub(r"[^a-z0-9]+", "-", name.lower()) + ".png"))
+
+
+async def long_press(pg, selector: str) -> None:
+    box = await pg.locator(selector).first.bounding_box()
+    await pg.mouse.move(box["x"] + box["width"] / 2, box["y"] + 20)
+    await pg.mouse.down()
+    await asyncio.sleep(0.8)
+    await pg.mouse.up()
+    await asyncio.sleep(0.3)
+
+
+async def run() -> None:
+    async with async_playwright() as p:
+        exe = os.environ.get("BED_CHROME")
+        browser = await p.chromium.launch(executable_path=exe or None, args=["--no-sandbox"])
+        errs: list[str] = []
+
+        def watch(pg):
+            pg.on("pageerror", lambda e: errs.append(str(e)))
+            pg.on("console", lambda m: errs.append(m.text) if m.type == "error" and not any(s in m.text for s in IGNORE) else None)
+
+        # --- Tablet ---
+        pg = await browser.new_page(viewport={"width": 1472, "height": 864}, reduced_motion="reduce")
+        watch(pg)
+        print("Tablet", flush=True)
+        await pg.goto(BASE + "#/start")
+        await pg.wait_for_selector("[data-egrid]", timeout=15000)
+        # warten, bis die echten Daten da sind (vorher zeigt die Startseite Beispieldaten)
+        for _ in range(60):
+            if not await pg.locator(".st-demo").count():
+                break
+            await asyncio.sleep(0.25)
+        await page_ok(pg, errs, "#/start", "[data-egrid='start'] [data-rowbar]", "Start")
+        for tab, sel in (("jetzt", "[data-egrid='uebersicht']"), ("planen", "[data-egrid='e-plan'] .pl-card"), ("statistik", "[data-egrid='e-stat']")):
+            await page_ok(pg, errs, "#/uebersicht", "[data-act='etab:jetzt']", f"Energie {tab}")
+            await pg.click(f"[data-act='etab:{tab}']")
+            await asyncio.sleep(1.2)
+            check(await pg.locator(sel).count() > 0, f"Energie {tab}: {sel}")
+            if tab == "statistik":
+                check(await pg.locator("[data-card='prognose'] .es-prog").count() > 0, "Energie statistik: Hochrechnung")
+        await page_ok(pg, errs, "#/auto", "[data-egrid='auto']", "Auto")
+        await page_ok(pg, errs, "#/waermepumpe", "[data-act^='wptab:']", "Wärmepumpe")
+        for tab in ("live", "stat", "ww", "modi", "ctl"):
+            await pg.click(f"[data-act='wptab:{tab}']")
+            await asyncio.sleep(0.6)
+            check(await pg.locator(f"[data-egrid='wp-{tab}']").count() > 0, f"Wärmepumpe {tab}")
+        await page_ok(pg, errs, "#/einstellungen", "[data-act='settab:themes']", "Einstellungen")
+        for tab, sel in (("geraet", "[data-devt='swipe']"), ("hinweise", "[data-rma='add']"), ("layout", "[data-bk='export']"), ("themes", "[data-act^='theme:']")):
+            await pg.click(f"[data-act='settab:{tab}']")
+            await asyncio.sleep(0.4)
+            check(await pg.locator(sel).count() > 0, f"Einstellungen {tab}: {sel}")
+        await page_ok(pg, errs, "#/kameras", ".cam-pair", "Kameras")
+        room = await pg.evaluate("(() => { const a = document.querySelector('a[href^=\"#/raum/\"]'); return a ? a.getAttribute('href') : '#/raum/kueche'; })()")
+        await page_ok(pg, errs, room, "[data-egrid^='raum-']", "Raumseite")
+        await page_ok(pg, errs, "#/liste/lichter", "[data-egrid='liste-lichter']", "Liste Lichter")
+        await page_ok(pg, errs, "#/kalender", "[data-egrid='kalender']", "Kalender")
+        await page_ok(pg, errs, "#/ruhe", ".rh-page [data-egrid='ruhe']", "Ruhemodus-Vorschau")
+
+        # Bearbeiten: Startseite, Inhalt der Raum-Badges anordnen und speichern (war schon einmal kaputt)
+        await page_ok(pg, errs, "#/start", "[data-card='uhr']", "Start für Bearbeiten")
+        await long_press(pg, "[data-card='uhr']")
+        check(await pg.locator(".em-pen").count() == 1, "Langes Drücken zeigt Bearbeiten")
+        await pg.click(".em-pen")
+        await asyncio.sleep(0.4)
+        check(await pg.locator(".em-bar").count() == 1, "Bearbeitungsleiste")
+        await pg.click("[data-em='inner'][data-v='start.raeume']")
+        await asyncio.sleep(0.4)
+        parts = await pg.locator("[data-emp]").count()
+        check(parts > 0, f"Raum-Badges anordnen ({parts} Elemente)")
+        # die ersten zwei Badges tauschen (über dem anderen halten), damit wirklich gespeichert wird
+        a = await pg.locator("[data-emp]").nth(0).bounding_box()
+        b = await pg.locator("[data-emp]").nth(1).bounding_box()
+        await pg.mouse.move(a["x"] + a["width"] / 2, a["y"] + a["height"] / 2)
+        await pg.mouse.down()
+        await pg.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2, steps=8)
+        await asyncio.sleep(0.7)
+        await pg.mouse.up()
+        await asyncio.sleep(0.3)
+        await pg.click("[data-em='done']")
+        await asyncio.sleep(1)
+        msg = await pg.locator(".em-msg").all_inner_texts()
+        check(await pg.locator(".em-bar").count() == 0 and not msg, f"Speichern der Badge-Anordnung ({msg})")
+        saved = http("api/settings")["display"]["inner"].get("start.raeume") or []
+        check(any(c["id"] == "e-kameras" for c in saved), "Kameras-Badge in gespeicherter Anordnung")
+
+        # Eigene Ansicht mit eigener Karte (über die API angelegt), Darstellung und Editor
+        http("api/settings", {"display": {
+            "cards": {"c-smoke1": {"type": "liste", "title": "Test", "entities": ["light.wz_decke", "sensor.wz_temp"], "opts": {}}},
+            "pages": [{"slug": "smoke", "name": "Smoke", "icon": "star"}],
+            "layout": {"tablet": {"seite-smoke": [{"id": "c-smoke1", "x": 1, "y": 1, "w": 16, "h": 12}]}},
+        }}, "PUT")
+        await pg.goto(BASE + "?neu=1#/seite/smoke")
+        await page_ok(pg, errs, "#/seite/smoke", ".ec-row", "Eigene Ansicht")
+        await long_press(pg, "[data-card='c-smoke1']")
+        await pg.click(".em-pen")
+        await asyncio.sleep(0.3)
+        await pg.click("[data-em='cedit'][data-v='c-smoke1']")
+        await asyncio.sleep(0.8)
+        check(await pg.locator(".ce-pick").count() > 0, "Karten-Editor mit Entitäten-Auswahl")
+        await pg.click("[data-ce='close']")
+        await pg.keyboard.press("Escape")
+        await asyncio.sleep(0.2)
+        await pg.keyboard.press("Escape")
+        await asyncio.sleep(0.3)
+
+        # Klingel (und Badge der eigenen Ansicht in der Raumleiste)
+        await page_ok(pg, errs, "#/start", "[data-egrid='start']", "Start vor Klingel")
+        check(await pg.locator("[data-rowbar] a[href='#/seite/smoke']").count() == 1, "Badge der eigenen Ansicht in der Raumleiste")
+        await asyncio.sleep(1)
+        NO_PROXY.open(urllib.request.Request(f"http://127.0.0.1:{HA_PORT}/fake/ring", method="POST"), timeout=5)
+        try:
+            await pg.wait_for_selector(".cam-pop .cam-ring", timeout=8000)
+            rang = True
+        except Exception:  # noqa: BLE001
+            rang = False
+        check(rang, "Klingel öffnet das Kamera-Popup")
+        await pg.close()
+
+        # --- Smartphone ---
+        print("Smartphone", flush=True)
+        ph = await browser.new_page(viewport={"width": 390, "height": 780}, has_touch=True, reduced_motion="reduce")
+        watch(ph)
+        await ph.goto(BASE)
+        await ph.evaluate("localStorage.setItem('bed.layout', 'phone')")
+        await ph.goto(BASE + "?phone=1#/start")
+        await ph.wait_for_selector("[data-egrid]", timeout=15000)
+        for h, sel, name in (("#/start", "[data-egrid='start']", "Start"), ("#/uebersicht", "[data-egrid='uebersicht']", "Energie"),
+                             ("#/auto", "[data-egrid='auto']", "Auto"), ("#/einstellungen", "[data-act='settab:themes']", "Einstellungen"),
+                             ("#/kameras", ".cam-pair", "Kameras"), ("#/seite/smoke", ".ec-row", "Eigene Ansicht")):
+            await page_ok(ph, errs, h, sel, f"Smartphone {name}")
+        await browser.close()
+
+
+def main() -> int:
+    cfg = tempfile.mkdtemp(prefix="bed-smoke-")
+    env = {**os.environ, "HA_URL": f"http://127.0.0.1:{HA_PORT}", "HA_TOKEN": "test", "BED_CONFIG_DIR": cfg, "NO_PROXY": "127.0.0.1,localhost"}
+    procs = [
+        subprocess.Popen([sys.executable, str(ROOT / "tools" / "fake_ha.py"), str(HA_PORT)], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT),
+    ]
+    try:
+        wait_up(f"http://127.0.0.1:{HA_PORT}/api/config")
+        procs.append(subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(APP_PORT)], cwd=ROOT, env=env,
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT))
+        wait_up(BASE + "api/health")
+        # Müllkalender des Test-HA einbinden: morgen Restabfall, ergibt am Vorabend einen Hinweis
+        http("api/settings", {"home": {"calendars": ["calendar.muell"]}}, "PUT")
+        time.sleep(2)   # Registry und erster Stand von Home Assistant
+        asyncio.run(run())
+    finally:
+        for p in procs:
+            p.terminate()
+    print(f"\n{len(failures)} Fehler" + (":\n- " + "\n- ".join(failures) if failures else ""), flush=True)
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
