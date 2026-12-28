@@ -118,7 +118,7 @@ function kamin(S, D, ui, room, ctx = {}) {
   const fid = f.ids || {};
   const metric = (icon, v, unit, label, id) => (v == null ? '' : `<div class="rm-m"${snAttr(id ? [id] : [], label)}><span class="rm-mi">${ico(icon, 16)}</span><span><b class="num">${v}</b><span class="rm-unit">${unit}</span><span class="k" style="display:block">${label}</span></span></div>`);
   const pel = f.pellets == null ? '' : `<div class="rm-pel"${snAttr(fid.pellets ? [fid.pellets] : [], 'Pellets')}><div class="rm-pelh"><span class="k">${ico('hopper', 12)} Pellets</span><b class="num">${num(f.pellets, 0)} %</b></div><div class="rm-bar"><i style="width:${Math.max(0, Math.min(100, f.pellets))}%;${f.pellets < 15 ? 'background:#EF5350' : ''}"></i></div></div>`;
-  const auto = kaminAuto(f);
+  const auto = kaminAuto(f) ? kaminCtlButton(f) : '';
   const parts = {
     kopf: `<div class="rm-fphead"><span class="rm-fire${glow}">${ico('fireplace', 36)}</span><span style="min-width:0;flex:1 1 auto"><b style="font-size:20px">${esc(f.name)}</b><span class="rm-state${glow}">${esc(fpStatus(f))}</span></span><button class="nav3d rm-pw${glow}" data-act="fp:power" data-val="${f.on ? 0 : 1}" ${dis ? 'disabled' : ''} style="${BTN};height:44px;gap:6px;flex:none">${ico('power', 16)}${f.on ? 'Aus' : 'Ein'}</button></div>${err}`,
     stufe: levelRow,
@@ -141,7 +141,25 @@ function windowBar(f) {
   return `<div class="rm-win"><div class="rm-wb">${seg}</div><div class="rm-wl"><span>0</span><span>6</span><span>12</span><span>18</span><span>24 Uhr</span></div></div>`;
 }
 
-/** Abschnitt „Kaminsteuerung“ unten in der Kamin-Karte. */
+/** Knopf in der Kamin-Karte: Zusammenfassung der Kaminsteuerung, öffnet das Popup mit allen Einstellungen. */
+function kaminCtlButton(f) {
+  const on = f.auto ? f.auto.on : true;
+  const bits = [];
+  if (f.auto) bits.push(on ? 'An' : 'Aus');
+  if (f.start != null && f.end != null) bits.push(`${f.start}–${f.end} Uhr`);
+  if (f.temp_on && f.temp_off) bits.push(`${num(f.temp_on.v)}–${num(f.temp_off.v)} °C`);
+  return `<button class="nav3d rm-fpctl${f.auto && !on ? ' off' : ''}" data-act="fpo:open" aria-haspopup="dialog" aria-label="Kaminsteuerung öffnen">${ico('clock', 16)}<span><b>Kaminsteuerung</b><span class="k">${esc(bits.join(' · '))}</span></span><span class="rm-chev" aria-hidden="true">›</span></button>`;
+}
+
+/** Popup mit der Kaminsteuerung. Liegt in der Seite, damit Live-Werte und alle Bedienelemente wie bisher funktionieren. */
+function kaminPopup(f) {
+  const body = kaminAuto(f);
+  if (!body) return '';
+  return `<div class="cv-back rm-fpback" data-act="fpo:bg"><div class="cv-pop card rm-fppop" role="dialog" aria-modal="true" aria-label="Kaminsteuerung">
+<div class="cv-head"><button class="nav3d cv-x" data-act="fpo:close" aria-label="Fenster schließen"><span aria-hidden="true" style="font-size:18px">✕</span></button><span class="cv-title"><span class="k">${esc(f.name)}</span><b>Kaminsteuerung</b></span></div>${body}</div></div>`;
+}
+
+/** Inhalt der Kaminsteuerung (im Popup). */
 function kaminAuto(f) {
   if (!f.auto && !f.start && !f.temp_on && !f.temp_off) return '';
   const on = f.auto ? f.auto.on : null;
@@ -179,6 +197,7 @@ export function raumHtml(slug, S, ui, profile = 'tablet') {
   const D = homeData(S);
   const room = D.rooms.find((x) => x.slug === slug);
   const phone = profile === 'phone';
+  const pop = ui?.fpPop && D.fireplace && room && D.fireplace.room === room.slug ? kaminPopup(D.fireplace) : '';
   const bar = `<div style="flex:none">${roomBar(D, slug)}</div>`;
   if (!room) {
     return `<main style="flex:1;display:flex;flex-direction:column;padding:14px;gap:14px;min-height:0">${bar}<section class="card" style="margin:auto;padding:24px"><span class="k">Diesen Raum gibt es nicht.</span></section></main>`;
@@ -193,7 +212,7 @@ export function raumHtml(slug, S, ui, profile = 'tablet') {
     if (id === 'kamin') return here ? kamin(S, D, ui, room, ctx) : '';
     return CARDS[id](D, room, ui, ctx);
   }, { inner: true });
-  return `<main class="rm-main" style="flex:${phone ? '0 0 auto' : '1'};display:flex;flex-direction:column;gap:${phone ? 10 : 6}px;padding:${phone ? 12 : 14}px 14px 14px;min-height:0">${bar}${grid}</main>`;
+  return `<main class="rm-main" style="flex:${phone ? '0 0 auto' : '1'};display:flex;flex-direction:column;gap:${phone ? 10 : 6}px;padding:${phone ? 12 : 14}px 14px 14px;min-height:0">${bar}${grid}${pop}</main>`;
 }
 
 /** Bedienung des Kamins. Mit Beispieldaten ändert sich nur die Vorschau. */

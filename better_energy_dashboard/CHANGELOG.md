@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.39.0
+
+- **Kaminsteuerung im Popup:** Die Kamin-Karte im Wohnzimmer zeigt weiter Ein/Aus, Heizstufe, Solltemperatur, Raum-, Rauchgas- und Leistungswerte sowie die Pellets. Die Kaminsteuerung (Zeitfenster, Einschalten unter, Ausschalten über) steht dort nur noch als eine Zeile mit Zusammenfassung, zum Beispiel „An · 05:00–21:30 Uhr · 22,0–23,5 °C“. Ein Tipp darauf öffnet ein Fenster mit allen Einstellungen. Geschlossen wird es mit ✕, Escape oder einem Tipp daneben.
+- Im Standardlayout ist die Kamin-Karte dadurch kürzer, die Automationen stehen auf dem Tablet darunter. Wer die Wohnzimmer-Seite im Layout-Editor angeordnet hat, kann die Kamin-Karte dort verkleinern; das gespeicherte Layout bleibt unverändert.
+
 ## 0.38.0
 
 - **Automationen auf den Raumseiten:** Jede Raumseite zeigt die Automationen, die in Home Assistant diesem Raum zugeordnet sind. Weist man eine Automation in Home Assistant einem anderen Raum zu, wandert sie mit. Je Automation steht da, wann sie zuletzt ausgelöst hat oder ob sie gerade läuft. Mit dem Schalter wird sie aktiviert oder deaktiviert. Die Taste ▶ führt ihre Aktionen sofort aus, wie „Ausführen“ in Home Assistant. Damit das nicht versehentlich passiert, fragt der erste Tipp „Sicher?“, erst ein zweiter Tipp innerhalb von vier Sekunden führt aus. Automationen mit dem Label `no-dboard` und solche ohne Raum erscheinen nicht.
