@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.40.0
+
+- **Labels im Popup setzen:** Die Popups von Rollläden, Lichtern und Sensoren haben oben rechts ein Zahnrad wie in Home Assistant. Es öffnet die Einstellungen der Entität mit allen Labels, die in Home Assistant angelegt sind. Ein Tipp auf ein Label setzt es oder nimmt es weg, gespeichert wird direkt in Home Assistant. Labels, die am Gerät hängen, sind als „vom Gerät“ markiert. Bei `no-dboard` erscheint ein Hinweis, dass die Entität damit im Dashboard ausgeblendet wird. Neue Labels erscheinen nach spätestens einer Minute, neue Entitäten mit Popup bekommen das Zahnrad automatisch.
+
 ## 0.39.0
 
 - **Kaminsteuerung im Popup:** Die Kamin-Karte im Wohnzimmer zeigt weiter Ein/Aus, Heizstufe, Solltemperatur, Raum-, Rauchgas- und Leistungswerte sowie die Pellets. Die Kaminsteuerung (Zeitfenster, Einschalten unter, Ausschalten über) steht dort nur noch als eine Zeile mit Zusammenfassung, zum Beispiel „An · 05:00–21:30 Uhr · 22,0–23,5 °C“. Ein Tipp darauf öffnet ein Fenster mit allen Einstellungen. Geschlossen wird es mit ✕, Escape oder einem Tipp daneben.

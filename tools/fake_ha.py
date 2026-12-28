@@ -181,6 +181,9 @@ def _statistics(req: dict) -> dict:
 
 # Kleines Haus zum Testen der Raumstrategie: Bereiche, Geräte, Entitäten mit Labels.
 _AREAS = [("wohnzimmer", "Wohnzimmer"), ("kueche", "Küche"), ("gaste_bad", "Gäste Bad"), ("garage", "Garage")]
+FAKE_LABELS = [{"label_id": lid, "name": n, "color": c, "icon": None, "description": d} for lid, n, c, d in (
+    ("no_dboard", "no-dboard", "red", "Im Dashboard ausblenden"), ("licht", "Licht", "amber", None), ("sensor", "Sensor", "blue", None),
+    ("rollladen", "Rollladen", "teal", None), ("wichtig", "Wichtig", "#e040fb", None))]
 HOME_REG = {
     "area_registry": [{"area_id": a, "name": n} for a, n in _AREAS],
     "device_registry": [{"id": "d1", "area_id": "wohnzimmer", "labels": []}, {"id": "d2", "area_id": "kueche", "labels": ["no_dboard"]}, {"id": "d3", "area_id": "garage", "labels": []}],
@@ -267,6 +270,15 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
             await ws.send_json({"id": mid, "type": "result", "success": True, "result": None})
         elif kind in ("config/area_registry/list", "config/device_registry/list", "config/entity_registry/list"):
             await ws.send_json({"id": mid, "type": "result", "success": True, "result": HOME_REG[kind.split("/")[1]]})
+        elif kind == "config/label_registry/list":
+            await ws.send_json({"id": mid, "type": "result", "success": True, "result": FAKE_LABELS})
+        elif kind == "config/entity_registry/update":
+            ent = next((e for e in HOME_REG["entity_registry"] if e["entity_id"] == data["entity_id"]), None)
+            if ent is None:
+                await ws.send_json({"id": mid, "type": "result", "success": False, "error": {"code": "not_found", "message": "Entity not found"}})
+            else:
+                ent["labels"] = list(data.get("labels", ent.get("labels", [])))
+                await ws.send_json({"id": mid, "type": "result", "success": True, "result": {"entity_entry": ent}})
         elif kind == "call_service":
             sd = data.get("service_data", {})
             eids = sd.get("entity_id")

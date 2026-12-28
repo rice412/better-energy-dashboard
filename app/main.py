@@ -150,6 +150,27 @@ async def get_sensor_history(ids: str = "", range: str = "24h") -> dict:  # noqa
         raise HTTPException(502, "Verlauf nicht lesbar") from exc
 
 
+@app.get("/api/labels")
+async def get_labels(id: str = "") -> dict:  # noqa: A002
+    try:
+        return home.entity_labels(ha.states, registry, id)
+    except home.HomeError as exc:
+        raise HTTPException(exc.status, exc.message) from exc
+
+
+@app.put("/api/labels")
+async def put_labels(payload: dict) -> dict:
+    if not ha.connected:
+        raise HTTPException(503, "Home Assistant nicht verbunden")
+    try:
+        return await home.set_entity_labels(ha, registry, payload.get("id"), payload.get("labels"))
+    except home.HomeError as exc:
+        raise HTTPException(exc.status, exc.message) from exc
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Labels nicht gespeichert: %s", exc)
+        raise HTTPException(502, f"Home Assistant hat abgelehnt: {exc}") from exc
+
+
 @app.get("/api/home/light_effects")
 async def get_light_effects(id: str = "") -> dict:
     try:

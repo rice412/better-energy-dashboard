@@ -392,3 +392,18 @@ html.phone .sn-now { font-size: 18px; }
 .rm-fpctl.off { opacity: .7; }
 .rm-chev { font-size: 22px; color: var(--mute2); flex: none; }
 .rm-fppop { width: 460px; }
+
+/* Einstellungen einer Entität: Labels (web/labels.js) */
+.lb-back { z-index: 31; }
+.lb-pop { width: 440px; }
+.cv-gear { margin-left: auto; }
+.lb-sec { display: flex; flex-direction: column; gap: 8px; }
+.lb-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.lb-chip { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid var(--line); background: var(--tile); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.lb-chip i { width: 10px; height: 10px; border-radius: 50%; background: var(--lb); flex: none; }
+.lb-chip.on { border-color: var(--lb); background: color-mix(in srgb, var(--lb) 22%, var(--tile)); font-weight: 600; }
+.lb-chip:disabled { cursor: progress; }
+.lb-note { font-size: 12px; line-height: 1.45; padding: 8px 10px; border-radius: 10px; background: rgba(245,183,59,.1); border: 1px solid rgba(245,183,59,.35); }
+.lb-note.k { background: none; border: none; padding: 0; }
+.sn-now + .cv-gear { margin-left: 10px; }
+.lb-body { display: flex; flex-direction: column; gap: 14px; }

@@ -1422,3 +1422,38 @@ def test_automationen_im_raum_und_schalten():
         else:
             raise AssertionError((op, ids))
     assert len(ha.calls) == 2
+
+
+def test_labels_einer_entitaet():
+    import asyncio
+    from app import home
+
+    reg = home.Registry()
+    reg.load([{"area_id": "wz", "name": "Wohnzimmer"}], [{"id": "d1", "labels": ["geraet"]}],
+             [{"entity_id": "light.a", "device_id": "d1", "labels": ["fremd_alt"]}],
+             [{"label_id": "licht", "name": "Licht", "color": "amber"}, {"label_id": "no_dboard", "name": "no-dboard"}, {"label_id": "geraet", "name": "Gerät"}])
+    states = {"light.a": {"entity_id": "light.a", "state": "on", "attributes": {}}, "light.ohne_id": {"entity_id": "light.ohne_id", "state": "on", "attributes": {}}}
+
+    class HA:
+        def __init__(self):
+            self.states, self.cmds = states, []
+
+        async def command(self, payload):
+            self.cmds.append(payload)
+            return {"entity_entry": {"entity_id": payload["entity_id"], "device_id": "d1", "labels": payload["labels"]}}
+
+    info = home.entity_labels(states, reg, "light.a")
+    assert [x["name"] for x in info["labels"]] == ["Gerät", "Licht", "no-dboard"] and info["selected"] == [] and info["device"] == ["geraet"]
+    ha = HA()
+    out = asyncio.run(home.set_entity_labels(ha, reg, "light.a", ["licht", "no_dboard"]))
+    # unbekannte, schon vorhandene Labels (z. B. gerade erst in HA angelegt) gehen nicht verloren
+    assert ha.cmds == [{"type": "config/entity_registry/update", "entity_id": "light.a", "labels": ["fremd_alt", "licht", "no_dboard"]}]
+    assert out["selected"] == ["licht", "no_dboard"] and reg.excluded("light.a")
+    for eid, labels, status in (("light.ohne_id", ["licht"], 409), ("light.gibtsnicht", [], 404), ("light.a", ["erfunden"], 422), ("light.a", "licht", 422)):
+        try:
+            asyncio.run(home.set_entity_labels(ha, reg, eid, labels))
+        except home.HomeError as exc:
+            assert exc.status == status, (eid, exc.status)
+        else:
+            raise AssertionError(eid)
+    assert len(ha.cmds) == 1

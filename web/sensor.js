@@ -1,4 +1,5 @@
 import { esc, fmt } from './util.js';
+import { gearButton, openLabels } from './labels.js';
 
 // Statistik-Popup für Sensoren: Verlauf mit wählbarem Zeitraum (24 Stunden bis 1 Jahr) und Kennzahlen.
 // Messwerte als Linie mit Band (Minimum bis Maximum), Zählerstände als Balken (Verbrauch je Abschnitt),
@@ -120,6 +121,7 @@ function onClick(e) {
   const b = e.target.closest('[data-sn]');
   if (!b) return;
   if (b.dataset.sn === 'exit') closeSensor();
+  else if (b.dataset.sn === 'labels') openLabels(ui, ids[0], data?.series?.[0]?.name || title || ids[0]);
   else if (b.dataset.sn === 'range' && b.dataset.val !== range) {
     range = b.dataset.val;
     try { localStorage.setItem('bed.snrange', range); } catch { /* egal */ }
@@ -158,7 +160,7 @@ function head() {
     big = x.kind === 'state' ? binLabel(x, x.now) : num(x.now) == null ? binLabel(x, x.now) : show(num(x.now), digits([num(x.now)], x.unit), x.unit);
   }
   const tabs = RANGES.map(([v, l]) => `<button class="nav3d" data-sn="range" data-val="${v}" aria-pressed="${v === range}">${l}</button>`).join('');
-  return `<div class="cv-head"><button class="nav3d cv-x" data-sn="exit" aria-label="Fenster schließen">${svg('M6 6l12 12M18 6L6 18')}</button><span class="cv-title"><span class="k">${esc(sub)}</span><b>${esc(name)}</b></span>${big ? `<b class="num sn-now">${esc(big)}</b>` : ''}</div>
+  return `<div class="cv-head"><button class="nav3d cv-x" data-sn="exit" aria-label="Fenster schließen">${svg('M6 6l12 12M18 6L6 18')}</button><span class="cv-title"><span class="k">${esc(sub)}</span><b>${esc(name)}</b></span>${big ? `<b class="num sn-now">${esc(big)}</b>` : ''}${ids.length === 1 ? gearButton('data-sn="labels"') : ''}</div>
 <div class="sn-tabs" role="group" aria-label="Zeitraum">${tabs}</div>`;
 }
 

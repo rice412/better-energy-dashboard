@@ -1,5 +1,6 @@
 import { esc } from './util.js';
 import { homeData, hasPopup } from './start.js';
+import { gearButton, openLabels } from './labels.js';
 
 // Popup je Licht, angelehnt an den Dialog in Home Assistant: großer Helligkeitsschieber, Ein/Aus,
 // je nach Licht Farbtemperatur, Farbe (Farbton, Sättigung, Schnellfarben) und Effekte.
@@ -71,7 +72,7 @@ export function openLicht(appUi, eid) {
   box = document.createElement('div');
   box.className = 'cv-back';
   box.innerHTML = `<div class="cv-pop card lt-pop" role="dialog" aria-modal="true" aria-label="${esc(l.name)}">
-<div class="cv-head"><button class="nav3d cv-x" data-lt="exit" aria-label="Fenster schließen">${svg('M6 6l12 12M18 6L6 18')}</button><span class="cv-title"><span class="k">${esc(room)}</span><b>${esc(l.name)}</b></span></div>
+<div class="cv-head"><button class="nav3d cv-x" data-lt="exit" aria-label="Fenster schließen">${svg('M6 6l12 12M18 6L6 18')}</button><span class="cv-title"><span class="k">${esc(room)}</span><b>${esc(l.name)}</b></span>${gearButton('data-lt="labels"')}</div>
 <div class="cv-state"><b class="num"></b><span class="k"></span></div>
 <div class="cv-main">${c.bri ? `<div class="lt-v${c.color || c.ct ? ' short' : ''}" data-key="bri" role="slider" tabindex="0" aria-label="Helligkeit" aria-valuemin="1" aria-valuemax="100"><i></i><b class="num"></b></div>` : ''}
 <button class="nav3d lt-pw" data-lt="toggle" role="switch" aria-label="Ein oder aus">${svg(POWER, 28)}</button></div>
@@ -206,6 +207,7 @@ function onClick(e) {
   if (!b) return;
   const op = b.dataset.lt;
   if (op === 'exit') closeLicht();
+  else if (op === 'labels') { const l = find(homeData(ui.S), id); openLabels(ui, id, l?.name || id); }
   else if (op === 'toggle') { delete pending.bri; send('toggle'); }
   else if (op === 'sw') {
     const h = Number(b.dataset.h), s = Number(b.dataset.s);
