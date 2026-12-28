@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.44.0
+
+- Kameras zeigen jetzt echtes, flüssiges Video per WebRTC, so wie Home Assistant selbst. Dafür nutzt die App das in Home Assistant eingebaute go2rtc, ein eigenes Add-on ist nicht nötig. Das Video kommt direkt von Home Assistant aufs Gerät und ist meist nach ein bis zwei Sekunden da; bis dahin steht ein aktuelles Standbild.
+- Kann eine Kamera kein WebRTC oder steht nach acht Sekunden noch kein Bild, zeigt die Karte wie bisher ein Livebild aus Einzelbildern.
+- Im Kamera-Popup schaltet ein neuer Knopf den Ton ein und aus. Auf den Karten bleibt das Video stumm.
+
 ## 0.43.2
 
 - Kamerabilder erscheinen sofort. Jede Kamera zeigt gleich beim Öffnen ein aktuelles Standbild, bis das Livebild läuft. Das Livebild holt die App jetzt als Folge von Einzelbildern aus Home Assistant. Bisher versuchte Home Assistant es über den RTSP-Strom, was bei Reolink rund 30 Sekunden dauerte oder ganz scheiterte.
