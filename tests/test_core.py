@@ -1714,3 +1714,12 @@ def test_price_opts_validation(tmp_path):
     (tmp_path / "settings.yaml").write_text("display:\n  price:\n    colors: bunt\n    labels: auto\n", encoding="utf-8")
     s = Settings(tmp_path)
     assert s.get()["display"]["price"] == {"labels": "auto"}
+
+
+def test_wallbox_offline_since():
+    from app.compute import offline_since
+    st = {"sensor.wb": {"state": "unavailable", "last_changed": "2026-01-01T06:50:00+00:00"}}
+    assert offline_since(st, "sensor.wb") == "2026-01-01T06:50:00+00:00"
+    assert offline_since({"sensor.wb": {"state": "0.0", "last_changed": "x"}}, "sensor.wb") is None
+    assert offline_since({}, "sensor.wb") == ""          # Entität gibt es gar nicht
+    assert offline_since({}, "") is None                  # nicht konfiguriert

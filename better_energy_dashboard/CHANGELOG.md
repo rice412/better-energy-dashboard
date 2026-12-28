@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.56.0
+
+- Neuer Hinweis „Wallbox antwortet nicht“: Liefert der Leistungssensor der Wallbox länger als fünf Minuten keinen Wert (unbekannt oder nicht verfügbar), erscheint er in der Karte „Hinweise“, mit Uhrzeit, seit wann. In dieser Lage lädt die Wallbox meist im Failsafe ohne Lastmanagement, und ihre Ladeleistung fehlt im Energiefluss.
+
 ## 0.55.0
 
 - Alle Strompreisdiagramme zeigen jetzt den aktuellen Preis als Schild über dem aktuellen Balken: Energie, Startseite, Auto, Warmwasser und Ruhemodus. Das große Diagramm auf der Energie-Seite zeigt ihn zusätzlich oben neben der Überschrift.

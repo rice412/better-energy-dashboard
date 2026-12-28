@@ -202,13 +202,25 @@ export function calendarHints(D, now = Date.now()) {
   return out;
 }
 
-const OPEN_MIN = 10;   // ab so vielen Minuten offen zählt ein Fenster bei Heizung
+const OPEN_MIN = 10;
+const WALLBOX_OFF_MIN = 5;   // so lange darf die Wallbox schweigen, bevor ein Hinweis kommt   // ab so vielen Minuten offen zählt ein Fenster bei Heizung
 
 /** Liste der Hinweise: {level: 'warn'|'info', icon, text, sub, href}. */
 export function hints(S, now = Date.now()) {
   const D = homeData(S) || {};
   const out = [];
   const roomName = (slug) => (D.rooms || []).find((r) => r.slug === slug)?.name || '';
+  // 0. Wallbox antwortet nicht: dann lädt sie im Failsafe ohne Lastmanagement und ihre Leistung fehlt im Energiefluss.
+  //    Erst nach ein paar Minuten melden, damit ein kurzer Aussetzer oder ein Neustart keinen Alarm auslöst.
+  const wbOff = S.wallbox?.offline_since;
+  if (wbOff != null) {
+    const t = Date.parse(wbOff);
+    const mins = Number.isFinite(t) ? (now - t) / 60e3 : Infinity;
+    if (mins >= WALLBOX_OFF_MIN) {
+      out.push({ level: 'warn', icon: 'car', href: '#/auto', text: 'Wallbox antwortet nicht',
+        sub: `${Number.isFinite(t) ? `seit ${dayWord(t) === 'heute' ? '' : `${dayWord(t)} `}${hm(t)} Uhr · ` : ''}Lastmanagement wirkt nicht, Ladeleistung fehlt im Energiefluss` });
+    }
+  }
   // 1. Fenster offen, während der Raum heizt (oder draußen kalt ist und die Wärmepumpe heizt)
   const cold = (S.heatpump?.outdoor_temp ?? 99) < 15;
   const hpHeats = /heiz|heat/i.test(String(S.heatpump?.activity || ''));
