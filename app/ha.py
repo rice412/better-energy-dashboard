@@ -20,6 +20,7 @@ class HAClient:
         self.changed = asyncio.Event()
         self._id = 0
         self._pending: dict[int, asyncio.Future] = {}
+        self._subs: dict[int, asyncio.Queue] = {}   # Abos mit eigener ID (z. B. WebRTC), Ereignisse landen in der Queue
         self._ws: aiohttp.ClientWebSocketResponse | None = None
 
     # --- Verbindung -------------------------------------------------------
@@ -79,6 +80,8 @@ class HAClient:
                         fut.set_result(data.get("result"))
                     else:
                         fut.set_exception(RuntimeError(str(data.get("error"))))
+            elif kind == "event" and data.get("id") in self._subs:
+                self._subs[data["id"]].put_nowait(data.get("event") or {})
             elif kind == "event":
                 ev = data.get("event", {}).get("data", {})
                 eid = ev.get("entity_id")
@@ -97,6 +100,9 @@ class HAClient:
             if not fut.done():
                 fut.set_exception(RuntimeError("Verbindung getrennt"))
         self._pending.clear()
+        for q in self._subs.values():
+            q.put_nowait(None)   # None = Verbindung weg, Abo beendet
+        self._subs.clear()
 
     # --- Befehle ----------------------------------------------------------
     async def command(self, payload: dict[str, Any], timeout: float = 30) -> Any:
@@ -109,6 +115,34 @@ class HAClient:
         self._pending[mid] = fut
         await ws.send_json({"id": mid, **payload})
         return await asyncio.wait_for(fut, timeout)
+
+    async def subscribe(self, payload: dict[str, Any], timeout: float = 15) -> tuple[int, asyncio.Queue]:
+        """Befehl, auf den Home Assistant mit mehreren Ereignissen antwortet. Liefert ID und Queue der Ereignisse."""
+        ws = self._ws
+        if ws is None:
+            raise RuntimeError("Nicht verbunden")
+        self._id += 1
+        mid = self._id
+        q: asyncio.Queue = asyncio.Queue()
+        fut: asyncio.Future = asyncio.get_running_loop().create_future()
+        # Queue vor dem Senden eintragen, damit kein frühes Ereignis verloren geht
+        self._subs[mid] = q
+        self._pending[mid] = fut
+        try:
+            await ws.send_json({"id": mid, **payload})
+            await asyncio.wait_for(fut, timeout)
+        except BaseException:
+            self._subs.pop(mid, None)
+            raise
+        return mid, q
+
+    async def unsubscribe(self, mid: int) -> None:
+        if self._subs.pop(mid, None) is None:
+            return
+        try:
+            await self.command({"type": "unsubscribe_events", "subscription": mid}, timeout=5)
+        except Exception:  # noqa: BLE001 - Abo ist auf unserer Seite ohnehin beendet
+            pass
 
     async def call_service(self, domain: str, service: str, data: dict | None = None) -> Any:
         return await self.command(

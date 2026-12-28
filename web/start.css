@@ -464,6 +464,9 @@ html.phone .sn-now { font-size: 18px; }
 .cam-alarm { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: #FF7A59; padding: 3px 8px; border-radius: 10px; background: rgba(255,122,89,.15); }
 .cam-view { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
 .cam-img { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
+.cam-pair { position: relative; width: 100%; height: 100%; }
+.cam-pair .cam-img { position: absolute; inset: 0; }
+.cam-live.wait { opacity: 0; }
 .cam-pop { width: min(980px, calc(100% - 24px)); }
 .cam-pop .cv-head { flex-wrap: nowrap; }
 .cam-tools { margin-left: auto; display: flex; gap: 8px; align-items: center; }
