@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.48.1
+
+- Am PC lässt sich die Raumleiste jetzt bequem schieben. An Geräten mit Maus oder Touchpad erscheinen am Rand Pfeile, die die Leiste ein gutes Stück weiterschieben. Ziehen mit gedrückter Maustaste schiebt sie ebenfalls, ohne dabei einen Raum zu öffnen. Das Mausrad funktioniert weiterhin. Am Tablet bleibt es beim Wischen, ohne Pfeile.
+
 ## 0.48.0
 
 - Die Raumleiste braucht auf dem Tablet nur noch eine Zeile. Wer mehr Räume sehen will, wischt sie seitlich weiter. Ein sanfter Verlauf am Rand zeigt, auf welcher Seite es weitergeht. Die Badges sind dafür etwas größer und leichter zu treffen.
