@@ -7,6 +7,7 @@ import { autoAction } from './wwauto.js';
 import { settingsHtml } from './einstellungen.js';
 import { layoutAction, layoutPointer } from './layouteditor.js';
 import { initEditMode, syncEditMode } from './editmode.js';
+import { initWandtablet, syncWandtablet } from './wandtablet.js';
 import { setCustomLayout } from './layout.js';
 import { setCustomInner } from './inner.js';
 import { setCustomFlow } from './flow.js';
@@ -340,6 +341,7 @@ function fit() {
 }
 layoutPointer(ui, $view, draw);
 initEditMode(ui, $view, $stage, draw);
+initWandtablet(ui, $view, $stage, draw);
 window.addEventListener('resize', () => { fit(); draw(); });
 window.addEventListener('hashchange', () => { ui.fpPop = false; draw(); });
 fit();
@@ -380,7 +382,7 @@ function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   const ws = new WebSocket(`${proto}://${location.host}${base}ws`);
   ws.onopen = () => { ui.wsOpen = true; draw(); };
-  ws.onmessage = (ev) => { ui.S = JSON.parse(ev.data); draw(); };
+  ws.onmessage = (ev) => { ui.S = JSON.parse(ev.data); draw(); syncWandtablet(); };
   ws.onclose = () => { ui.wsOpen = false; draw(); setTimeout(connect, 2000); };
   ws.onerror = () => ws.close();
 }

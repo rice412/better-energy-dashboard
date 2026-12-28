@@ -604,3 +604,48 @@ html.phone .em-sub { position: fixed; top: calc(60px + env(safe-area-inset-top))
 @media (hover: hover) and (pointer: fine) {
   .st-rowwrap.fl .st-arr.l, .st-rowwrap.fr .st-arr.r { display: flex; }
 }
+
+/* Ruhemodus (web/wandtablet.js): schwarz, wenige große Werte, nachts noch dunkler */
+.idl { position: absolute; inset: 0; z-index: 300; background: #000; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #fff; animation: idl-in .8s ease-out; }
+.idl[hidden] { display: none; }
+html.phone .idl { position: fixed; }
+@keyframes idl-in { from { opacity: 0; } to { opacity: 1; } }
+.idl-in { display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: .78; transition: transform 2s ease, opacity 1s; }
+.idl.night .idl-in { opacity: .32; }
+.idl-time { font-size: 168px; font-weight: 300; letter-spacing: -.02em; line-height: 1; }
+.idl-date { font-size: 22px; color: rgba(255,255,255,.7); text-transform: capitalize; }
+.idl-vals { display: flex; gap: 56px; margin-top: 34px; }
+.idl-v { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.idl-v .k { color: rgba(255,255,255,.55); font-size: 14px; letter-spacing: .08em; text-transform: uppercase; }
+.idl-v b { font-size: 52px; font-weight: 500; }
+.idl-v small { font-size: 20px; font-weight: 400; color: rgba(255,255,255,.6); }
+.idl-pill { font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 9px; }
+.idl-hint { margin-top: 30px; font-size: 13px; color: rgba(255,255,255,.35); }
+html.phone .idl-time { font-size: 96px; }
+html.phone .idl-vals { gap: 26px; flex-wrap: wrap; justify-content: center; }
+html.phone .idl-v b { font-size: 34px; }
+/* Einstellungen „Dieses Gerät“ */
+.dv-row { display: flex; align-items: center; gap: 18px; padding: 14px 4px; border-top: 1px solid var(--line); }
+.dv-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.dv-t b { font-size: 15px; }
+.dv-c { display: flex; align-items: center; gap: 10px; flex: none; }
+select.dv-sel { min-width: 150px; }
+html.idle-on, html.idle-on body { background: #000; }
+.dv-sel { height: 38px; padding: 0 10px; border-radius: 11px; border: 1px solid var(--line); background: var(--tile); color: var(--text); font: inherit; font-size: 14px; }
+.dv-sw { width: 52px; height: 30px; border-radius: 15px; border: 0; padding: 3px; display: flex; align-items: center; justify-content: flex-start; background: var(--track); cursor: pointer; }
+.dv-sw.on { justify-content: flex-end; background: var(--accent); }
+.dv-sw i { width: 24px; height: 24px; border-radius: 50%; background: #fff; display: block; }
+html.phone .dv-row { flex-direction: column; align-items: stretch; gap: 10px; }
+/* Klingel-Hinweis im Kamera-Popup */
+.cam-ring { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 11px; background: rgba(245,183,59,.18); color: #F5B73B; font-size: 13px; font-weight: 700; animation: ring-pulse 1.2s ease-in-out infinite; }
+@keyframes ring-pulse { 50% { background: rgba(245,183,59,.34); } }
+/* Wischen zwischen Seiten: neue Seite gleitet aus der Wischrichtung herein */
+#view[data-swipe="l"] { animation: sw-l .28s ease-out; }
+#view[data-swipe="r"] { animation: sw-r .28s ease-out; }
+@keyframes sw-l { from { transform: translateX(60px); opacity: .4; } to { transform: none; opacity: 1; } }
+@keyframes sw-r { from { transform: translateX(-60px); opacity: .4; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #view[data-swipe], .cam-ring, .idl { animation: none; } }
+body.no-anim #view[data-swipe], body.no-anim .cam-ring { animation: none; }
+/* Waagerechte Wischgesten gehören der App (Seitenwechsel), senkrecht scrollt der Browser wie gewohnt.
+   Leisten und Karten, die selbst seitlich scrollen, setzen eigene Werte. */
+#view { touch-action: pan-y pinch-zoom; }

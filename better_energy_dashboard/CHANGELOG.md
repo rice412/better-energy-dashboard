@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.49.0
+
+- Klingelt es an einer Türklingel mit Kamera, öffnet sich auf jedem Display mit offener Seite sofort das Livebild der Klingel, egal welche Seite gerade zu sehen ist. Das Fenster zeigt „Es klingelt“ und versucht, den Ton einzuschalten. Ohne Berührung schließt es sich nach einer Minute wieder. Wer es antippt, behält es offen. Erkannt wird der Besucher-Sensor der Klingel, bei Reolink etwa „Besucher“.
+- Neuer Ruhemodus: Nach einigen Minuten ohne Berührung wird das Display schwarz und zeigt nur Uhr, Datum, Strompreis, Hausverbrauch und, solange die Sonne liefert, die Solarleistung. Nachts ist es noch dunkler. Gegen Einbrennen wandert der Inhalt jede Minute ein Stück. Antippen weckt, ohne etwas anderes auszulösen. Klingelt es, wacht das Display von selbst auf.
+- Das Tablet geht nicht mehr in den Standby, solange das Dashboard offen ist.
+- Waagerechtes Wischen wechselt zwischen Start, Energie, Auto und Wärmepumpe. Raumleiste, Diagramme, Karten und Schieberegler behalten ihr eigenes Wischen.
+- In den Einstellungen gibt es den neuen Reiter „Dieses Gerät“. Dort stellst du für jedes Display einzeln ein, nach wie vielen Minuten der Ruhemodus kommt, wann es nachts dunkler wird, ob der Bildschirm wach bleibt, ob das Klingel-Popup kommt und wann es schließt, und ob Wischen die Seite wechselt. Am Tablet sind Ruhemodus und Wachhalten von Anfang an eingeschaltet, am PC nicht.
+
 ## 0.48.1
 
 - Am PC lässt sich die Raumleiste jetzt bequem schieben. An Geräten mit Maus oder Touchpad erscheinen am Rand Pfeile, die die Leiste ein gutes Stück weiterschieben. Ziehen mit gedrückter Maustaste schiebt sie ebenfalls, ohne dabei einen Raum zu öffnen. Das Mausrad funktioniert weiterhin. Am Tablet bleibt es beim Wischen, ohne Pfeile.

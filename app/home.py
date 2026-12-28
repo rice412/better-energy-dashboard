@@ -334,6 +334,19 @@ def _cover_extra(st: dict) -> dict:
 CAM_FUNC_DOMAINS = ("switch", "light", "siren", "button", "select", "number", "binary_sensor", "sensor")
 CAM_LOW = ("sub", "fluent", "standard", "ausgewogen", "balanced", "low", "niedrig")
 CAM_HIGH = ("main", "clear", "hoch", "high", "hd")
+# Klingeltaste einer Türklingel: Reolink nennt den Sensor "visitor" (deutsch "Besucher"). Nicht nach "klingel" im Namen
+# suchen: das steht bei einer Klingel in jeder Entität des Geräts (Bewegung, Person …).
+BELL_ENDS = ("_besucher", "_visitor", "_doorbell", "_ding", "_klingeltaste")
+
+
+def _bell_sensor(funcs: list[str], reg: "Registry") -> str | None:
+    for e in funcs:
+        if not e.startswith("binary_sensor."):
+            continue
+        tk = str((reg.entities.get(e) or {}).get("translation_key") or "").lower()
+        if tk in ("visitor", "doorbell") or e.endswith(BELL_ENDS):
+            return e
+    return None
 CAM_STREAM = 2   # supported_features: Livestream
 
 
@@ -356,8 +369,10 @@ def _cameras(states: dict[str, dict], reg: Registry, slugs: dict[str, str]) -> l
         funcs = sorted(e for e, ent in reg.entities.items() if ent.get("device_id") == dev and dev in reg.devices
                        and e.split(".", 1)[0] in CAM_FUNC_DOMAINS and e in states and not reg.excluded(e))
         alarm = [e for e in funcs if e.startswith("binary_sensor.") and states[e].get("state") == "on"]
+        bell = _bell_sensor(funcs, reg)
         out.append({"id": dev, "name": str(name), "room": slugs.get(aid, "") if aid else "", "stream": low, "hd": high,
-                    "cams": cams, "entities": funcs, "alarm": alarm})
+                    "cams": cams, "entities": funcs, "alarm": alarm,
+                    "bell": bell, "ringing": bool(bell and states[bell].get("state") == "on")})
     return sorted(out, key=lambda c: c["name"].lower())
 
 
