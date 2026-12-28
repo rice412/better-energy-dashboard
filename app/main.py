@@ -12,7 +12,7 @@ from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import agenda, compute, config, control, history, home, hp_history, sensor_history, tiles
+from . import agenda, compute, config, control, entity, history, home, hp_history, sensor_history, tiles
 from .guard import IngressOnly
 from .ha import HAClient
 from .settings import Settings
@@ -148,6 +148,40 @@ async def get_sensor_history(ids: str = "", range: str = "24h") -> dict:  # noqa
     except Exception as exc:  # noqa: BLE001
         log.warning("Sensorverlauf nicht lesbar: %s", exc)
         raise HTTPException(502, "Verlauf nicht lesbar") from exc
+
+
+@app.get("/api/entity")
+async def get_entity(id: str = "") -> dict:  # noqa: A002
+    try:
+        return entity.info(ha.states, registry, settings.get(), id)
+    except home.HomeError as exc:
+        raise HTTPException(exc.status, exc.message) from exc
+
+
+@app.get("/api/entity/logbook")
+async def get_entity_logbook(id: str = "") -> dict:  # noqa: A002
+    if not ha.connected:
+        raise HTTPException(503, "Home Assistant nicht verbunden")
+    try:
+        return {"entries": await entity.logbook(ha, registry, settings.get(), id)}
+    except home.HomeError as exc:
+        raise HTTPException(exc.status, exc.message) from exc
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Logbuch nicht lesbar: %s", exc)
+        raise HTTPException(502, "Aktivität nicht lesbar") from exc
+
+
+@app.post("/api/entity/action")
+async def post_entity_action(payload: dict) -> dict:
+    if not ha.connected:
+        raise HTTPException(503, "Home Assistant nicht verbunden")
+    try:
+        return await entity.action(ha, registry, settings.get(), payload.get("id"), payload.get("service"), payload.get("value"))
+    except home.HomeError as exc:
+        raise HTTPException(exc.status, exc.message) from exc
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Aktion nicht ausgeführt: %s", exc)
+        raise HTTPException(502, f"Home Assistant hat abgelehnt: {exc}") from exc
 
 
 @app.get("/api/labels")

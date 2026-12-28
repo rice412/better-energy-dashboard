@@ -282,7 +282,7 @@ function listeInfoHtml(kind, S, profile) {
       const lock = x.type === 'lock';
       const txt = x.open ? (lock ? 'Entriegelt' : 'Offen') : (lock ? 'Verriegelt' : 'Zu');
       const pill = x.open ? 'background:rgba(245,183,59,.25);color:#F5B73B' : 'background:rgba(61,214,140,.18);color:#3DD68C';
-      return `<div class="st-t${x.open ? ' on' : ''}"${x.id.startsWith('binary_sensor.') ? snAttr([x.id], `${x.name} · ${roomName(x.room)}`) : ''}><span class="st-ti${x.open ? ' warn' : ''}">${ico(x.type === 'door' ? 'door' : x.type, 16)}</span><span class="st-tt"><b>${esc(x.name)}</b><span class="k">${esc(roomName(x.room))}</span></span><span class="pill" style="${pill}">${txt}</span></div>`;
+      return `<div class="st-t${x.open ? ' on' : ''}"${x.id.startsWith('binary_sensor.') ? snAttr([x.id], `${x.name} · ${roomName(x.room)}`) : ` data-act="ent:${esc(x.id)}" style="cursor:pointer"`}><span class="st-ti${x.open ? ' warn' : ''}">${ico(x.type === 'door' ? 'door' : x.type, 16)}</span><span class="st-tt"><b>${esc(x.name)}</b><span class="k">${esc(roomName(x.room))}</span></span><span class="pill" style="${pill}">${txt}</span></div>`;
     };
     return listShell('liste-sicherheit', profile, 'Sicherheit', `${A.length} unsicher · ${B.length} sicher`, D.demo, '', { unsicher: listCol('Unsicher', A, 'rgba(245,183,59,.28)', tile), sicher: listCol('Sicher', B, 'var(--tile)', tile) });
   }
@@ -318,7 +318,7 @@ export function listeHtml(kind, S, profile = 'tablet', ui = null) {
     const ctl = isL
       ? `<button class="st-sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(x.name)}" data-act="lst:${x.id}" data-do="toggle"></button>`
       : `<span class="st-cb"><button class="nav3d" aria-label="Öffnen" data-act="lst:${x.id}" data-do="open" ${x.pos >= 100 ? 'disabled' : ''}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button><button class="nav3d" aria-label="Schließen" data-act="lst:${x.id}" data-do="close" ${x.pos <= 0 ? 'disabled' : ''}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></span>`;
-    const pop = isL ? (hasPopup(x) ? `lt:${esc(x.id)}` : '') : `cv:${esc(x.id)}`;
+    const pop = isL ? (hasPopup(x) ? `lt:${esc(x.id)}` : `ent:${esc(x.id)}`) : `cv:${esc(x.id)}`;
     return `<div class="st-t${on ? ' on' : ''}"${pop ? ` data-act="${pop}" style="cursor:pointer"` : ''}>${head}${ctl}</div>`;
   };
   const bulk = isL

@@ -54,7 +54,7 @@ def check_ids(states: dict, excluded, raw: Any) -> list[str]:
     if not ids or len(ids) > MAX_IDS:
         raise SensorError(422, f"1 bis {MAX_IDS} Sensoren erwartet")
     for eid in ids:
-        if eid.split(".", 1)[0] not in DOMAINS or eid not in states or excluded(eid):
+        if eid not in states or excluded(eid):
             raise SensorError(403, "Dieser Sensor ist nicht freigegeben")
     return ids
 

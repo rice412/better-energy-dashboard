@@ -23,25 +23,25 @@ function media(d) {
   const play = c.play && d.on ? `<span class="dv-grp">${c.skip ? ib('previous', d.id, undefined, 'prev', 'Zurück') : ''}${ib('play_pause', d.id, undefined, d.playing ? 'pause' : 'play', d.playing ? 'Pause' : 'Wiedergabe')}${c.skip ? ib('next', d.id, undefined, 'next', 'Weiter') : ''}</span>` : '';
   const vol = (c.step || c.vol) && d.on
     ? `<span class="dv-grp">${ib('vol_step', d.id, -1, 'vold', 'Leiser', false, 'data-dir="-1"')}<b class="num dv-vol">${d.vol == null ? '' : `${Math.round(d.vol * 100)} %`}</b>${ib('vol_step', d.id, 1, 'vol', 'Lauter', false, 'data-dir="1"')}${c.mute ? ib('mute', d.id, d.muted ? 0 : 1, d.muted ? 'mute' : 'vol', d.muted ? 'Ton an' : 'Stumm', false, `aria-pressed="${d.muted}"`) : ''}</span>` : '';
-  return `<div class="dv-media${d.on ? ' on' : ''}"><div class="dv-mh"><span class="st-ti${d.on ? ' on' : ''}">${ico(d.tv ? 'tv' : 'speaker', 18)}</span><span class="st-tt"><b>${esc(d.name)}</b><span class="k">${esc(status)}</span></span>${power}</div>${sources}${play || vol ? `<div class="dv-ctl">${play}${vol}</div>` : ''}</div>`;
+  return `<div class="dv-media${d.on ? ' on' : ''}"><div class="dv-mh" data-act="ent:${esc(d.id)}" style="cursor:pointer"><span class="st-ti${d.on ? ' on' : ''}">${ico(d.tv ? 'tv' : 'speaker', 18)}</span><span class="st-tt"><b>${esc(d.name)}</b><span class="k">${esc(status)}</span></span>${power}</div>${sources}${play || vol ? `<div class="dv-ctl">${play}${vol}</div>` : ''}</div>`;
 }
 
 function toggle(d) {
-  return `<div class="st-t${d.on ? ' on' : ''}"><span class="st-ti${d.on ? ' on' : ''}">${ico('plug', 16)}</span><span class="st-tt"><b>${esc(d.name)}</b></span><button class="st-sw${d.on ? ' on' : ''}" role="switch" aria-checked="${d.on}" aria-label="${esc(d.name)}" data-act="dv:power" data-id="${esc(d.id)}" data-val="${d.on ? 0 : 1}"></button></div>`;
+  return `<div class="st-t${d.on ? ' on' : ''}" data-act="ent:${esc(d.id)}" style="cursor:pointer"><span class="st-ti${d.on ? ' on' : ''}">${ico('plug', 16)}</span><span class="st-tt"><b>${esc(d.name)}</b></span><button class="st-sw${d.on ? ' on' : ''}" role="switch" aria-checked="${d.on}" aria-label="${esc(d.name)}" data-act="dv:power" data-id="${esc(d.id)}" data-val="${d.on ? 0 : 1}"></button></div>`;
 }
 
 function select(d) {
-  return `<div class="rm-row"><span class="rm-rl">${esc(d.name)}</span><select class="dv-sel" data-dvsel="${esc(d.id)}" aria-label="${esc(d.name)}">${d.options.map((o) => `<option value="${esc(o)}"${o === d.value ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
+  return `<div class="rm-row"><span class="rm-rl" data-act="ent:${esc(d.id)}" style="cursor:pointer">${esc(d.name)}</span><select class="dv-sel" data-dvsel="${esc(d.id)}" aria-label="${esc(d.name)}">${d.options.map((o) => `<option value="${esc(o)}"${o === d.value ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
 }
 
 function stepper(d) {
   const unit = d.kind === 'climate' ? ' °C' : d.unit ? ` ${d.unit}` : '';
   const sub = d.kind === 'climate' && d.cur != null ? `<span class="k" style="display:block;font-size:11px">jetzt ${fmt(d.cur, 1)} °C</span>` : '';
-  return `<div class="rm-row"><span class="rm-rl">${esc(d.name)}${sub}</span><span class="rm-step"><button class="nav3d" data-act="dv:value" data-id="${esc(d.id)}" data-dir="-1" aria-label="${esc(d.name)} senken" ${d.v <= d.min ? 'disabled' : ''}>−</button><b class="num">${num(d.v, d.step)}<span class="rm-unit">${esc(unit)}</span></b><button class="nav3d" data-act="dv:value" data-id="${esc(d.id)}" data-dir="1" aria-label="${esc(d.name)} erhöhen" ${d.v >= d.max ? 'disabled' : ''}>+</button></span></div>`;
+  return `<div class="rm-row"><span class="rm-rl" data-act="ent:${esc(d.id)}" style="cursor:pointer">${esc(d.name)}${sub}</span><span class="rm-step"><button class="nav3d" data-act="dv:value" data-id="${esc(d.id)}" data-dir="-1" aria-label="${esc(d.name)} senken" ${d.v <= d.min ? 'disabled' : ''}>−</button><b class="num">${num(d.v, d.step)}<span class="rm-unit">${esc(unit)}</span></b><button class="nav3d" data-act="dv:value" data-id="${esc(d.id)}" data-dir="1" aria-label="${esc(d.name)} erhöhen" ${d.v >= d.max ? 'disabled' : ''}>+</button></span></div>`;
 }
 
 function runner(d) {
-  return `<div class="rm-row"><span class="rm-rl">${esc(d.name)}</span><button class="nav3d" data-act="dv:run" data-id="${esc(d.id)}" style="height:32px;border-radius:10px;padding:0 12px;gap:6px;font-size:12.5px">${ico('play', 14)}${d.kind === 'scene' ? 'Aktivieren' : 'Starten'}</button></div>`;
+  return `<div class="rm-row"><span class="rm-rl" data-act="ent:${esc(d.id)}" style="cursor:pointer">${esc(d.name)}</span><button class="nav3d" data-act="dv:run" data-id="${esc(d.id)}" style="height:32px;border-radius:10px;padding:0 12px;gap:6px;font-size:12.5px">${ico('play', 14)}${d.kind === 'scene' ? 'Aktivieren' : 'Starten'}</button></div>`;
 }
 
 /** Karte „Geräte“. Leer, wenn der Raum keine Geräte hat. */

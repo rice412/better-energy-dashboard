@@ -17,6 +17,7 @@ import { gateAction } from './tor.js';
 import { openRollo, syncRollo } from './rollo.js';
 import { openLicht, syncLicht } from './licht.js';
 import { openSensor, sensorKeys } from './sensor.js';
+import { openEntity } from './entity.js';
 import { startHtml, listeHtml, listAction, schoolAck, kartePageHtml, homeData } from './start.js';
 import { syncMaps, mapAction } from './maps.js';
 import { kalenderHtml, calAction } from './kalender.js';
@@ -281,6 +282,7 @@ $view.addEventListener('click', (e) => {
   if (kind === 'car') { carAction(ui, ui.S, id, a.dataset, sendCar); draw(); return; }
   if (kind === 'cv') { openRollo(ui, id); return; }
   if (kind === 'lt') { openLicht(ui, id); return; }
+  if (kind === 'ent') { openEntity(ui, id); return; }
   if (kind === 'sn') { openSensor(ui, id.split(','), a.dataset.title || ''); return; }
   if (kind === 'map') { mapAction(id); return; }
   if (kind === 'cal') { calAction(ui, id); draw(); return; }
