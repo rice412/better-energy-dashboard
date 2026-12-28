@@ -506,3 +506,51 @@ html:not(.phone) .cam-body { grid-template-columns: 1fr; overflow-y: auto; min-h
 html.phone .cam-pad { grid-template-columns: repeat(3, 30px); grid-template-rows: repeat(3, 30px); gap: 2px; }
 html.phone .cam-pz { width: 30px; height: 30px; border-radius: 9px; }
 html.phone .cam-ptz { right: 6px; bottom: 6px; gap: 6px; }
+
+/* Ansicht bearbeiten (web/editmode.js) */
+:root { --em-fine: color-mix(in srgb, var(--line) 35%, transparent); }
+#em-host { position: absolute; inset: 0; pointer-events: none; z-index: 60; }
+#em-host > * { pointer-events: auto; }
+html.phone #em-host { position: fixed; }
+.em-pen { position: absolute; top: 62px; right: 16px; height: 44px; padding: 0 16px 0 12px; border-radius: 14px; gap: 8px; font-size: 14px; font-weight: 600; color: var(--text); border: 1px solid var(--accent); box-shadow: 0 10px 28px rgba(0,0,0,.4); animation: em-pop .22s ease-out; }
+html.phone .em-pen { top: calc(62px + env(safe-area-inset-top)); right: 12px; }
+@keyframes em-pop { from { opacity: 0; transform: translateY(-6px) scale(.96); } to { opacity: 1; transform: none; } }
+.em-bar { position: absolute; left: 0; right: 0; top: 0; height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 14px; background: color-mix(in srgb, var(--bar) 92%, var(--accent)); border-bottom: 1px solid var(--accent); box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+html.phone .em-bar { height: auto; min-height: 52px; padding: env(safe-area-inset-top) 10px 0; gap: 6px; }
+.em-title { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.em-title b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
+.em-tools { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+html.phone .em-tools { gap: 4px; }
+.em-b { height: 38px; padding: 0 12px; border-radius: 11px; gap: 6px; font-size: 13px; justify-content: center; }
+html.phone .em-b { height: 36px; padding: 0 9px; }
+.em-b.em-i { width: 38px; padding: 0; }
+.em-b:disabled { opacity: .35; cursor: default; }
+.em-b.on { outline: 2px solid var(--accent); }
+.em-b.warn { color: #F5B73B; border-color: rgba(245,183,59,.6); }
+.em-done { background: var(--accent) !important; color: #fff !important; border-color: transparent !important; font-weight: 600; }
+.em-msg { font-size: 12px; padding: 4px 10px; border-radius: 9px; background: rgba(239,83,80,.18); color: #EF5350; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.em-msg.ok { background: rgba(61,214,140,.16); color: #3DD68C; }
+.em-tray { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(760px, calc(100% - 24px)); max-height: 46%; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px; background: var(--card, var(--tile)); border: 1px solid var(--line); box-shadow: 0 18px 44px rgba(0,0,0,.5); animation: em-pop .2s ease-out; }
+html.phone .em-tray { bottom: calc(80px + env(safe-area-inset-bottom)); }
+.em-tray-h { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.em-tray-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.em-add { height: 40px; padding: 0 14px 0 10px; border-radius: 12px; gap: 6px; font-size: 13px; }
+/* Karten beim Bearbeiten: Inhalt bleibt sichtbar, aber nicht bedienbar */
+html.em-on [data-card] > :not(.em-card) { pointer-events: none; user-select: none; }
+.em-card { position: absolute; z-index: 5; border-radius: 16px; border: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent); background: color-mix(in srgb, var(--accent) 7%, transparent); cursor: grab; touch-action: none; animation: em-wiggle 2.4s ease-in-out infinite; }
+html.phone .em-card { touch-action: pan-y; }
+.em-card:nth-child(odd) { animation-delay: -1.2s; }
+.em-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.em-card.drag { cursor: grabbing; animation: none; border-style: solid; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: 0 14px 32px rgba(0,0,0,.4); }
+.em-card.swap { animation: none; border-style: solid; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 28%, transparent); }
+@keyframes em-wiggle { 0%, 100% { transform: rotate(-.25deg); } 50% { transform: rotate(.25deg); } }
+@media (prefers-reduced-motion: reduce) { .em-card { animation: none; } }
+body.no-anim .em-card { animation: none; }
+.em-name { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 56px); display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 9px; background: rgba(10,14,19,.78); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+html.phone .em-name { pointer-events: auto; touch-action: none; cursor: grab; padding: 6px 10px 6px 6px; }
+.em-x { position: absolute; right: 6px; top: 6px; width: 30px; height: 30px; border-radius: 15px; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; background: rgba(10,14,19,.78); color: #fff; cursor: pointer; }
+.em-x:hover, .em-x:focus-visible { background: #EF5350; }
+.em-rz { position: absolute; touch-action: none; z-index: 2; }
+.em-rz-r { right: -5px; top: 24px; bottom: 24px; width: 12px; cursor: ew-resize; }
+.em-rz-b { bottom: -5px; left: 24px; right: 24px; height: 12px; cursor: ns-resize; }
+.em-rz-c { right: -2px; bottom: -2px; width: 30px; height: 30px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 52%, var(--accent) 52%); border-bottom-right-radius: 15px; }

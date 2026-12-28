@@ -51,22 +51,44 @@ export function gridHtml(profile, cards, render, opts = {}) {
   const px = (m.col + m.gap) / SUB;   // Breite einer feinen Zelle
   const py = (m.row + m.gap) / SUB;   // Höhe einer feinen Zelle
   const half = m.gap / 2;
+  // Seite des Rasters (von layoutFor angeheftet), damit sie sich direkt hier bearbeiten lässt
+  const page = opts.page || cards.page || '';
+  const editing = !!(page && edit && edit.page === page && edit.profile === profile && chrome);
   const cells = cards.map((c) => {
     const w = c.w * px - m.gap;
     const h = c.h * py - m.gap;
-    const inner = render(c.id, { w: Math.round(w), h: Math.round(h), phone });
+    let inner = render(c.id, { w: Math.round(w), h: Math.round(h), phone });
+    // Leere Karten (z. B. Karte ohne Ort) beim Bearbeiten trotzdem zeigen, sonst ließen sie sich nicht anfassen
+    if (!inner && editing) inner = '<section class="card" style="flex:1"></section>';
     if (!inner) return '';
-    return `<div data-card="${c.id}" style="grid-column:${c.x} / span ${c.w};grid-row:${c.y} / span ${c.h};min-width:0;${phone ? '' : 'min-height:0;'}display:flex;flex-direction:column;padding:${half}px;box-sizing:border-box">${inner}</div>`;
+    return `<div data-card="${c.id}" style="grid-column:${c.x} / span ${c.w};grid-row:${c.y} / span ${c.h};min-width:0;${phone ? '' : 'min-height:0;'}display:flex;flex-direction:column;padding:${half}px;box-sizing:border-box${editing ? ';position:relative' : ''}">${inner}${editing ? chrome(c, half) : ''}</div>`;
   }).join('');
   const cols = `grid-template-columns:repeat(${m.cols * SUB},minmax(0,1fr))`;
+  // Smartphone beim Bearbeiten: feste Zeilen mit Platz unter der letzten Karte, damit man nach unten ziehen kann
+  const phoneRows = editing ? Math.max(10 * SUB, Math.max(0, ...cards.map((c) => c.y + c.h - 1)) + 3 * SUB) : 0;
   const rows = phone
-    ? `grid-auto-rows:minmax(${py.toFixed(2)}px,auto)`
+    ? (editing ? `grid-template-rows:repeat(${phoneRows},${py.toFixed(2)}px)` : `grid-auto-rows:minmax(${py.toFixed(2)}px,auto)`)
     : `grid-template-rows:repeat(${rowsN * SUB},minmax(0,1fr))`;
   const tag = opts.inner ? 'div' : 'main';
   // Der halbe Abstand liegt in den Karten; der Rand wird um genau diesen Betrag verkleinert (bei Reiterleiste negativ ausgeglichen)
   const pad = opts.inner ? `margin:${-half}px;` : `padding:${m.pad - half}px;box-sizing:border-box;`;
-  return `<${tag} style="flex:${phone ? '0 0 auto' : '1 1 0'};min-height:0;display:grid;${cols};${rows};gap:0;${pad}">${cells}</${tag}>`;
+  const attrs = page ? ` data-egrid="${page}" data-ecols="${m.cols * SUB}" data-erows="${phone ? phoneRows : rowsN * SUB}" data-epy="${py.toFixed(3)}"` : '';
+  // Feines Raster als Hintergrund beim Bearbeiten: dünne Linien je feiner Zelle, kräftigere je grober Zelle
+  const bg = editing ? `background-image:linear-gradient(to right,var(--line) 1px,transparent 1px),linear-gradient(to bottom,var(--line) 1px,transparent 1px),linear-gradient(to right,var(--em-fine) 1px,transparent 1px),linear-gradient(to bottom,var(--em-fine) 1px,transparent 1px);background-size:${(px * SUB).toFixed(3)}px ${(py * SUB).toFixed(3)}px,${(px * SUB).toFixed(3)}px ${(py * SUB).toFixed(3)}px,${px.toFixed(3)}px ${py.toFixed(3)}px,${px.toFixed(3)}px ${py.toFixed(3)}px;background-origin:content-box;background-clip:content-box;` : '';
+  return `<${tag}${attrs}${editing ? ' class="em-grid"' : ''} style="flex:${phone ? '0 0 auto' : '1 1 0'};min-height:0;display:grid;${cols};${rows};gap:0;${pad}${bg}">${cells}</${tag}>`;
 }
+
+// --- Bearbeiten direkt auf der Seite (web/editmode.js) --------------------------------------
+// edit = {profile, page, draft}: solange gesetzt, liefert layoutFor für diese Seite den Entwurf.
+// chrome(card, half) liefert die Bedienelemente, die über jede Karte gelegt werden.
+let edit = null, chrome = null;
+export function setEditDraft(e) { edit = e || null; }
+export function setCardChrome(fn) { chrome = fn; }
+/** Seite an die Kartenliste heften, ohne sie zu verändern oder beim Speichern mitzuschicken. */
+const tag = (list, page) => {
+  if (Array.isArray(list)) Object.defineProperty(list, 'page', { value: page, configurable: true, writable: true, enumerable: false });
+  return list;
+};
 
 /** Standardlayouts je Seite und Profil. */
 const COARSE_LAYOUT = {
@@ -292,8 +314,9 @@ export function defaultFor(profile, page) {
 
 /** Karten einer Seite: eigenes Layout, falls gespeichert (nicht leer), sonst Standard. */
 export function layoutFor(profile, page) {
+  if (edit && edit.profile === profile && edit.page === page) return tag(edit.draft, page);
   const own = custom?.[profile]?.[page];
-  return Array.isArray(own) && own.length ? own : defaultFor(profile, page);
+  return tag(Array.isArray(own) && own.length ? own : defaultFor(profile, page), page);
 }
 export const hasCustom = (profile, page) => { const o = custom?.[profile]?.[page]; return Array.isArray(o) && o.length > 0; };
 
