@@ -36,6 +36,10 @@ DEFAULTS: dict[str, Any] = {
         # Rasterversion: 2 = einheitlich feines Raster (Karten 4x, Elemente und Fluss 48 x 48). Fehlt der Wert in der Datei,
         # stammen die Layouts aus dem groben Raster und werden beim Laden umgerechnet.
         "grid_v": 2,
+        # Eigene Karten: {c-xxxxxx: {type, title, entities: [...], opts: {...}}}. Auf jeder Seite ins Layout setzbar.
+        "cards": {},
+        # Eigene Ansichten mit Badge in der Raumleiste: [{slug, name, icon}], Layout-Seite seite-<slug>.
+        "pages": [],
     },
     # Startseite: je Person Kürzel und Farbe ({person.xyz: {initials, color}}), Schwelle für "Batterie schwach".
     "home": {"persons": {}, "battery_low": 20, "school": {}, "fuel": {}, "calendars": [], "map_tiles": "", "fireplace": {}, "room_temp": {}, "rooms": {}},
@@ -216,6 +220,93 @@ LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
     "kalender": (8, ("monat", "tag")),
 }
 ROOM_PAGE_RE = re.compile(r"^raum-[a-z0-9-]{1,40}$")
+# Eigene Karten und Ansichten. Muss zu web/eigene.js passen.
+CUSTOM_ID_RE = re.compile(r"^c-[a-z0-9]{4,12}$")
+CUSTOM_PAGE_RE = re.compile(r"^seite-([a-z0-9-]{1,40})$")
+CARD_TYPES = ("liste", "kacheln", "wert", "anzeige", "verlauf", "tasten", "kamera", "text")
+CARDS_MAX = 60
+CARD_ENTITIES_MAX = 40
+CUSTOM_PER_PAGE = 30
+PAGES_MAX = 20
+# Symbole für eigene Ansichten. Muss zu web/start.js (ICONS) passen.
+PAGE_ICONS = ("star", "house", "bolt", "bulb", "plug", "camera", "car", "tree", "sofa", "bed", "kitchen", "desk", "bath", "tools", "flame", "drop", "sun", "tv", "speaker", "window", "lock", "garage", "bell", "thermo", "robot", "washer", "server", "shield", "clock", "gauge")
+
+
+def _cards(val: Any) -> dict:
+    """Prüft display.cards. Ein Wert null löscht die Karte (wird nach dem Zusammenführen entfernt)."""
+    if not isinstance(val, dict) or len(val) > CARDS_MAX * 2:
+        raise ValueError("cards: Objekt erwartet")
+    out: dict[str, Any] = {}
+    for cid, c in val.items():
+        if not isinstance(cid, str) or not CUSTOM_ID_RE.match(cid):
+            raise ValueError("cards: Kartenbezeichner wie c-abc123 erwartet")
+        if c is None:
+            out[cid] = None
+            continue
+        if not isinstance(c, dict) or set(c) - {"type", "title", "entities", "opts"}:
+            raise ValueError(f"cards.{cid}: type, title, entities, opts erwartet")
+        if c.get("type") not in CARD_TYPES:
+            raise ValueError(f"cards.{cid}: Kartentyp unbekannt")
+        title = c.get("title", "")
+        if not isinstance(title, str) or len(title) > 60:
+            raise ValueError(f"cards.{cid}: Titel bis 60 Zeichen")
+        ents = c.get("entities", [])
+        if not isinstance(ents, list) or len(ents) > CARD_ENTITIES_MAX or not all(isinstance(e, str) and _ENTITY_RE.match(e) for e in ents):
+            raise ValueError(f"cards.{cid}: Liste von Entity-IDs erwartet")
+        opts_in = c.get("opts", {})
+        if not isinstance(opts_in, dict):
+            raise ValueError(f"cards.{cid}: opts als Objekt erwartet")
+        opts: dict[str, Any] = {}
+        for k, v in opts_in.items():
+            if k in ("min", "max"):
+                opts[k] = _num(v, -1e6, 1e6, f"cards.{cid}.{k}")
+            elif k == "range":
+                if v not in ("24h", "7d", "30d"):
+                    raise ValueError(f"cards.{cid}.range: 24h, 7d oder 30d")
+                opts[k] = v
+            elif k == "cols":
+                opts[k] = int(_num(v, 1, 8, f"cards.{cid}.cols"))
+            elif k == "text":
+                if not isinstance(v, str) or len(v) > 2000:
+                    raise ValueError(f"cards.{cid}.text: Text bis 2000 Zeichen")
+                opts[k] = v
+            elif k == "names":
+                # eigene Anzeigenamen je Entität
+                if not isinstance(v, dict) or len(v) > CARD_ENTITIES_MAX or not all(isinstance(a, str) and _ENTITY_RE.match(a) and isinstance(b, str) and len(b) <= 40 for a, b in v.items()):
+                    raise ValueError(f"cards.{cid}.names: Namen bis 40 Zeichen")
+                opts[k] = {a: b for a, b in v.items() if b}
+            else:
+                raise ValueError(f"cards.{cid}: unbekannte Option {str(k)[:20]}")
+        out[cid] = {"type": c["type"], "title": title, "entities": list(dict.fromkeys(ents)), "opts": opts}
+    return out
+
+
+def _pages(val: Any) -> list:
+    """Prüft display.pages: eigene Ansichten mit Badge."""
+    if not isinstance(val, list) or len(val) > PAGES_MAX:
+        raise ValueError(f"pages: Liste mit höchstens {PAGES_MAX} Ansichten erwartet")
+    out, seen = [], set()
+    for p in val:
+        if not isinstance(p, dict) or set(p) - {"slug", "name", "icon"}:
+            raise ValueError("pages: slug, name, icon erwartet")
+        slug, name, icon = p.get("slug"), p.get("name"), p.get("icon", "star")
+        if not isinstance(slug, str) or not re.fullmatch(r"[a-z0-9-]{1,40}", slug) or slug in seen:
+            raise ValueError("pages: Kürzel aus a-z, 0-9 und - erwartet, ohne Doppelte")
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 30:
+            raise ValueError("pages: Name mit 1 bis 30 Zeichen erwartet")
+        if icon not in PAGE_ICONS:
+            raise ValueError("pages: Symbol unbekannt")
+        seen.add(slug)
+        out.append({"slug": slug, "name": name.strip(), "icon": icon})
+    return out
+
+
+def prune_cards(data: dict) -> dict:
+    """Gelöschte eigene Karten (Wert null) entfernen."""
+    cards = (data.get("display") or {}).get("cards")
+    if isinstance(cards, dict):
+        data["display"]["cards"] = {k: v for k, v in cards.items() if v is not None}
+    return data
 # Elemente innerhalb einer Karte (Tablet, freies Raster 48 x 48). Muss zu web/inner.js passen.
 INNER_GRID = 48
 INNER_PARTS: dict[str, tuple[str, ...]] = {
@@ -276,7 +367,7 @@ ROOM_INNER_KEY = re.compile(r"^raum-[a-z0-9-]{1,40}\.([a-z]+)$")
 
 # Badges der Raumleiste auf der Startseite: Räume wechseln, deshalb Elemente per Name statt fester Liste
 BADGE_KEY = "start.raeume"
-BADGE_ID = re.compile(r"^(e-(energie|heizung|tavascan|kameras)|r-[a-z0-9-]{1,40})$")
+BADGE_ID = re.compile(r"^(e-(energie|heizung|tavascan|kameras)|r-[a-z0-9-]{1,40}|p-[a-z0-9-]{1,40})$")
 BADGE_MAX = 40
 
 
@@ -345,9 +436,11 @@ def _layout(val: Any) -> dict:
                 rows_t, ids = LAYOUT_PAGES[page]
             elif isinstance(page, str) and ROOM_PAGE_RE.match(page):
                 rows_t, ids = LAYOUT_PAGES["raum"]               # jeder Raum hat eine eigene Seite raum-<slug>
+            elif isinstance(page, str) and CUSTOM_PAGE_RE.match(page):
+                rows_t, ids = 8, ()                               # eigene Ansicht: nur eigene Karten
             else:
                 raise ValueError(f"layout: unbekannte Seite {str(page)[:30]}")
-            if not isinstance(cards, list) or len(cards) > len(ids):
+            if not isinstance(cards, list) or len(cards) > len(ids) + CUSTOM_PER_PAGE:
                 raise ValueError(f"layout.{page}: Liste von Karten erwartet")
             cols = LAYOUT_COLS[profile]
             rows = rows_t * LAYOUT_SUB if profile == "tablet" else LAYOUT_PHONE_ROWS
@@ -357,7 +450,7 @@ def _layout(val: Any) -> dict:
             for c in cards:
                 if not isinstance(c, dict) or set(c) != {"id", "x", "y", "w", "h"}:
                     raise ValueError(f"layout.{page}: Karte braucht id, x, y, w, h")
-                if c["id"] not in ids or c["id"] in seen:
+                if (c["id"] not in ids and not (isinstance(c["id"], str) and CUSTOM_ID_RE.match(c["id"]))) or c["id"] in seen:
                     raise ValueError(f"layout.{page}: unbekannte oder doppelte Karte")
                 vals = [c[k] for k in ("x", "y", "w", "h")]
                 if any(isinstance(v, bool) or not isinstance(v, int) for v in vals):
@@ -527,6 +620,10 @@ def validate(patch: Any) -> dict:
                     if val not in (12, 24, 48) or isinstance(val, bool):
                         raise ValueError("flow_grid: 12, 24 oder 48")
                     clean[key] = val
+                elif key == "cards":
+                    clean[key] = _cards(val)
+                elif key == "pages":
+                    clean[key] = _pages(val)
                 elif key == "grid_v":
                     if val != 2 or isinstance(val, bool):
                         raise ValueError("grid_v: 2")
@@ -775,7 +872,7 @@ class Settings:
             for key, old in _MOVED.items():
                 if ents.get(key) == old:
                     ents.pop(key)
-            data = _merge(DEFAULTS, validate_lenient(raw))
+            data = prune_cards(_merge(DEFAULTS, validate_lenient(raw)))
         except (OSError, yaml.YAMLError, ValueError) as exc:
             # Kaputte Datei: weiter mit den letzten guten Werten.
             print(f"[settings] {self.path} nicht lesbar: {exc}", flush=True)
@@ -821,7 +918,7 @@ class Settings:
         clean = validate(patch)
         with self._lock:
             self._load()
-            merged = _merge(self._data, clean)
+            merged = prune_cards(_merge(self._data, clean))
             if merged["ww_auto"]["boost_temp"] < merged["ww_auto"]["base_temp"]:
                 raise ValueError("ww_auto: boost_temp muss mindestens so hoch wie base_temp sein")
             self._data = merged
@@ -831,5 +928,5 @@ class Settings:
                 raw = upgrade_grid(yaml.safe_load(self.path.read_text(encoding="utf-8")) or {})
             except (OSError, yaml.YAMLError):
                 raw = copy.deepcopy(DEFAULTS)
-            self._write(_merge(raw if isinstance(raw, dict) else {}, clean))
+            self._write(prune_cards(_merge(raw if isinstance(raw, dict) else {}, clean)))
             return copy.deepcopy(self._data)

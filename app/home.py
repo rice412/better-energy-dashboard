@@ -399,8 +399,14 @@ def camera_info(states: dict[str, dict], reg: Registry, cfg: dict, cam_id: Any) 
 
 
 def camera_entity_ok(states: dict[str, dict], reg: Registry, cfg: dict, eid: Any) -> bool:
+    if not isinstance(eid, str):
+        return False
+    # Kamera auf einer eigenen Karte (display.cards), sofern nicht ausgeschlossen
+    cards = ((cfg.get("display") or {}).get("cards") or {}).values()
+    if eid.startswith("camera.") and eid in states and not reg.excluded(eid) and any(eid in (c.get("entities") or []) for c in cards if isinstance(c, dict)):
+        return True
     home = build(states, reg, cfg)
-    return bool(home) and isinstance(eid, str) and any(eid in c["cams"] for c in home["cameras"])
+    return bool(home) and any(eid in c["cams"] for c in home["cameras"])
 
 
 def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] | None = None) -> dict | None:

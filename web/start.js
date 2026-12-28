@@ -7,6 +7,7 @@ import { priceChartCard } from './pricechart.js';
 import { DEMO_HOME } from './homedemo.js';
 import { kalenderCard } from './kalender.js';
 import { fensterCard, hinweiseCard } from './planen.js';
+import { customPages } from './eigene.js';
 
 // Startseite: Personen, Räume, Energiefluss, Preis, Status, Termine, Standorte.
 // Daten aus S.home (Server), solange es die noch nicht gibt, Beispieldaten (DEMO_HOME).
@@ -132,6 +133,8 @@ export function badgeItems(D) {
   const extra = [
     { id: 'e-energie', name: 'Energie', icon: 'bolt', href: '#/uebersicht', sp: true },
   ];
+  // Eigene Ansichten (Einstellungen → Layout) mit eigenem Badge
+  customPages().forEach((p) => extra.push({ id: `p-${p.slug}`, name: p.name, icon: p.icon, href: `#/seite/${p.slug}`, sp: true }));
   // Kameras erscheinen, sobald es mindestens eine gibt
   if ((D.cameras || []).length) extra.push({ id: 'e-kameras', name: 'Kameras', icon: 'camera', href: '#/kameras', sp: true });
   const all = rooms.concat(extra);
@@ -151,6 +154,8 @@ export function roomBar(D, cur = null, ctx = null) {
   if (hasCustomInner('start.raeume')) {
     const order = [...innerLayout('start.raeume')].sort((a, b) => a.y - b.y || a.x - b.x);
     list = order.map((c) => all.find((r) => r.id === c.id)).filter(Boolean);
+    // Neue eigene Ansichten erscheinen auch, wenn die gespeicherte Anordnung sie noch nicht kennt
+    all.filter((r) => r.id.startsWith('p-') && !order.some((c) => c.id === r.id)).forEach((r) => list.push(r));
   }
   // Pfeile für Maus und Touchpad (nur bei Geräten mit Maus sichtbar, siehe start.css)
   const arrow = (dir, label, d) => `<button type="button" class="nav3d st-arr ${dir}" data-rowarr="${dir}" aria-label="${label}" tabindex="-1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg></button>`;

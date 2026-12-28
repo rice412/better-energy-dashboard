@@ -10,6 +10,10 @@ import { initEditMode, syncEditMode } from './editmode.js';
 import { initWandtablet, syncWandtablet } from './wandtablet.js';
 import { loadStats } from './statistik.js';
 import { ruhePageHtml } from './ruhe.js';
+import { customCardHtml, customPageHtml, quickService, setCustom, setDrawHook } from './eigene.js';
+import { initCustomUi } from './karteneditor.js';
+import { startEditNewCard } from './editmode.js';
+import { gridHtml, layoutFor, setCustomRender } from './layout.js';
 import { setCustomLayout } from './layout.js';
 import { setCustomInner } from './inner.js';
 import { setCustomFlow } from './flow.js';
@@ -80,6 +84,7 @@ const route = () => {
   if (r === 'kalender') return 'kalender';
   if (r === 'kameras') return 'kameras';
   if (r === 'ruhe') return 'ruhe';
+  if (r.startsWith('seite/')) return 'seite';
   return NAV.some((n) => n[0] === r) ? r : 'start';
 };
 const listKind = () => (location.hash || '').replace(/^#\/?liste\//, '');
@@ -123,7 +128,7 @@ function bottomHtml(cur) {
 }
 
 // Seiten, die schon ein Smartphone-Layout haben. Für die anderen erscheint ein Hinweis.
-const PHONE_PAGES = new Set(['start', 'raum', 'liste', 'karte', 'kalender', 'kameras', 'uebersicht', 'auto', 'waermepumpe', 'einstellungen', 'ruhe']);
+const PHONE_PAGES = new Set(['start', 'raum', 'liste', 'karte', 'kalender', 'kameras', 'uebersicht', 'auto', 'waermepumpe', 'einstellungen', 'ruhe', 'seite']);
 
 function viewHtml(cur) {
   if (!ui.S) {
@@ -144,6 +149,7 @@ function viewHtml(cur) {
   if (cur === 'auto') return autoHtml(ui.S, ui, phone ? 'phone' : 'tablet');
   if (cur === 'einstellungen') return settingsHtml(ui.S, ui, phone ? 'phone' : 'tablet');
   if (cur === 'ruhe') return ruhePageHtml(ui.S, phone ? 'phone' : 'tablet');
+  if (cur === 'seite') return customPageHtml(decodeURIComponent((location.hash.split('/')[2] || '')), ui.S, ui, phone ? 'phone' : 'tablet', gridHtml, layoutFor);
   const [, label] = NAV.find((n) => n[0] === cur);
   return `<main style="flex:1;display:flex;align-items:center;justify-content:center"><section class="card" style="width:520px;display:flex;flex-direction:column;gap:8px;text-align:center;padding:28px"><span class="lbl">${label}</span><b style="font-size:20px">Kommt als Nächstes</b><span style="font-size:14px;color:var(--soft);line-height:1.5">${SOON[cur]}</span></section></main>`;
 }
@@ -297,6 +303,20 @@ $view.addEventListener('click', (e) => {
   if (kind === 'cv') { openRollo(ui, id); return; }
   if (kind === 'lt') { openLicht(ui, id); return; }
   if (kind === 'ent') { openEntity(ui, id); return; }
+  if (kind === 'ctog') {
+    // Schalter und Tasten eigener Karten: passender Dienst je Art, über die geprüfte Aktion des Servers
+    const service = quickService(ui.S, id);
+    if (!service) { openEntity(ui, id); return; }
+    fetch(api('api/entity/action'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, service }) })
+      .then((r) => { if (!r.ok) r.json().then((j) => toast(typeof j.detail === 'string' ? j.detail : 'Nicht ausgeführt')).catch(() => toast('Nicht ausgeführt')); })
+      .catch(() => toast('Keine Verbindung'));
+    return;
+  }
+  if (kind === 'ccam') {
+    const cam = (homeData(ui.S).cameras || []).find((c) => (c.cams || []).includes(id));
+    if (cam) openCamera(ui, cam.id); else openEntity(ui, id);
+    return;
+  }
   if (kind === 'cam') { openCamera(ui, id); return; }
   if (kind === 'sn') { openSensor(ui, id.split(','), a.dataset.title || ''); return; }
   if (kind === 'map') { mapAction(id); return; }
@@ -354,9 +374,24 @@ function fit() {
 layoutPointer(ui, $view, draw);
 initEditMode(ui, $view, $stage, draw);
 initWandtablet(ui, $view, $stage, draw);
+initCustomUi(ui, $view, draw);
+setDrawHook(draw);
+setCustomRender((id, ctx) => customCardHtml(id, ui.S, ctx, ui));
+// Leere eigene Ansicht: Knopf „Karte hinzufügen“
+$view.addEventListener('click', (e) => { const b = e.target.closest('[data-ep]'); if (b) startEditNewCard(b.dataset.ep); });
 window.addEventListener('resize', () => { fit(); draw(); });
 window.addEventListener('hashchange', () => { ui.fpPop = false; draw(); });
 fit();
+
+/** Kurze Meldung unten auf dem Bildschirm (z. B. wenn Home Assistant eine Aktion ablehnt). */
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.setAttribute('role', 'alert');
+  t.textContent = msg;
+  $stage.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
 
 // --- Einstellungen (Theme, Akzent, Animationen) --------------------------------
 async function loadSettings() {
@@ -368,6 +403,7 @@ async function loadSettings() {
     setCustomFlow(d.flow, d.flow_grid);
     setCustomFlow(d.flow_start, 48, 'start');
     setCustomInner(d.inner);
+    setCustom(d);
     document.documentElement.dataset.theme = ui.theme;
     document.documentElement.style.setProperty('--accent', d.accent || '');
     if (!d.accent) document.documentElement.style.removeProperty('--accent');

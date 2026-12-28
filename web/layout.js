@@ -57,7 +57,9 @@ export function gridHtml(profile, cards, render, opts = {}) {
   const cells = cards.map((c) => {
     const w = c.w * px - m.gap;
     const h = c.h * py - m.gap;
-    let inner = render(c.id, { w: Math.round(w), h: Math.round(h), phone });
+    const cctx = { w: Math.round(w), h: Math.round(h), phone };
+    // Eigene Karten (c-xxxxxx) zeichnet web/eigene.js, auf jeder Seite
+    let inner = /^c-/.test(c.id) && customRender ? customRender(c.id, cctx) : render(c.id, cctx);
     // Leere Karten (z. B. Karte ohne Ort) beim Bearbeiten trotzdem zeigen, sonst ließen sie sich nicht anfassen
     if (!inner && editing) inner = '<section class="card" style="flex:1"></section>';
     if (!inner) return '';
@@ -81,7 +83,8 @@ export function gridHtml(profile, cards, render, opts = {}) {
 // --- Bearbeiten direkt auf der Seite (web/editmode.js) --------------------------------------
 // edit = {profile, page, draft}: solange gesetzt, liefert layoutFor für diese Seite den Entwurf.
 // chrome(card, half) liefert die Bedienelemente, die über jede Karte gelegt werden.
-let edit = null, chrome = null;
+let edit = null, chrome = null, customRender = null;
+export function setCustomRender(fn) { customRender = fn; }
 export function setEditDraft(e) { edit = e || null; }
 export function setCardChrome(fn) { chrome = fn; }
 /** Seite an die Kartenliste heften, ohne sie zu verändern oder beim Speichern mitzuschicken. */
@@ -283,6 +286,8 @@ export const DEFAULT_LAYOUT = Object.fromEntries(Object.entries(COARSE_LAYOUT).m
 // --- Eigene Layouts (aus settings.yaml, display.layout) -------------------------------------
 
 let custom = {};
+/** Gespeicherte Layouts (zum Entfernen einer gelöschten eigenen Karte von allen Seiten). */
+export const savedLayouts = () => custom || {};
 export function setCustomLayout(v) { custom = v && typeof v === 'object' ? v : {}; }
 
 // Jeder Raum hat eine eigene Seite "raum-<slug>". Nur der Raum mit dem Kamin bekommt dessen Karte im Standardlayout.
@@ -341,6 +346,7 @@ export function defaultFor(profile, page) {
       : DEFAULT_LAYOUT[profile][fire ? (dev ? 'raum-kamin-geraete' : 'raum') : (dev ? 'raum-geraete' : 'raum-ohne-kamin')];
     return autoRooms.has(slug) ? withAutos(profile, base) : base;
   }
+  if (/^seite-/.test(String(page))) return [];   // eigene Ansicht: anfangs leer
   return DEFAULT_LAYOUT[profile][page];
 }
 

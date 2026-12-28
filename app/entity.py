@@ -58,7 +58,46 @@ def allowed_ids(states: dict, reg: home.Registry, cfg: dict) -> set[str]:
         _walk(data, states, out)
     for spec in (cfg.get("entities") or {}).values():
         out.update(i for i in _ids(spec) if i in states)
+    out.update(e for e in custom_ids(cfg) if e in states)   # was der Benutzer auf eigene Karten gelegt hat
     return {e for e in out if not reg.excluded(e)}
+
+
+def custom_ids(cfg: dict) -> set[str]:
+    """Entitäten aller eigenen Karten (display.cards)."""
+    cards = ((cfg.get("display") or {}).get("cards") or {}).values()
+    return {e for c in cards if isinstance(c, dict) for e in c.get("entities") or []}
+
+
+# Attribute, die eigene Karten zum Zeichnen brauchen (der Rest bleibt fürs Popup im Abruf von /api/entity)
+CUSTOM_ATTRS = ("friendly_name", "unit_of_measurement", "device_class", "current_position", "brightness", "hvac_action",
+                "temperature", "current_temperature", "hvac_mode", "media_title", "percentage", "options", "min", "max", "step",
+                "supported_features", "state_class", "battery_level")
+
+
+def custom_states(states: dict, reg: home.Registry, cfg: dict) -> dict[str, dict]:
+    """Zustände der Entitäten auf eigenen Karten, für den laufenden Stand an die Oberfläche. Ausgeschlossene fehlen."""
+    out: dict[str, dict] = {}
+    for e in sorted(custom_ids(cfg)):
+        st = states.get(e)
+        if not st or reg.excluded(e):
+            continue
+        a = st.get("attributes") or {}
+        out[e] = {"s": st.get("state"), "a": {k: _safe(a[k]) for k in CUSTOM_ATTRS if k in a}, "t": st.get("last_changed") or ""}
+    return out
+
+
+def all_entities(states: dict, reg: home.Registry) -> list[dict]:
+    """Alle Entitäten für die Auswahl in eigenen Karten: Bezeichner, Name, Art, Bereich, Zustand. Ohne ausgeschlossene."""
+    areas = {aid: (a.get("name") or aid) for aid, a in reg.areas.items()}
+    out = []
+    for e, st in states.items():
+        if reg.excluded(e) or "." not in e:
+            continue
+        a = st.get("attributes") or {}
+        aid = reg.area_of(e)
+        out.append({"id": e, "name": str(a.get("friendly_name") or e)[:80], "domain": e.split(".", 1)[0], "area": areas.get(aid, "") if aid else "",
+                    "state": str(st.get("state"))[:40], "unit": str(a.get("unit_of_measurement") or "")[:12], "dc": str(a.get("device_class") or "")[:24]})
+    return sorted(out, key=lambda x: (x["domain"], x["name"].lower()))
 
 
 def _check(states: dict, reg: home.Registry, cfg: dict, eid: Any) -> dict:

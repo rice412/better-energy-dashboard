@@ -2,6 +2,7 @@
 // des Energieflusses (als Fenster über der Seite). Karten und Kartenelemente ordnet web/editmode.js direkt auf der Seite an.
 // Gespeichert wird in settings.yaml (display.flow, display.flow_start). Der Server prüft alles noch einmal.
 import { esc } from './util.js';
+import { pagesHtml } from './karteneditor.js';
 import { SUB, cardPx, setDeviceRooms, setFireplaceRoom, setGateRooms } from './layout.js';
 import { homeData, badgeItems } from './start.js';
 import { FLOW_COLS, FLOW_DEFAULT, FLOW_NODES, FLOW_ROWS, flowPaths } from './flow.js';
@@ -27,7 +28,7 @@ function handles(attr, id) {
 
 /** Reiter „Layout“ in den Einstellungen: angeordnet wird jetzt direkt auf den Seiten. */
 export function layoutEditorHtml(ui, phoneView) {
-  return `<section class="card" style="flex:${phoneView ? '0 0 auto' : '1'};min-height:0;display:flex;flex-direction:column;gap:12px;padding:22px">
+  return `<div style="flex:${phoneView ? '0 0 auto' : '1 1 0'};min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px"><section class="card" style="flex:none;display:flex;flex-direction:column;gap:12px;padding:22px">
 <span class="lbl">Layout</span>
 <b style="font-size:18px">Angeordnet wird direkt auf jeder Seite</b>
 <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.45;color:var(--soft)">
@@ -35,9 +36,10 @@ export function layoutEditorHtml(ui, phoneView) {
 <li>Oben rechts auf <b>Bearbeiten</b> tippen.</li>
 <li>Karten ziehen, an Rand oder Ecke die Größe ändern, über einer anderen Karte kurz halten tauscht beide. Das Kreuz blendet aus, <b>+ Karte</b> holt zurück.</li>
 <li>Auf dem Tablet ordnet <b>Inhalt</b> auf einer Karte deren Elemente an, <b>Energiefluss</b> die Kästen und Leitungen im Energiefluss.</li>
-<li>Mit <b>Fertig</b> speichern. Bearbeitet wird immer die Anordnung des Geräts, auf dem du gerade bist.</li>
+<li>Mit <b>Fertig</b> speichern. Bearbeitet wird immer die Anordnung des Geräts, auf dem du gerade bist. Am Handy übernimmt <b>Vom Tablet</b> die Tablet-Anordnung als Ausgangspunkt.</li>
+<li>Eigene Karten: im Bearbeitungsmodus <b>+ Karte</b>, dann <b>Neue Karte anlegen</b>. Kartentyp wählen und beliebige Entitäten aus Home Assistant darauf legen.</li>
 </ol>
-</section>`;
+</section>${pagesHtml()}</div>`;
 }
 
 // --- Energiefluss: Kästen und Leitungen direkt auf der Karte (aus web/editmode.js) -------------

@@ -5,10 +5,12 @@
 // Auf dem Tablet ordnet „Inhalt“ die Elemente einer Karte direkt auf der Karte an (display.inner),
 // „Energiefluss“ ordnet Kästen und Leitungen direkt auf der Energiefluss-Karte an (display.flow, display.flow_start).
 import { esc, render } from './util.js';
-import { LAYOUT_PAGES, SUB, defaultFor, isPhone, layoutFor, roomPages, setCardChrome, setCustomLayout, setEditDraft } from './layout.js';
+import { LAYOUT_PAGES, PHONE, SUB, defaultFor, isPhone, layoutFor, roomPages, setCardChrome, setCustomLayout, setEditDraft } from './layout.js';
 import { INNER_COLS, INNER_ROWS, innerInfo, innerKeyFor, innerLayout, setCustomInner, setInnerEdit, setPartChrome } from './inner.js';
 import { FLOW_DEFAULT, setCustomFlow, setFlowChrome, setFlowEdit } from './flow.js';
 import { beginDrag, flowHidden, flowLineTools, flowOverlayHtml, layoutAction, roomsOf } from './layouteditor.js';
+import { cardLabel, customCards, customPages, isCustom } from './eigene.js';
+import { openCardEditor } from './karteneditor.js';
 
 const PRESS_MS = 600;      // so lange drücken, bis der Stift erscheint
 const PEN_MS = 6000;       // so lange bleibt der Stift sichtbar
@@ -46,9 +48,13 @@ const dirty = () => cardsChanged() || innerChanged().length > 0 || flowChanged()
 /** Namen der Karten einer Seite, wie im Layout-Editor. */
 function pageInfo(page) {
   const rooms = ui ? roomsOf(ui) : [];
-  return LAYOUT_PAGES.find((p) => p[0] === page) || roomPages(rooms).find((p) => p[0] === page) || [page, page, {}];
+  const own = /^seite-/.test(page) ? customPages().find((p) => `seite-${p.slug}` === page) : null;
+  const base = LAYOUT_PAGES.find((p) => p[0] === page) || roomPages(rooms).find((p) => p[0] === page) || [page, own ? own.name : page, {}];
+  return base;
 }
-const labelOf = (id) => pageInfo(EM.page)[2][id] || id;
+/** Feste Karten der Seite. Eigene Karten kommen getrennt (customEntries), weil sie auf jeder Seite einsetzbar sind. */
+const customEntries = () => Object.keys(customCards()).map((id) => [id, cardLabel(id)]);
+const labelOf = (id) => (isCustom(id) ? cardLabel(id) : pageInfo(EM.page)[2][id] || id);
 
 // --- Bedienelemente über jeder Karte (in gridHtml eingesetzt, damit das Neuzeichnen sie nicht entfernt) ---
 function cardChrome(c, half) {
@@ -62,6 +68,7 @@ ${cardTools(c)}<span class="em-rz em-rz-r" data-emrz="r"></span><span class="em-
 
 /** Knöpfe unten auf der Karte: Inhalt anordnen und (beim Energiefluss) Kästen und Leitungen. Nur Tablet, auf dem Smartphone stehen die Elemente untereinander. */
 function cardTools(c) {
+  if (isCustom(c.id)) return `<span class="em-tools-c"><button type="button" class="nav3d em-cb" data-em="cedit" data-v="${esc(c.id)}">${svg(I.pen, 15)}Bearbeiten</button></span>`;
   if (EM.profile !== 'tablet') return '';
   const key = innerKeyFor(EM.page, c.id);
   const flow = c.id === 'fluss' && (EM.page === 'start' || EM.page === 'uebersicht');
@@ -111,6 +118,7 @@ ${msg}
 <button type="button" class="nav3d em-b em-i" data-em="undo" aria-label="Rückgängig" title="Rückgängig"${EM.undo.length ? '' : ' disabled'}>${svg(I.undo)}</button>
 <button type="button" class="nav3d em-b em-i" data-em="redo" aria-label="Wiederholen" title="Wiederholen"${EM.redo.length ? '' : ' disabled'}>${svg(I.redo)}</button>
 ${btn('tray', I.plus, `${inner ? 'Element' : 'Karte'}${hidden.length ? ` (${hidden.length})` : ''}`, ` aria-expanded="${EM.tray}"`, EM.tray)}
+${EM.profile === 'phone' && !inner ? btn('fromtablet', 'M5 4h14v12H5zM9 20h6M12 16v4', 'Vom Tablet') : ''}
 ${btn('reset', I.reset, 'Standard')}
 <button type="button" class="nav3d em-b${sure ? ' warn' : ''}" data-em="cancel">${sure ? 'Verwerfen?' : 'Abbrechen'}</button>
 <button type="button" class="nav3d em-b em-done" data-em="done"${EM.busy ? ' disabled' : ''}>${svg(I.check)}<span>${changed ? 'Fertig' : 'Schließen'}</span></button>
@@ -119,8 +127,15 @@ ${btn('reset', I.reset, 'Standard')}
   const tray = EM.tray ? `<div class="em-tray" role="dialog" aria-label="${what} hinzufügen">
 <div class="em-tray-h"><b>${inner ? `${what} hinzufügen` : 'Karten dieser Seite'}</b><span class="k">${inner ? (hidden.length ? 'Antippen setzt es auf den ersten freien Platz' : 'Alle Elemente dieser Karte sind schon sichtbar') : 'Haken = sichtbar. Antippen blendet ein oder aus, neue Karten kommen auf den ersten freien Platz.'}</span></div>
 ${inner ? (hidden.length ? `<div class="em-tray-list">${hidden.map(([id, name]) => `<button type="button" class="nav3d em-add" ${EM.flow ? 'data-act="le:fnadd"' : 'data-em="padd"'} data-v="${esc(id)}">${svg(I.plus, 16)}${esc(name)}</button>`).join('')}</div>` : '')
-    // Karten: alle zeigen, sichtbare mit Haken (antippen blendet aus), ausgeblendete mit Plus
-    : `<div class="em-tray-list">${Object.entries(pageInfo(EM.page)[2]).map(([id, name]) => { const on = EM.draft.some((c) => c.id === id); return `<button type="button" class="nav3d em-add${on ? ' on' : ''}" data-em="${on ? 'hide' : 'add'}" data-v="${esc(id)}" aria-pressed="${on}">${svg(on ? I.check : I.plus, 16)}${esc(name)}</button>`; }).join('')}</div>`}
+    // Karten: alle zeigen, sichtbare mit Haken (antippen blendet aus), ausgeblendete mit Plus; darunter die eigenen Karten
+    : `${(() => {
+      const item = ([id, name]) => { const on = EM.draft.some((c) => c.id === id); return `<button type="button" class="nav3d em-add${on ? ' on' : ''}" data-em="${on ? 'hide' : 'add'}" data-v="${esc(id)}" aria-pressed="${on}">${svg(on ? I.check : I.plus, 16)}${esc(name)}</button>`; };
+      const fixed = Object.entries(pageInfo(EM.page)[2]);
+      const own = customEntries();
+      return `${fixed.length ? `<div class="em-tray-list">${fixed.map(item).join('')}</div>` : ''}
+<div class="em-tray-h" style="margin-top:4px"><b>Eigene Karten</b><span class="k">Auf jeder Seite einsetzbar</span></div>
+<div class="em-tray-list"><button type="button" class="nav3d em-add em-new" data-em="cnew">${svg(I.plus, 16)}Neue Karte anlegen</button>${own.map(item).join('')}</div>`;
+    })()}`}
 </div>` : '';
   const lines = EM.flow ? `<div class="em-sub" role="toolbar" aria-label="Leitung">${flowLineTools(ui)}</div>` : '';
   return bar + lines + tray;
@@ -178,13 +193,20 @@ function fits(c, cols, rows, ignore) {
   return !EM.draft.some((o) => o.id !== ignore && overlap(c, o));
 }
 
+/** Startgröße neuer eigener Karten je Typ (grobe Zellen, Tablet). Zu groß ist kein Problem: freeSpot verkleinert schrittweise. */
+const CUSTOM_SIZE = { liste: [4, 4], kacheln: [6, 3], wert: [3, 2], anzeige: [3, 3], verlauf: [6, 3], tasten: [6, 2], kamera: [5, 4], text: [4, 2] };
+function customSize(id) {
+  const [w, h] = CUSTOM_SIZE[customCards()[id]?.type] || [4, 3];
+  return { w: w * SUB, h: h * SUB };
+}
+
 /** Erster freier Platz für eine Karte, zuerst in Standardgröße, dann schrittweise kleiner. */
 function freeSpot(id) {
   const grid = gridEl();
   const cols = grid ? Number(grid.dataset.ecols) : 48;
   const phone = EM.profile === 'phone';
   const rows = phone ? 0 : (grid ? Number(grid.dataset.erows) : 32);
-  const def = (defaultFor(EM.profile, EM.page) || []).find((c) => c.id === id) || { w: 3 * SUB, h: 3 * SUB };
+  const def = (defaultFor(EM.profile, EM.page) || []).find((c) => c.id === id) || (isCustom(id) ? customSize(id) : { w: 3 * SUB, h: 3 * SUB });
   if (phone) {   // Smartphone: einfach unten anhängen, die Seite scrollt
     const y = Math.max(0, ...EM.draft.map((c) => c.y + c.h - 1)) + 1;
     return { id, x: 1, y, w: cols, h: def.h };
@@ -272,6 +294,8 @@ function flowChrome(W, H) {
 
 /** Bearbeiten einer Seite direkt starten (z. B. Knopf „Anordnen“ auf der Vorschau des Ruhemodus). */
 export function startEdit(page) { enter(page); }
+/** Bearbeiten starten und gleich eine neue eigene Karte anlegen (leere eigene Ansicht). */
+export function startEditNewCard(page) { enter(page); action('cnew'); }
 
 export function exitEdit() {
   if (!EM.on) return;
@@ -328,6 +352,25 @@ function action(op, v) {
   if (op === 'undo' && EM.undo.length) { EM.redo.push(snap()); restore(EM.undo.pop()); EM.msg = null; draw(); return; }
   if (op === 'redo' && EM.redo.length) { EM.undo.push(snap()); restore(EM.redo.pop()); EM.msg = null; draw(); return; }
   if (op === 'inner') { openInner(v); return; }
+  if (op === 'cnew') {
+    // Neue eigene Karte: anlegen, dann auf den ersten freien Platz dieser Seite
+    openCardEditor(ui, draw, { onSaved: (id) => {
+      const spot = freeSpot(id);
+      if (spot) change(() => { EM.draft.push(spot); });
+      else EM.msg = { ok: false, text: 'Karte angelegt, aber kein freier Platz: erst eine Karte verkleinern' };
+      EM.tray = false; draw();
+    } });
+    return;
+  }
+  if (op === 'cedit') {
+    openCardEditor(ui, draw, { id: v, onDeleted: (id) => {
+      const i = EM.draft.findIndex((c) => c.id === id);
+      if (i >= 0) { EM.draft.splice(i, 1); EM.saved = JSON.stringify(JSON.parse(EM.saved).filter((c) => c.id !== id)); }
+      draw();
+    } });
+    return;
+  }
+  if (op === 'fromtablet') { change(() => { EM.draft.splice(0, EM.draft.length, ...fromTablet(EM.page)); }); EM.msg = { ok: true, text: 'Anordnung vom Tablet übernommen, mit Fertig speichern' }; draw(); return; }
   if (op === 'iback') { closeInner(); return; }
   if (op === 'flow') { openFlow(); return; }
   if (op === 'phide') { change(() => { const l = EM.idrafts[EM.inner]; const i = l.findIndex((c) => c.id === v); if (i >= 0) l.splice(i, 1); }); return; }
@@ -359,6 +402,36 @@ function action(op, v) {
     return;
   }
   if (op === 'done') save();
+}
+
+/** Tablet-Anordnung als Ausgangspunkt fürs Handy: Karten zeilenweise von oben nach unten, schmale Karten (bis ein
+ *  Drittel der Breite) paarweise nebeneinander, Höhe so, dass das Seitenverhältnis ungefähr bleibt. */
+function fromTablet(page) {
+  setEditDraft(null);
+  const tab = (layoutFor('tablet', page) || []).map((c) => ({ ...c }));
+  setEditDraft(EM);
+  const cols = PHONE.cols * SUB, half = cols / 2;
+  // Fläche einer feinen Zelle: Tablet etwa 26 x 21 px, Handy etwa 22 x 22 px; die Höhe folgt dem Seitenverhältnis
+  const tabW = 26.2, tabH = 21.3, ph = 22;
+  const sorted = tab.sort((a, b) => a.y - b.y || a.x - b.x);
+  const out = [];
+  let y = 1, pend = null;
+  // Handyzellen sind quadratisch: Höhe in Zellen = Breite in Zellen mal Seitenverhältnis der Tablet-Karte
+  const height = (c, w) => Math.max(2 * SUB, Math.min(10 * SUB, Math.round(((c.h * tabH) / (c.w * tabW)) * w)));
+  for (const c of sorted) {
+    if (c.w <= 4 * SUB) {
+      const h = Math.max(SUB, Math.min(4 * SUB, Math.round((c.h * tabH) / ph)));
+      if (pend) { out.push({ id: c.id, x: half + 1, y: pend.y, w: half, h: pend.h }); y = pend.y + pend.h; pend = null; continue; }
+      out.push({ id: c.id, x: 1, y, w: half, h });
+      pend = { y, h };
+      continue;
+    }
+    if (pend) { y = pend.y + pend.h; pend = null; }
+    const h = height(c, cols);
+    out.push({ id: c.id, x: 1, y, w: cols, h });
+    y += h;
+  }
+  return out;
 }
 
 /** Aktion des Energiefluss-Editors, mit Rückgängig. */
