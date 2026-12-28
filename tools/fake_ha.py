@@ -278,6 +278,8 @@ STATES["climate.wz_thermostat"] = _st("climate.wz_thermostat", "heat", friendly_
                                       min_temp=7, max_temp=30, target_temp_step=0.5, hvac_modes=["off", "heat", "auto"], preset_modes=["comfort", "eco", "boost"], preset_mode="comfort")
 STATES["climate.kueche_display"] = _st("climate.kueche_display", "heat", friendly_name="Küche Wanddisplay", temperature=22.0, current_temperature=20.8,
                                        current_humidity=58, hvac_action="heating", min_temp=5, max_temp=35, target_temp_step=0.5, hvac_modes=["off", "heat"], supported_features=385)
+# Wetter (Vorhersage über weather.get_forecasts) für eigene Karten
+STATES["weather.zuhause"] = _st("weather.zuhause", "partlycloudy", friendly_name="Wetter", temperature=6.4, temperature_unit="°C", humidity=81, wind_speed=14, wind_speed_unit="km/h")
 for _e, _a in (("lock.garage_tuer", "garage"), ("climate.wz_thermostat", "wohnzimmer"), ("climate.kueche_display", "kueche")):
     HOME_REG["entity_registry"].append({"entity_id": _e, "area_id": _a, "labels": []})
 # Zwei erfundene Kameras mit Funktionen wie bei Reolink (Licht, Sirene, Schwenken, Erkennung, Einstellungen)
@@ -464,6 +466,15 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
             else:
                 ent["labels"] = list(data.get("labels", ent.get("labels", [])))
                 await ws.send_json({"id": mid, "type": "result", "success": True, "result": {"entity_entry": ent}})
+        elif kind == "call_service" and data.get("service") == "get_forecasts":
+            eid = data.get("service_data", {}).get("entity_id")
+            daily = data["service_data"].get("type") == "daily"
+            now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+            conds = ["sunny", "partlycloudy", "cloudy", "rainy", "partlycloudy", "snowy", "sunny", "fog"]
+            fc = [{"datetime": (now + (timedelta(days=i) if daily else timedelta(hours=i))).isoformat(), "condition": conds[i % 8],
+                   "temperature": round(5 + 3 * math.sin(i / 2), 1), "templow": round(1 + 2 * math.sin(i / 3), 1) if daily else None,
+                   "precipitation_probability": (i * 13) % 90} for i in range(1, 13)]
+            await ws.send_json({"id": mid, "type": "result", "success": True, "result": {"response": {eid: {"forecast": fc}}}})
         elif kind == "call_service":
             sd = data.get("service_data", {})
             eids = sd.get("entity_id")

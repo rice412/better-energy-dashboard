@@ -223,7 +223,9 @@ ROOM_PAGE_RE = re.compile(r"^raum-[a-z0-9-]{1,40}$")
 # Eigene Karten und Ansichten. Muss zu web/eigene.js passen.
 CUSTOM_ID_RE = re.compile(r"^c-[a-z0-9]{4,12}$")
 CUSTOM_PAGE_RE = re.compile(r"^seite-([a-z0-9-]{1,40})$")
-CARD_TYPES = ("liste", "kacheln", "wert", "anzeige", "verlauf", "tasten", "kamera", "text")
+CARD_TYPES = ("liste", "kacheln", "wert", "anzeige", "verlauf", "tasten", "kamera", "text", "thermostat", "licht", "rollo", "medien", "wetter")
+COND_OPS = ("is", "not", "above", "below")
+COND_MAX = 5
 CARDS_MAX = 60
 CARD_ENTITIES_MAX = 40
 CUSTOM_PER_PAGE = 30
@@ -270,6 +272,26 @@ def _cards(val: Any) -> dict:
                 if not isinstance(v, str) or len(v) > 2000:
                     raise ValueError(f"cards.{cid}.text: Text bis 2000 Zeichen")
                 opts[k] = v
+            elif k == "fc":
+                if v not in ("daily", "hourly"):
+                    raise ValueError(f"cards.{cid}.fc: daily oder hourly")
+                opts[k] = v
+            elif k == "cond":
+                # Bedingungen: Karte nur zeigen, wenn alle zutreffen. {e: Entität, op: is|not|above|below, v: Wert}
+                if not isinstance(v, list) or len(v) > COND_MAX:
+                    raise ValueError(f"cards.{cid}.cond: höchstens {COND_MAX} Bedingungen")
+                conds = []
+                for q in v:
+                    if not isinstance(q, dict) or set(q) != {"e", "op", "v"} or not isinstance(q["e"], str) or not _ENTITY_RE.match(q["e"]) \
+                            or q["op"] not in COND_OPS or not isinstance(q["v"], str) or len(q["v"]) > 60:
+                        raise ValueError(f"cards.{cid}.cond: Entität, Vergleich und Wert erwartet")
+                    if q["op"] in ("above", "below"):
+                        try:
+                            float(q["v"].replace(",", "."))
+                        except ValueError:
+                            raise ValueError(f"cards.{cid}.cond: bei über/unter eine Zahl erwarten") from None
+                    conds.append({"e": q["e"], "op": q["op"], "v": q["v"]})
+                opts[k] = conds
             elif k == "names":
                 # eigene Anzeigenamen je Entität
                 if not isinstance(v, dict) or len(v) > CARD_ENTITIES_MAX or not all(isinstance(a, str) and _ENTITY_RE.match(a) and isinstance(b, str) and len(b) <= 40 for a, b in v.items()):

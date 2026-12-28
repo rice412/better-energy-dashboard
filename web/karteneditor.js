@@ -3,7 +3,7 @@
 // Dazu die Verwaltung eigener Ansichten (Reiter „Layout“ in den Einstellungen).
 import { esc } from './util.js';
 import { savedLayouts, setCustomLayout } from './layout.js';
-import { CARD_TYPES, PAGE_ICONS, cardType, customCards, customPages, newCardId, setCustom } from './eigene.js';
+import { CARD_TYPES, COND_OPS, PAGE_ICONS, cardType, customCards, customPages, newCardId, setCustom } from './eigene.js';
 import { ico } from './start.js';
 
 let ui = null, draw = () => {}, box = null, st = null;
@@ -36,6 +36,18 @@ async function loadAll() {
     else st.err = j.detail || 'Entitäten nicht lesbar';
   } catch (e) { st.err = String(e.message || e); }
   paint();
+}
+
+/** Optionen zum Speichern: leere Namen raus, Bedingungen vollständig (sonst null). */
+function cleanOpts(c) {
+  const names = Object.fromEntries(Object.entries(c.opts.names || {}).filter(([k, n]) => n && c.entities.includes(k)));
+  const opts = { ...c.opts, names };
+  if (!Object.keys(names).length) delete opts.names;
+  if (opts.cond) {
+    if (opts.cond.some((q) => !q.e || q.v === '' || !/^[a-z_]+\.[a-z0-9_]+$/.test(q.e))) return null;
+    if (!opts.cond.length) delete opts.cond;
+  }
+  return opts;
 }
 
 // --- Fenster ----------------------------------------------------------------------------------
@@ -75,6 +87,7 @@ function optionsHtml(c) {
   if (c.type === 'anzeige') return `<div class="ce-opts">${num('min', 'Minimum', '0')}${num('max', 'Maximum', '100')}</div>`;
   if (c.type === 'verlauf') return `<div class="ce-opts"><label class="ce-f"><span class="k">Zeitraum</span><select data-co="range" class="dv-sel">${[['24h', '24 Stunden'], ['7d', '7 Tage'], ['30d', '30 Tage']].map(([v, t]) => `<option value="${v}"${(o.range || '24h') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>`;
   if (c.type === 'kacheln' || c.type === 'tasten') return `<div class="ce-opts"><label class="ce-f"><span class="k">Spalten</span><select data-co="cols" class="dv-sel"><option value="">automatisch</option>${[1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}"${o.cols === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>`;
+  if (c.type === 'wetter') return `<div class="ce-opts"><label class="ce-f"><span class="k">Vorhersage</span><select data-co="fc" class="dv-sel">${[['daily', 'nächste Tage'], ['hourly', 'nächste Stunden']].map(([v, t]) => `<option value="${v}"${(o.fc || 'daily') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>`;
   if (c.type === 'text') return `<label class="ce-f" style="flex:1;display:flex;flex-direction:column"><span class="k">Text (Zeilen mit # werden Überschrift, **fett**)</span><textarea data-co="text" rows="8" maxlength="2000" class="ce-ta">${esc(o.text || '')}</textarea></label>`;
   return '';
 }
@@ -109,6 +122,21 @@ function pickerHtml(c, max, kinds) {
 <span class="k">${list.length > shown.length ? `${shown.length} von ${list.length} gezeigt, Suche eingrenzen` : `${list.length} Entitäten`}${max > 1 ? ` · ${c.entities.length}/${max} gewählt` : ''}</span>`;
 }
 
+/** Bedingungen: Karte nur zeigen, wenn alle zutreffen (wie die Conditional Card in HA). */
+function condHtml(c) {
+  const list = c.opts.cond || [];
+  const byId = Object.fromEntries((all || []).map((e) => [e.id, e]));
+  const rows = list.map((q, i) => `<div class="ce-cond"><input class="dv-sel" list="ce-ents" data-cq="${i}" data-k="e" value="${esc(q.e)}" placeholder="Entität, z. B. switch.waschmaschine" aria-label="Entität der Bedingung" style="flex:1;min-width:0">
+<select class="dv-sel" data-cq="${i}" data-k="op" aria-label="Vergleich" style="min-width:110px">${COND_OPS.map(([v, t]) => `<option value="${v}"${q.op === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+<input class="dv-sel" data-cq="${i}" data-k="v" value="${esc(q.v)}" placeholder="${q.op === 'above' || q.op === 'below' ? 'Zahl' : 'on, off, …'}" aria-label="Wert" maxlength="60" style="width:100px">
+<button type="button" class="nav3d ce-mini" data-ce="crm" data-v="${i}" aria-label="Bedingung entfernen">${svg(X, 16)}</button>
+${byId[q.e] ? `<span class="k ce-cnow">jetzt: ${esc(byId[q.e].state)}${byId[q.e].unit ? ` ${esc(byId[q.e].unit)}` : ''}</span>` : ''}</div>`).join('');
+  return `<span class="lbl" style="margin-top:10px">Nur zeigen, wenn …</span>
+<div class="ce-conds">${rows || '<span class="k">Immer zeigen. Mit einer Bedingung erscheint die Karte nur, wenn sie zutrifft, z. B. „switch.waschmaschine ist on“ oder „sensor.leistung über 100“.</span>'}</div>
+${list.length < 5 ? '<button type="button" class="nav3d ce-mini" data-ce="cadd" style="width:auto;padding:0 12px;align-self:flex-start">+ Bedingung</button>' : ''}
+<datalist id="ce-ents">${(all || []).map((e) => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</datalist>`;
+}
+
 function editStep() {
   const c = st.card;
   const [, tname, , ticon, , max, kinds] = cardType(c.type);
@@ -118,6 +146,7 @@ function editStep() {
 <label class="ce-f"><span class="k">Titel (optional)</span><input data-ce-title value="${esc(c.title || '')}" maxlength="60" class="dv-sel" placeholder="${esc(tname)}"></label>
 ${optionsHtml(c)}
 ${max ? `<span class="lbl" style="margin-top:6px">Gewählt</span><div class="ce-sels">${selectedHtml(c, max)}</div>` : ''}
+${condHtml(c)}
 </div>
 ${max ? `<div class="ce-right">${pickerHtml(c, max, kinds)}</div>` : ''}
 </div>`;
@@ -133,7 +162,7 @@ function paint() {
   const can = st.card.type && st.card.entities.length >= (min || 0);
   pop.innerHTML = `<div class="cv-head"><button class="nav3d cv-x" data-ce="close" aria-label="Schließen">${svg(X)}</button><span class="cv-title"><span class="k">Eigene Karte</span><b>${st.id ? 'Karte bearbeiten' : st.step === 'type' ? 'Kartentyp wählen' : 'Neue Karte'}</b></span>
 ${st.err ? `<span class="em-msg">${esc(st.err)}</span>` : ''}
-<span class="cam-tools">${st.id ? `<button type="button" class="nav3d em-b${st.sure ? ' warn' : ''}" data-ce="del">${st.sure ? 'Wirklich löschen?' : 'Löschen'}</button>` : ''}${st.step === 'edit' ? `<button type="button" class="nav3d em-b em-done" data-ce="save"${can && !st.busy ? '' : ' disabled'}>${svg('M5 12l5 5 9-11')}<span>${st.id ? 'Speichern' : 'Anlegen'}</span></button>` : ''}</span></div>
+<span class="cam-tools">${st.id ? `<button type="button" class="nav3d em-b" data-ce="dup"${st.busy ? ' disabled' : ''}>${svg('M8 8h12v12H8zM4 16V4h12', 18)}<span>Duplizieren</span></button><button type="button" class="nav3d em-b${st.sure ? ' warn' : ''}" data-ce="del">${st.sure ? 'Wirklich löschen?' : 'Löschen'}</button>` : ''}${st.step === 'edit' ? `<button type="button" class="nav3d em-b em-done" data-ce="save"${can && !st.busy ? '' : ' disabled'}>${svg('M5 12l5 5 9-11')}<span>${st.id ? 'Speichern' : 'Anlegen'}</span></button>` : ''}</span></div>
 <div class="ce-body">${st.step === 'type' ? typeStep() : editStep()}</div>`;
   if (focusKey) { const q = pop.querySelector('[data-ce-q]'); q?.focus(); if (q && caret != null) q.setSelectionRange(caret, caret); }
 }
@@ -144,10 +173,16 @@ function onInput(e) {
   if (t.matches('[data-ce-dom]')) { st.dom = t.value; paint(); return; }
   if (t.matches('[data-ce-title]')) { st.card.title = t.value; return; }
   if (t.matches('[data-cn]')) { st.card.opts.names = { ...(st.card.opts.names || {}), [t.dataset.cn]: t.value }; return; }
+  if (t.matches('[data-cq]')) {
+    const q = (st.card.opts.cond ||= [])[Number(t.dataset.cq)];
+    if (q) q[t.dataset.k] = t.value.trim();
+    if (e.type === 'change') paint();
+    return;
+  }
   if (t.matches('[data-co]')) {
     const k = t.dataset.co;
     if (t.value === '') delete st.card.opts[k];
-    else st.card.opts[k] = k === 'text' || k === 'range' ? t.value : Number(t.value);
+    else st.card.opts[k] = k === 'text' || k === 'range' || k === 'fc' ? t.value : Number(t.value);
     if (e.type === 'change' && k !== 'text') paint();
   }
 }
@@ -168,6 +203,21 @@ async function onClick(e) {
     else if (c.entities.length < max) c.entities.push(v);
     paint(); return;
   }
+  if (op === 'cadd') { (c.opts.cond ||= []).push({ e: '', op: 'is', v: 'on' }); paint(); return; }
+  if (op === 'crm') { c.opts.cond.splice(Number(v), 1); if (!c.opts.cond.length) delete c.opts.cond; paint(); return; }
+  if (op === 'dup') {
+    // Kopie mit neuem Bezeichner; die Seite setzt sie auf den nächsten freien Platz
+    const id = newCardId();
+    st.busy = true; paint();
+    try {
+      await put({ cards: { [id]: { type: c.type, title: `${c.title || cardType(c.type)[1]} (Kopie)`.slice(0, 60), entities: c.entities, opts: cleanOpts(c) } } });
+      const cb = st.onSaved;
+      closeCardEditor();
+      cb?.(id, true);
+      draw();
+    } catch (err) { st.busy = false; st.err = `Nicht kopiert: ${err.message || err}`; paint(); }
+    return;
+  }
   if (op === 'rm') { c.entities = c.entities.filter((x) => x !== v); paint(); return; }
   if (op === 'up' || op === 'down') {
     const i = Number(v), j = op === 'up' ? i - 1 : i + 1;
@@ -176,9 +226,8 @@ async function onClick(e) {
   }
   if (op === 'save') {
     const id = st.id || newCardId();
-    const names = Object.fromEntries(Object.entries(c.opts.names || {}).filter(([k, n]) => n && c.entities.includes(k)));
-    const opts = { ...c.opts, names };
-    if (!Object.keys(names).length) delete opts.names;
+    const opts = cleanOpts(c);
+    if (opts === null) { st.err = 'Bedingung unvollständig: Entität und Wert angeben'; paint(); return; }
     st.busy = true; paint();
     try {
       await put({ cards: { [id]: { type: c.type, title: c.title || '', entities: c.entities, opts } } });

@@ -26,6 +26,11 @@ export const CARD_TYPES = [
   ['tasten', 'Schaltflächen', 'Große Tasten für Szenen, Skripte, Schalter und Lichter.', 'M5 5h14v6H5zM5 14h6v5H5zM13 14h6v5h-6z', 1, 12, []],
   ['kamera', 'Kamera', 'Livebild einer Kamera.', 'M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10a3 3 0 1 0 0 6 3 3 0 0 0 0-6', 1, 1, ['camera']],
   ['text', 'Text', 'Eigener Text, zum Beispiel eine Notiz oder Überschrift.', 'M5 6h14M12 6v13M9 19h6', 0, 0, []],
+  ['thermostat', 'Thermostat', 'Drehregler mit Soll- und Ist-Temperatur und Betriebsart.', 'M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z', 1, 1, ['climate']],
+  ['licht', 'Licht', 'Lichter mit Schalter und Helligkeitsschieber.', 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z', 1, 12, ['light']],
+  ['rollo', 'Rollo', 'Rollos mit Positionsschieber und Auf, Stopp, Zu.', 'M4 4h16M4 8h16M4 12h16M12 12v6M10 18h4', 1, 12, ['cover']],
+  ['medien', 'Medienplayer', 'Cover, Titel, Wiedergabe und Lautstärke.', 'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', 1, 1, ['media_player']],
+  ['wetter', 'Wetter', 'Aktuelles Wetter und Vorhersage für die nächsten Tage oder Stunden.', 'M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9z', 1, 1, ['weather']],
 ];
 export const cardType = (t) => CARD_TYPES.find((x) => x[0] === t) || CARD_TYPES[0];
 /** Symbole für eigene Ansichten. Muss zu app/settings.py (PAGE_ICONS) passen. */
@@ -191,14 +196,145 @@ function text(c) {
   return `${head(c)}<div class="ec-text">${html || '<span class="k">Leerer Text</span>'}</div>`;
 }
 
-const RENDER = { liste, kacheln, wert, anzeige, verlauf, tasten, kamera, text };
+// --- Thermostat ----------------------------------------------------------------------------------
+const HVAC_DE = { off: 'Aus', heat: 'Heizen', cool: 'Kühlen', auto: 'Auto', heat_cool: 'Heizen/Kühlen', dry: 'Trocknen', fan_only: 'Lüften' };
+function thermostat(c, S, ctx) {
+  const eid = c.entities[0];
+  if (!eid) return `${head(c)}${empty('Noch kein Thermostat')}`;
+  const e = entOf(S, eid);
+  if (!e) return `${head(c)}${empty('nicht verfügbar')}`;
+  const a = e.a || {}, lo = a.min_temp ?? 7, hi = a.max_temp ?? 30, step = a.target_temp_step || 0.5;
+  const soll = a.temperature, ist = a.current_temperature;
+  const f = soll != null ? Math.max(0, Math.min(1, (soll - lo) / (hi - lo))) : 0;
+  // Platz für die Knöpfe links und rechts (je 56 px) und für die Betriebsarten darunter
+  const S0 = Math.max(100, Math.min((ctx.w || 220) - 40 - 2 * 60, (ctx.h || 220) - (c.title ? 40 : 10) - 64));
+  const R = S0 / 2 - 12, cx = S0 / 2, cy = S0 / 2;
+  // Bogen von 135° bis 405° (270°), wie ein Drehregler
+  const ang = (t) => ((135 + 270 * t) * Math.PI) / 180;
+  const p = (t) => [cx + R * Math.cos(ang(t)), cy + R * Math.sin(ang(t))];
+  const arc = (t, col, w) => { const [x0, y0] = p(0), [x1, y1] = p(t); return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${R} ${R} 0 ${t > 2 / 3 ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke="${col}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`; };
+  const heating = a.hvac_action === 'heating', mode = e.s;
+  const col = mode === 'off' ? 'var(--mute)' : heating ? '#F5893B' : '#5AA9FF';
+  const [kx, ky] = p(f);
+  const modes = (a.hvac_modes || []).filter((m) => HVAC_DE[m]).slice(0, 4);
+  const set = (d) => (soll == null ? '' : `data-act="cact:${esc(eid)}" data-svc="set_temperature" data-val="${Math.max(lo, Math.min(hi, Math.round((soll + d) / step) * step))}"`);
+  return `${head(c, `<span class="k">${esc(STATE_DE[a.hvac_action] || HVAC_DE[mode] || mode)}</span>`)}
+<div class="ec-th"><button type="button" class="nav3d ec-rb" ${set(-step)} aria-label="Kälter">${svg('M5 12h14', 22)}</button><div class="ec-dial" style="width:${S0}px;height:${S0}px" data-act="ent:${esc(eid)}" role="button" tabindex="0" aria-label="${esc(nameOf(c, S, eid))}">
+<svg width="${S0}" height="${S0}" viewBox="0 0 ${S0} ${S0}" aria-hidden="true">${arc(1, 'var(--track)', 12)}${soll != null && mode !== 'off' ? arc(Math.max(0.01, f), col, 12) : ''}${soll != null ? `<circle cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="9" fill="#fff" stroke="${col}" stroke-width="3"/>` : ''}</svg>
+<div class="ec-dv"><b class="num" style="font-size:${Math.max(20, S0 / 4.2).toFixed(0)}px">${soll != null ? fmt(soll, 1) : '–'}<small>°C</small></b><span class="k">Ist ${ist != null ? `${fmt(ist, 1)} °C` : '–'}</span></div></div>
+<button type="button" class="nav3d ec-rb" ${set(step)} aria-label="Wärmer">${svg('M12 5v14M5 12h14', 22)}</button></div>
+${modes.length > 1 ? `<div class="ec-modes">${modes.map((m) => `<button type="button" class="nav3d es-chip${m === mode ? ' on' : ''}" data-act="cact:${esc(eid)}" data-svc="set_hvac_mode" data-val="${m}" aria-pressed="${m === mode}">${HVAC_DE[m]}</button>`).join('')}</div>` : ''}`;
+}
+
+// --- Licht und Rollo: Zeilen mit Schieber -----------------------------------------------------------
+function licht(c, S) {
+  const rows = c.entities.map((eid) => {
+    const e = entOf(S, eid), on = e?.s === 'on';
+    const pct = on && e?.a?.brightness != null ? Math.max(1, Math.round((e.a.brightness / 255) * 100)) : 0;
+    const dim = e?.a?.brightness != null;   // Helligkeit meldet HA nur bei dimmbaren Lichtern, die an sind
+    return `<div class="ec-sl${on ? ' on' : ''}"><button type="button" class="ec-i${on ? ' on' : ''}" data-act="ctog:${esc(eid)}" aria-label="${esc(nameOf(c, S, eid))} schalten" style="border:0;cursor:pointer">${ico('bulb', 18)}</button>
+<div class="ec-slb"><div class="ec-sln"><b data-act="ent:${esc(eid)}" role="button" tabindex="0">${esc(nameOf(c, S, eid))}</b><span class="k">${on ? (pct ? `${pct} %` : 'an') : e ? 'aus' : 'nicht verfügbar'}</span></div>
+${dim ? `<input type="range" min="1" max="100" value="${pct || 1}" data-cset="${esc(eid)}" data-svc="turn_on" aria-label="Helligkeit ${esc(nameOf(c, S, eid))}" class="ec-range" style="--p:${pct}%">` : ''}</div></div>`;
+  }).join('');
+  return `${head(c)}<div class="ec-list">${rows || empty('Noch keine Lichter')}</div>`;
+}
+
+function rollo(c, S) {
+  const rows = c.entities.map((eid) => {
+    const e = entOf(S, eid), pos = e?.a?.current_position;
+    const b = (svc, d, label) => `<button type="button" class="nav3d ec-rb sm" data-act="cact:${esc(eid)}" data-svc="${svc}" aria-label="${label}">${svg(d, 16)}</button>`;
+    return `<div class="ec-sl"><span class="ec-i">${ico('blind', 18)}</span>
+<div class="ec-slb"><div class="ec-sln"><b data-act="ent:${esc(eid)}" role="button" tabindex="0">${esc(nameOf(c, S, eid))}</b><span class="k">${esc(stateText(S, eid))}</span></div>
+${pos != null ? `<input type="range" min="0" max="100" value="${pos}" data-cset="${esc(eid)}" data-svc="set_cover_position" aria-label="Position ${esc(nameOf(c, S, eid))}" class="ec-range" style="--p:${pos}%">` : ''}</div>
+<span class="ec-rbs">${b('open_cover', 'M6 15l6-6 6 6', 'Auf')}${b('stop_cover', 'M7 7h10v10H7z', 'Stopp')}${b('close_cover', 'M6 9l6 6 6-6', 'Zu')}</span></div>`;
+  }).join('');
+  return `${head(c)}<div class="ec-list">${rows || empty('Noch keine Rollos')}</div>`;
+}
+
+// --- Medienplayer --------------------------------------------------------------------------------
+function medien(c, S, ctx, ui) {
+  const eid = c.entities[0];
+  if (!eid) return `${head(c)}${empty('Noch kein Medienplayer')}`;
+  const e = entOf(S, eid);
+  if (!e) return `${head(c)}${empty('nicht verfügbar')}`;
+  const a = e.a || {}, playing = e.s === 'playing';
+  const pic = a.entity_picture ? `<img class="ec-cover" src="${esc(ui.api(`api/entity/picture?id=${encodeURIComponent(eid)}&v=${encodeURIComponent(a.entity_picture.slice(-24))}`))}" alt="" loading="lazy">` : `<span class="ec-cover ec-nocover">${ico('speaker', 34)}</span>`;
+  const b = (svc, d, label, big = false) => `<button type="button" class="nav3d ec-rb${big ? ' big' : ''}" data-act="cact:${esc(eid)}" data-svc="${svc}" aria-label="${label}">${svg(d, big ? 26 : 20)}</button>`;
+  const vol = a.volume_level != null ? Math.round(a.volume_level * 100) : null;
+  const wide = (ctx.w || 300) > 420;
+  return `${head(c, `<span class="k">${esc(STATE_DE[e.s] || e.s)}</span>`)}
+<div class="ec-mp${wide ? ' wide' : ''}">${pic}<div class="ec-mpi"><b data-act="ent:${esc(eid)}" role="button" tabindex="0">${esc(a.media_title || nameOf(c, S, eid))}</b><span class="k">${esc([a.media_artist, a.media_album_name].filter(Boolean).join(' · ') || (a.source || ''))}</span>
+<div class="ec-mpb">${b('media_previous_track', 'M19 20L9 12l10-8zM5 19V5', 'Zurück')}${b('media_play_pause', playing ? 'M8 5h3v14H8zM13 5h3v14h-3z' : 'M7 4l13 8-13 8z', playing ? 'Pause' : 'Abspielen', true)}${b('media_next_track', 'M5 4l10 8-10 8zM19 5v14', 'Weiter')}</div>
+${vol != null ? `<div class="ec-vol"><button type="button" class="ec-i" data-act="cact:${esc(eid)}" data-svc="volume_mute" data-val="${a.is_volume_muted ? 'false' : 'true'}" aria-label="${a.is_volume_muted ? 'Ton an' : 'Stumm'}" style="border:0;cursor:pointer">${ico(a.is_volume_muted ? 'mute' : 'vol', 16)}</button><input type="range" min="0" max="100" value="${vol}" data-cset="${esc(eid)}" data-svc="volume_set" data-scale="0.01" aria-label="Lautstärke" class="ec-range" style="--p:${vol}%"></div>` : ''}
+</div></div>`;
+}
+
+// --- Wetter ----------------------------------------------------------------------------------------
+const WX = {
+  'clear-night': ['klar', 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'], sunny: ['sonnig', 'M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8'],
+  partlycloudy: ['teils bewölkt', 'M12 2v2M5 5l1.4 1.4M2 12h2M9 8a4 4 0 0 1 6.5 1.5M17.5 20H9a5 5 0 1 1 4.6-7h1.9a3.5 3.5 0 1 1 0 7z'], cloudy: ['bewölkt', 'M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9z'],
+  rainy: ['Regen', 'M16 13v8M8 13v8M12 15v8M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3'], pouring: ['Starkregen', 'M16 13v8M8 13v8M12 15v8M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3'],
+  snowy: ['Schnee', 'M20 17.6A5 5 0 0 0 18 8h-1.3A8 8 0 1 0 4 16.3M8 16h.01M8 20h.01M12 18h.01M12 22h.01M16 16h.01M16 20h.01'], 'snowy-rainy': ['Schneeregen', 'M20 17.6A5 5 0 0 0 18 8h-1.3A8 8 0 1 0 4 16.3M8 16v4M12 18h.01M16 16v4'],
+  fog: ['Nebel', 'M4 14h16M4 18h16M6 10h12'], lightning: ['Gewitter', 'M19 16.9A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3M13 11l-4 6h6l-4 6'], 'lightning-rainy': ['Gewitter', 'M19 16.9A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3M13 11l-4 6h6l-4 6'],
+  windy: ['windig', 'M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7'], 'windy-variant': ['windig', 'M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7'], hail: ['Hagel', 'M20 17.6A5 5 0 0 0 18 8h-1.3A8 8 0 1 0 4 16.3M8 16h.01M12 18h.01M16 16h.01'], exceptional: ['Unwetter', 'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'],
+};
+const fc = new Map();
+function loadFc(api, eid, kind) {
+  const key = `${eid}|${kind}`, h = fc.get(key);
+  if (h && (h.busy || Date.now() - h.at < 10 * 60e3)) return h;
+  fc.set(key, { ...(h || {}), busy: true, at: Date.now() });
+  fetch(api(`api/weather?id=${encodeURIComponent(eid)}&type=${kind}`)).then((r) => r.json().then((j) => ({ ok: r.ok, j })))
+    .then(({ ok, j }) => { fc.set(key, { at: Date.now(), data: ok ? j.forecast : null, err: ok ? '' : j.detail || 'Fehler' }); drawHook(); })
+    .catch((e) => { fc.set(key, { at: Date.now(), err: String(e.message || e) }); drawHook(); });
+  return fc.get(key);
+}
+function wetter(c, S, ctx, ui) {
+  const eid = c.entities[0];
+  if (!eid) return `${head(c)}${empty('Noch kein Wetter')}`;
+  const e = entOf(S, eid);
+  if (!e) return `${head(c)}${empty('nicht verfügbar')}`;
+  const a = e.a || {}, [txt, icon] = WX[e.s] || [e.s, WX.cloudy[1]];
+  const kind = c.opts?.fc || 'daily';
+  const h = loadFc(ui.api, eid, kind);
+  const n = Math.max(3, Math.min(8, Math.floor((ctx.w || 300) / 70)));
+  const items = (h.data || []).slice(0, n).map((f) => {
+    const d = new Date(f.datetime);
+    const lab = kind === 'hourly' ? `${String(d.getHours()).padStart(2, '0')}:00` : d.toLocaleDateString('de-DE', { weekday: 'short' });
+    const [, ic] = WX[f.condition] || [f.condition, WX.cloudy[1]];
+    return `<div class="ec-fc"><span class="k">${esc(lab)}</span>${svg(ic, 24)}<b>${f.temperature != null ? `${fmt(f.temperature, 0)}°` : '–'}</b>${f.templow != null ? `<span class="k">${fmt(f.templow, 0)}°</span>` : f.precipitation_probability != null ? `<span class="k">${fmt(f.precipitation_probability, 0)} %</span>` : ''}</div>`;
+  }).join('');
+  return `${head(c)}<div class="ec-wx" data-act="ent:${esc(eid)}" role="button" tabindex="0"><span class="ec-wxi">${svg(icon, 54)}</span><div><b class="num" style="font-size:42px">${a.temperature != null ? fmt(a.temperature, 1) : '–'}<small> ${esc(a.temperature_unit || '°C')}</small></b><span class="k">${esc(txt)}${a.humidity != null ? ` · ${fmt(a.humidity, 0)} % Feuchte` : ''}${a.wind_speed != null ? ` · Wind ${fmt(a.wind_speed, 0)} ${esc(a.wind_speed_unit || 'km/h')}` : ''}</span></div></div>
+<div class="ec-fcs">${items || (h.err ? `<span class="k">${esc(h.err)}</span>` : '<span class="k">Vorhersage lädt …</span>')}</div>`;
+}
+
+const RENDER = { liste, kacheln, wert, anzeige, verlauf, tasten, kamera, text, thermostat, licht, rollo, medien, wetter };
+
+// --- Bedingungen -------------------------------------------------------------------------------
+export const COND_OPS = [['is', 'ist'], ['not', 'ist nicht'], ['above', 'über'], ['below', 'unter']];
+/** Treffen alle Bedingungen zu? Ohne Bedingungen: ja. Unbekannter Zustand: nein. */
+export function condOk(c, S) {
+  return (c.opts?.cond || []).every((q) => {
+    const s = S.custom?.[q.e]?.s;
+    if (s == null) return false;
+    if (q.op === 'is' || q.op === 'not') {
+      const hit = String(s).toLowerCase() === String(q.v).trim().toLowerCase();
+      return q.op === 'is' ? hit : !hit;
+    }
+    const n = Number(s), v = Number(String(q.v).replace(',', '.'));
+    return Number.isFinite(n) && Number.isFinite(v) && (q.op === 'above' ? n > v : n < v);
+  });
+}
 
 /** Karte c-xxxxxx zeichnen. Gelöschte Karten liefern nichts (die Karte entfällt). */
 export function customCardHtml(id, S, ctx, ui) {
   const c = cards[id];
   if (!c) return '';
+  // Bedingte Karte: fehlt, solange die Bedingung nicht zutrifft; beim Bearbeiten blass mit Hinweis, damit man sie findet
+  const ok = condOk(c, S || {});
+  if (!ok && !ctx?.editing) return '';
   const body = (RENDER[c.type] || liste)({ ...c, entities: c.entities || [], opts: c.opts || {} }, S || {}, ctx || {}, ui);
-  return `<section class="card ec ec-${esc(c.type)}" style="flex:1 1 0;min-height:0;min-width:0;display:flex;flex-direction:column;gap:10px">${body}</section>`;
+  const tag = c.opts?.cond?.length ? `<span class="ec-cond${ok ? ' ok' : ''}">${svg('M3 6h18M7 12h10M10 18h4', 13)}${ok ? 'Bedingung erfüllt' : 'Gerade ausgeblendet'}</span>` : '';
+  return `<section class="card ec ec-${esc(c.type)}${ok ? '' : ' ec-off'}" style="flex:1 1 0;min-height:0;min-width:0;display:flex;flex-direction:column;gap:10px">${ctx?.editing ? tag : ''}${body}</section>`;
 }
 
 /** Aktion für Schalter und Tasten: passender Dienst je Art. */

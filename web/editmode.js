@@ -194,7 +194,7 @@ function fits(c, cols, rows, ignore) {
 }
 
 /** Startgröße neuer eigener Karten je Typ (grobe Zellen, Tablet). Zu groß ist kein Problem: freeSpot verkleinert schrittweise. */
-const CUSTOM_SIZE = { liste: [4, 4], kacheln: [6, 3], wert: [3, 2], anzeige: [3, 3], verlauf: [6, 3], tasten: [6, 2], kamera: [5, 4], text: [4, 2] };
+const CUSTOM_SIZE = { liste: [4, 4], kacheln: [6, 3], wert: [3, 2], anzeige: [3, 3], verlauf: [6, 3], tasten: [6, 2], kamera: [5, 4], text: [4, 2], thermostat: [3, 4], licht: [4, 3], rollo: [5, 3], medien: [5, 3], wetter: [5, 3] };
 function customSize(id) {
   const [w, h] = CUSTOM_SIZE[customCards()[id]?.type] || [4, 3];
   return { w: w * SUB, h: h * SUB };
@@ -363,7 +363,13 @@ function action(op, v) {
     return;
   }
   if (op === 'cedit') {
-    openCardEditor(ui, draw, { id: v, onDeleted: (id) => {
+    openCardEditor(ui, draw, { id: v, onSaved: (id, fresh) => {
+      if (!fresh) return;   // Duplikat: auf den nächsten freien Platz dieser Seite
+      const spot = freeSpot(id);
+      if (spot) change(() => { EM.draft.push(spot); });
+      else EM.msg = { ok: false, text: 'Kopie angelegt, aber kein freier Platz: im Fach „+ Karte“ einblenden' };
+      draw();
+    }, onDeleted: (id) => {
       const i = EM.draft.findIndex((c) => c.id === id);
       if (i >= 0) { EM.draft.splice(i, 1); EM.saved = JSON.stringify(JSON.parse(EM.saved).filter((c) => c.id !== id)); }
       draw();
