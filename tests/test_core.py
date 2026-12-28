@@ -488,7 +488,7 @@ def test_layout_validierung():
     bad([c("fahrzeug", 1, 1, 17, 2)], profile="phone")                  # Handy hat 16 feine Spalten
     # feines Raster erlaubt Schritte unterhalb der früheren Zelle
     assert validate({"display": {"layout": {"tablet": {"auto": [c("fahrzeug", 3, 2, 7, 5)]}}}})["display"]["layout"]["tablet"]["auto"][0]["x"] == 3
-    bad([], page="seite-x")
+    bad([], page="unbekannt-x")
     bad([c("fahrzeug", 1, 1, 2, 2)], profile="desktop")
 
 def test_flow_validierung():
@@ -1641,3 +1641,32 @@ def test_energie_statistik_monate():
     assert jun["house"] == 630 and jun["autarky"] == 87 and jun["self_use"] == 61 and jun["cost"] == 25.5
     assert es.year_sum(months, 2025)["autarky"] == 83
     assert es.year_sum(months, 2025, upto_month=5) == {}
+
+
+def test_eigene_karten_und_ansichten(tmp_path):
+    from app.settings import Settings, validate
+
+    card = {"type": "liste", "title": "Garten", "entities": ["switch.pumpe", "sensor.boden", "switch.pumpe"], "opts": {"names": {"switch.pumpe": "Pumpe"}}}
+    got = validate({"display": {"cards": {"c-abc123": card}}})["display"]["cards"]["c-abc123"]
+    assert got["entities"] == ["switch.pumpe", "sensor.boden"]   # doppelte raus
+    for wrong in ({"type": "unbekannt"}, {"type": "liste", "entities": ["kein id"]}, {"type": "liste", "opts": {"x": 1}}):
+        with pytest.raises(ValueError):
+            validate({"display": {"cards": {"c-abc123": wrong}}})
+    with pytest.raises(ValueError):
+        validate({"display": {"cards": {"karte1": card}}})
+    # Eigene Karten auf bestehenden und eigenen Seiten, eigene Ansicht als Badge
+    lay = {"tablet": {"start": [{"id": "uhr", "x": 1, "y": 1, "w": 8, "h": 4}, {"id": "c-abc123", "x": 9, "y": 1, "w": 8, "h": 4}],
+                      "seite-garten": [{"id": "c-abc123", "x": 1, "y": 1, "w": 16, "h": 8}]}}
+    assert validate({"display": {"layout": lay}})["display"]["layout"] == lay
+    with pytest.raises(ValueError):
+        validate({"display": {"layout": {"tablet": {"seite-garten": [{"id": "uhr", "x": 1, "y": 1, "w": 4, "h": 4}]}}}})
+    assert validate({"display": {"pages": [{"slug": "garten", "name": " Garten ", "icon": "tree"}]}})["display"]["pages"][0]["name"] == "Garten"
+    with pytest.raises(ValueError):
+        validate({"display": {"pages": [{"slug": "Garten!", "name": "x"}]}})
+    assert validate({"display": {"inner": {"start.raeume": [{"id": "p-garten", "x": 1, "y": 1, "w": 6, "h": 12}]}}})
+    # Anlegen, dann löschen mit null; überlebt das Neuladen der Datei
+    s = Settings(tmp_path)
+    s.update({"display": {"cards": {"c-abc123": card, "c-def456": {"type": "text", "opts": {"text": "Hallo"}}}}})
+    out = s.update({"display": {"cards": {"c-abc123": None}}})
+    assert list(out["display"]["cards"]) == ["c-def456"]
+    assert list(Settings(tmp_path).get()["display"]["cards"]) == ["c-def456"]

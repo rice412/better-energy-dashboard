@@ -41,6 +41,7 @@ def snapshot() -> dict:
     data["ww_auto"] = {**cfg["ww_auto"], **ww.status()}
     data["wallbox"]["limit_a"] = wb_limit.update(data)
     data["home"] = home.build(ha.states, registry, cfg, plan.events)
+    data["custom"] = entity.custom_states(ha.states, registry, cfg) if registry.ready else {}
     if data["home"] is not None:
         data["home"]["sun_blinds"] = {**cfg["sun_blinds"], **sunblinds.status()}
     return data
@@ -230,6 +231,14 @@ async def get_camera_stream(request: Request, entity: str = "") -> StreamingResp
 
     return StreamingResponse(gen(), media_type=resp.headers.get("Content-Type", "multipart/x-mixed-replace"),
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+@app.get("/api/entities")
+async def get_all_entities() -> dict:
+    """Auswahl für eigene Karten: alle Entitäten außer den ausgeschlossenen."""
+    if not registry.ready:
+        raise HTTPException(503, "Home Assistant ist noch nicht geladen")
+    return {"entities": entity.all_entities(ha.states, registry)}
 
 
 @app.get("/api/entity")

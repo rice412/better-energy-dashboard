@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.52.0
+
+- Eigene Karten wie in Home Assistant: Im Bearbeitungsmodus öffnet „+ Karte“ jetzt auch „Neue Karte anlegen“. Zur Wahl stehen acht Kartentypen: Entitäten (Liste mit Schaltern), Kacheln, Großer Wert, Anzeige (Halbkreis mit Minimum und Maximum), Verlauf (bis zu sechs Sensoren über 24 Stunden, 7 oder 30 Tage), Schaltflächen, Kamera und Text.
+- Entitäten wählst du in einer Suche über alle Entitäten von Home Assistant, nach Name, Bereich oder ID, mit Filter nach Art. Gewählte Entitäten lassen sich sortieren und bekommen auf Wunsch einen eigenen Namen. Entitäten mit dem Label „no_dboard“ bleiben verborgen.
+- Eigene Karten lassen sich auf jeder Seite einsetzen, auch auf mehreren. Auf der Karte führt „Bearbeiten“ zurück in den Editor, dort lässt sie sich auch löschen. Schalter und Tasten schalten direkt, ein Tipp auf eine Entität öffnet ihre Details wie überall im Dashboard.
+- Eigene Ansichten: In den Einstellungen unter „Layout“ legst du neue Ansichten mit Name und Symbol an. Jede bekommt ein Badge in der Raumleiste und eine eigene Seite, die du mit eigenen Karten füllst. Eine leere Ansicht bietet gleich „Karte hinzufügen“ an.
+- Am Smartphone übernimmt „Vom Tablet“ im Bearbeitungsmodus die Tablet-Anordnung der Seite als Ausgangspunkt: Karten untereinander, schmale Karten paarweise nebeneinander. Gespeichert wird mit „Fertig“.
+
 ## 0.51.0
 
 - Der Ruhemodus lässt sich gestalten. In den Einstellungen unter „Dieses Gerät“ führt „Ruhemodus gestalten“ zu einer Vorschau. „Anordnen und Elemente wählen“ öffnet dort den gewohnten Bearbeitungsmodus: Elemente verschieben, in der Größe ändern, tauschen und ausblenden. Die Schrift passt sich der Größe an.

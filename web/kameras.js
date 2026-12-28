@@ -18,7 +18,7 @@ const snapUrl = (e) => api(`api/camera/snapshot?entity=${encodeURIComponent(e)}&
 
 /** Livebild-Element. Sofort ein Standbild als Platzhalter, darüber das Video per WebRTC.
  *  Kann die Kamera kein WebRTC oder kommt nach RTC_WAIT_MS kein Bild, folgt ein Strom aus Einzelbildern. */
-function videoHtml(entity, cls = '') {
+export function videoHtml(entity, cls = '') {
   return `<div class="cam-pair" data-ent="${esc(entity)}"><img class="cam-img cam-snap ${cls}" src="${esc(snapUrl(entity))}" alt="" aria-hidden="true" draggable="false">`
     + `<video class="cam-img cam-live wait ${cls}" muted autoplay playsinline disablepictureinpicture aria-label="Livebild"></video></div>`;
 }
@@ -26,7 +26,7 @@ function videoHtml(entity, cls = '') {
 const RTC_WAIT_MS = 8000;
 const sessions = new Set();   // laufende WebRTC-Verbindungen, werden beendet, sobald ihr Bild verschwindet
 
-function watch(root) {
+export function watch(root) {
   root.querySelectorAll('.cam-pair[data-ent]').forEach((pair) => {
     if (pair.dataset.watch) return;
     pair.dataset.watch = '1';
