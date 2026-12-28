@@ -44,7 +44,7 @@ STATES = {s["entity_id"]: s for s in [
     _st("sensor.foxess_modbus_adapter_battery_charge", 0.9, "kW"),
     _st("sensor.foxess_modbus_adapter_battery_discharge", 0, "kW"),
     _st("sensor.boiler_hpcurrpower", 1247, "W"),
-    _st("sensor.keba_modbus_ladeleistung", "unknown", "kW"),
+    _st("sensor.keba_modbus_ladeleistung", "0.0", "kW"),
     _st("sensor.foxess_modbus_adapter_battery_soc", 46, "%"),
     _st("sensor.foxess_modbus_adapter_battery_soh", 94, "%"),
     _st("sensor.foxess_modbus_adapter_bms_kwh_remaining", 8.19, "kWh"),

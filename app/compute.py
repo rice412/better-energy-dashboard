@@ -70,6 +70,19 @@ def text(states: dict, spec: Any) -> str | None:
     return None
 
 
+def offline_since(states: dict, spec: Any) -> str | None:
+    """Seit wann ein Gerät nicht antwortet: last_changed, wenn alle Entitäten unknown/unavailable sind oder fehlen.
+    Ohne konfigurierte Entität None, denn dann gibt es nichts, das ausfallen könnte."""
+    ids = _ids(spec)
+    if not ids:
+        return None
+    sts = [states.get(i) for i in ids]
+    if any(st and str(st.get("state")) not in ("unknown", "unavailable", "") for st in sts):
+        return None
+    times = [str(st.get("last_changed") or "") for st in sts if st]
+    return max(times) if any(times) else ""
+
+
 def flag(states: dict, spec: Any) -> bool | None:
     s = text(states, spec)
     if s is None:
@@ -353,6 +366,8 @@ def build(states: dict, cfg: dict, connected: bool) -> dict:
             "total_kwh": rnd(energy_kwh(states, e["wallbox_total_energy"]), 1),
             "max_current": rnd(number(states, e["wallbox_max_current"]), 1),
             "auto_on": flag(states, e["wallbox_automation"]),
+            # Leistungssensor der Wallbox liefert nichts: Verbindung (z. B. Modbus) weg, Lastmanagement wirkungslos
+            "offline_since": offline_since(states, e["wallbox_power"]) if connected else None,
         },
         "car": {
             **{k: cfg["car"][k] for k in ("name", "battery_kwh", "target_soc", "ready_by")},
