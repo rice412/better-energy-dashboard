@@ -6,6 +6,7 @@ import { AX, axisOf, gridHtml, chip, tipHtml, tipRow } from './charts.js';
 import { controlHtml, controlNote, controlModal } from './steuerung.js';
 import { wwHtml } from './wwauto.js';
 import { modiHtml } from './wwmodi.js';
+import { zMin, zNum } from './ziel.js';
 
 const HEAT = '#FF7A59', WARM = '#5AA9FF', AUX = '#F5B73B', COP = '#3DD68C', FLOW = '#FFB300', OUT = '#64B5F6', RET = '#C084FC';
 const pad = (n) => String(n).padStart(2, '0');
@@ -103,7 +104,7 @@ function chart24(D, U) {
 <div style="position:relative;height:12px;margin:0 34px 0 ${AX}px">${ticks}</div>`;
 }
 
-const tile = (k, v, s = '', sn = '') => `<div class="tile"${sn}><span class="k">${k}</span><span class="num" style="font-size:16px;white-space:nowrap">${v}</span><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s || '&nbsp;'}</span></div>`;
+const tile = (k, v, s = '', sn = '', z = null) => `<div class="tile"${sn}><span class="k">${k}</span><span ${zNum(z)} style="font-size:16px;white-space:nowrap">${v}</span><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s || '&nbsp;'}</span></div>`;
 
 function pill(H) {
   const running = (H.power || 0) > 50;
@@ -136,7 +137,7 @@ ${unitFigure(H, U.hpPhoto)}
     vorlauf: tile('Vorlauf', deg(H.flow_temp), 'Heizkreis', snAttr(sensorKeys(S, 'heatpump_flow_temp', 'heatpump_return_temp'), 'Vorlauf und Rücklauf')),
     ruecklauf: tile('Rücklauf', deg(H.return_temp), 'Heizkreis', snAttr(sensorKeys(S, 'heatpump_return_temp', 'heatpump_flow_temp'), 'Rücklauf und Vorlauf')),
     aussen: tile('Außentemperatur', deg(H.outdoor_temp), '', snAttr(sensorKeys(S, 'outdoor_temp'), 'Außentemperatur')),
-    ww: tile('Warmwasser', deg(H.ww_temp), H.ww_setpoint != null ? `Soll ${fmt(H.ww_setpoint, 0)} °C${H.ww_charging ? ' · lädt' : ''}` : '', snAttr(sensorKeys(S, 'heatpump_ww_temp', 'heatpump_ww_temp_internal'), 'Warmwasser')),
+    ww: tile('Warmwasser', deg(H.ww_temp), H.ww_setpoint != null ? `Soll ${fmt(H.ww_setpoint, 0)} °C${H.ww_charging ? ' · lädt' : ''}` : '', snAttr(sensorKeys(S, 'heatpump_ww_temp', 'heatpump_ww_temp_internal'), 'Warmwasser'), zMin(H.ww_temp, H.ww_setpoint)),
     heiz: tile('Heizbetrieb', H.heating_active == null ? '–' : H.heating_active ? 'aktiv' : 'aus', H.silent ? `Silentmodus ${esc(H.silent)}` : ''),
     zusatz: tile('Zusatzheizer', H.aux ? esc(H.aux) : '–', ''),
     fehler: err,

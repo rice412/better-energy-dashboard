@@ -5,6 +5,7 @@
 import { esc, fmt } from './util.js';
 import { ico } from './start.js';
 import { videoHtml } from './kameras.js';
+import { climateState, zNum } from './ziel.js';
 
 let cards = {}, pages = [];
 export function setCustom(d = {}) {
@@ -221,7 +222,7 @@ function thermostat(c, S, ctx) {
   return `${head(c, `<span class="k">${esc(STATE_DE[a.hvac_action] || HVAC_DE[mode] || mode)}</span>`)}
 <div class="ec-th"><button type="button" class="nav3d ec-rb" ${set(-step)} aria-label="Kälter">${svg('M5 12h14', 22)}</button><div class="ec-dial" style="width:${S0}px;height:${S0}px" data-act="ent:${esc(eid)}" role="button" tabindex="0" aria-label="${esc(nameOf(c, S, eid))}">
 <svg width="${S0}" height="${S0}" viewBox="0 0 ${S0} ${S0}" aria-hidden="true">${arc(1, 'var(--track)', 12)}${soll != null && mode !== 'off' ? arc(Math.max(0.01, f), col, 12) : ''}${soll != null ? `<circle cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="9" fill="#fff" stroke="${col}" stroke-width="3"/>` : ''}</svg>
-<div class="ec-dv"><b class="num" style="font-size:${Math.max(20, S0 / 4.2).toFixed(0)}px">${soll != null ? fmt(soll, 1) : '–'}<small>°C</small></b><span class="k">Ist ${ist != null ? `${fmt(ist, 1)} °C` : '–'}</span></div></div>
+<div class="ec-dv"><b ${zNum(climateState(mode, ist, soll))} style="font-size:${Math.max(20, S0 / 4.2).toFixed(0)}px">${soll != null ? fmt(soll, 1) : '–'}<small>°C</small></b><span class="k">Ist ${ist != null ? `${fmt(ist, 1)} °C` : '–'}</span></div></div>
 <button type="button" class="nav3d ec-rb" ${set(step)} aria-label="Wärmer">${svg('M12 5v14M5 12h14', 22)}</button></div>
 ${modes.length > 1 ? `<div class="ec-modes">${modes.map((m) => `<button type="button" class="nav3d es-chip${m === mode ? ' on' : ''}" data-act="cact:${esc(eid)}" data-svc="set_hvac_mode" data-val="${m}" aria-pressed="${m === mode}">${HVAC_DE[m]}</button>`).join('')}</div>` : ''}`;
 }

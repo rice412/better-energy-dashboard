@@ -4,6 +4,7 @@ import { gearButton, openLabels } from './labels.js';
 import { openSensor } from './sensor.js';
 import { openLicht } from './licht.js';
 import { openRollo } from './rollo.js';
+import { climateState, zCls, zTitle } from './ziel.js';
 
 // Popup für jede Entität im Dashboard, angelehnt an den Dialog in Home Assistant:
 // Zustand, passende Bedienung je Art, Verlauf, Aktivität (Logbuch), Attribute und das Zahnrad für die Labels.
@@ -235,6 +236,7 @@ function dialHtml(x) {
   const act = a.hvac_action, heating = act === 'heating' || act === 'preheating', cooling = act === 'cooling';
   const color = off ? 'var(--mute2)' : cooling ? '#4FA3FF' : heating ? '#FF7A3D' : '#F5A24B';
   const cur = a.current_temperature != null ? Number(a.current_temperature) : null;
+  const z = climateState(x.state, cur, t);
   const [kx, ky] = polar(angleOf(t, r));
   const [cx, cy] = cur != null ? polar(angleOf(cur, r)) : [0, 0];
   const status = off ? 'Aus' : ACTION[act] || STATES[x.state] || '';
@@ -246,7 +248,7 @@ function dialHtml(x) {
 ${cur != null ? `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5" class="en-dcur"/>` : ''}
 <circle cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="14" class="en-dknob"/>
 </svg>
-<div class="en-dmid"><span class="en-dstat">${heating && !off ? svg(MODE_ICON.heat, 14) : ''}${esc(status)}</span><b class="num en-dt">${fmt(t, 1)}<span>°C</span></b><span class="k">${cur != null ? `Aktuell ${fmt(cur, 1)} °C` : ''}${hum}</span></div>
+<div class="en-dmid"><span class="en-dstat">${heating && !off ? svg(MODE_ICON.heat, 14) : ''}${esc(status)}</span><b class="num en-dt${zCls(z)}"${zTitle(z)}>${fmt(t, 1)}<span>°C</span></b><span class="k">${cur != null ? `Aktuell ${fmt(cur, 1)} °C` : ''}${hum}</span></div>
 <button class="nav3d en-dbtn minus" data-en="dialstep" data-dir="-1" aria-label="Solltemperatur senken"${t <= r.lo ? ' disabled' : ''}>−</button>
 <button class="nav3d en-dbtn plus" data-en="dialstep" data-dir="1" aria-label="Solltemperatur erhöhen"${t >= r.hi ? ' disabled' : ''}>+</button></div>`;
 }

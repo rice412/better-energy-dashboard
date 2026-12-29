@@ -1,6 +1,7 @@
 import { layoutFor, gridHtml } from './layout.js';
 import { esc, fmt } from './util.js';
 import { innerGrid } from './inner.js';
+import { hpState, zCls, zTitle } from './ziel.js';
 
 // Anordnung und deutsche Beschriftung der Regler. Welche Regler es überhaupt gibt,
 // bestimmt die Freigabeliste heatpump_controls in settings.yaml.
@@ -100,8 +101,8 @@ const stale = (c) => {
   return ` · Stand ${pad(d.getHours())}:${pad(d.getMinutes())}${Date.now() - c.upd * 1000 > 20 * 3600 * 1000 ? ' (' + pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.)' : ''}`;
 };
 
-/** Eine Zeile mit Regler. over = { label, hint } ersetzt die Standardtexte. */
-export function row(c, U, locked, over = {}) {
+/** Eine Zeile mit Regler. over = { label, hint } ersetzt die Standardtexte. H = Messwerte der Wärmepumpe für die Farbe. */
+export function row(c, U, locked, over = {}, H = {}) {
   const nm = over.label ?? name(c);
   const hn = (over.hint ?? hint(c)) + stale(c);
   const busy = U.ctlBusy === c.id;
@@ -115,10 +116,12 @@ export function row(c, U, locked, over = {}) {
     const draft = U.drafts[c.id];
     const shown = draft != null ? draft : cur;
     const changed = draft != null && draft !== cur;
+    // Ein noch nicht gesetzter Wert bleibt in der Akzentfarbe, sonst sähe er schon übernommen aus
+    const z = changed ? null : hpState(H, c.id, cur, (H.controls || []).some((x) => x.id === 'switch.boiler_wwonetime' && x.state === 'on'));
     const sb = 'justify-content:center;padding:0;border-radius:10px;width:36px;height:36px;font-size:20px;color:var(--text)';
     ctl = `<div style="display:flex;align-items:center;gap:6px;flex:none">
 <button type="button" class="nav3d" data-act="ctl:step" data-id="${c.id}" data-dir="-1" ${dis} aria-label="weniger" style="${sb}">−</button>
-<span class="num" style="min-width:64px;text-align:center;font-size:16px;color:${changed ? 'var(--accent)' : 'var(--text)'}">${valueText(c, shown)}</span>
+<span class="num${zCls(z)}"${zTitle(z)} style="min-width:64px;text-align:center;font-size:16px${changed ? ';color:var(--accent)' : ''}">${valueText(c, shown)}</span>
 <button type="button" class="nav3d" data-act="ctl:step" data-id="${c.id}" data-dir="1" ${dis} aria-label="mehr" style="${sb}">+</button>
 ${changed ? `<button type="button" class="nav3d" aria-pressed="true" data-act="ctl:apply" data-id="${c.id}" ${dis} style="justify-content:center;border-radius:10px;height:36px;padding:0 12px;font-size:12px">Setzen</button><button type="button" data-act="ctl:reset" data-id="${c.id}" aria-label="Verwerfen" style="${btn};height:36px;width:26px;padding:0;background:transparent;color:var(--mute)">×</button>` : ''}
 </div>`;
@@ -148,9 +151,9 @@ export function controlHtml(S, U, profile = 'tablet') {
   GROUPS.forEach(([title, ids], gi) => {
     const parts = { kopf: `<span class="lbl" style="margin-bottom:4px">${title}</span>${gi === 0 ? banner : ''}` };
     let any = false;
-    ids.forEach((id, i) => { if (byId[id]) { parts[`z${i}`] = row(byId[id], U, locked); any = true; } });
+    ids.forEach((id, i) => { if (byId[id]) { parts[`z${i}`] = row(byId[id], U, locked, {}, S.hp); any = true; } });
     let more = '';
-    if (gi === GROUPS.length - 1 && extra.length) { more = `<span class="lbl" style="margin:8px 0 4px">Weitere</span>${extra.map((c) => row(c, U, locked)).join('')}`; parts.weitere = more; }
+    if (gi === GROUPS.length - 1 && extra.length) { more = `<span class="lbl" style="margin:8px 0 4px">Weitere</span>${extra.map((c) => row(c, U, locked, {}, S.hp)).join('')}`; parts.weitere = more; }
     const empty = gi === 0 && !list.length ? '<span style="color:var(--mute);font-size:14px;padding:12px 0">Keine Regler gefunden. Prüfe die Liste heatpump_controls in settings.yaml.</span>' : '';
     if (!any && !more && !empty) return;
     cards[`g${gi}`] = (ctx) => {
