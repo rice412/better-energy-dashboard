@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.59.0
+
+- Die Seite „Energie“ hat einen neuen Reiter **Steuerung** mit drei Karten: **Preis-Arbitrage** (Status, Automation, Batterie halten, Preisspread, Netzladung, Batteriegröße, Min SoC und geschätzter Hausverbrauch), **Batterie (FoxESS)** (Betriebsart, Min SoC am Netz, Zwangsladen und -entladen, Lade- und Entladestrom, Max SoC) und **Lastmanagement** (Hauptschalter, dynamisches Wallbox-Laden, Sofortladen, Netz-Limit und alle Ladeeinstellungen).
+- Folgenreiche Änderungen fragen vorher nach, etwa die Betriebsart, das Netz-Limit oder das Ausschalten einer Automation. Mit `system.control_enabled: false` werden die Werte nur angezeigt.
+- Die Karten lassen sich wie gewohnt im Layout-Editor anordnen. Abweichende Entitäten trägst du in der `settings.yaml` unter `entities` ein (Schlüssel `ectl_…` und `einfo_…`).
+
 ## 0.58.1
 
 - Der Hinweis unter der Ladevorschau nennt das Tibber-Bestpreisfenster nicht mehr, weil es beim Laden nicht mehr zählt. Zusätzlich zur Vorschau kommt nur noch der PV-Überschuss dazu.
