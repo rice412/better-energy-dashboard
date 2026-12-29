@@ -13,6 +13,8 @@ const pad = (n) => String(n).padStart(2, '0');
 const hhmm = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const LOAD_KW = 0.69; // dreiphasig: 690 W je Ampere, wie in der Lastmanagement-Automation
 const MAX_KW = 11;
+// Rechenwerte der Automatik, müssen zum Template binary_sensor.lastmanagement_auto_guenstig_laden passen
+const AUTO_KW = 0.67, LOSS = 0.9, SOC_GUESS = 30;
 
 // Einstellungen der Lastmanagement-Automation (Helfer in Home Assistant): Schlüssel, Titel, Hinweis, Schrittweite, Anzeige.
 const WB_FIELDS = [
@@ -26,8 +28,11 @@ const WB_FIELDS = [
 const CAR_FIELDS = [
   ['target_soc', 'Ladeziel', 'Akkustand, der erreicht werden soll', 5, 20, 100, (v) => `${fmt(v, 0)} %`],
   ['ready_by', 'Fertig bis', 'zur Abfahrt', 30, 0, 1410, (v) => v],
-  ['battery_kwh', 'Akkugröße', 'nutzbar, für die Vorschau', 1, 10, 250, (v) => `${fmt(v, 0)} kWh`],
+  ['battery_kwh', 'Akkugröße', 'nutzbar, für die Planung', 1, 10, 250, (v) => `${fmt(v, 0)} kWh`],
 ];
+
+// Nur in der Automatik: Akkustand, solange das Fahrzeug ihn nicht selbst meldet.
+const SOC_STEP = 5;
 
 const toMin = (t) => { const [h, m] = String(t || '08:00').split(':').map(Number); return h * 60 + m; };
 const toTime = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
@@ -37,12 +42,14 @@ const toTime = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 /**
  * Rechnet nach den Regeln der Automation durch: Es wird in allen Zeiträumen mit Preis bis zur
  * Preisgrenze (oder bei Sofortladen immer) mit voller Leistung geladen, bis das Ziel erreicht ist.
+ * Im Modus Automatik zählt statt der Preisgrenze der Plan: die günstigsten Zeiträume bis zur Abfahrt.
  * PV-Überschuss ist nicht vorberechnet, er kommt zusätzlich dazu.
  */
 export function plan(S, now = Date.now()) {
   const W = S.wallbox || {}, C = S.car || {};
   const ctl = W.ctl || {};
-  const limit = Number(ctl.max_preis?.state);
+  const auto = ctl.automatik?.state === 'on';
+  const limit = auto ? NaN : Number(ctl.max_preis?.state);
   const sofort = ctl.sofort?.state === 'on';
   const amps = Number(ctl.max_strom?.state);
   const wbCap = Number(W.limit_a) > 0 ? Number(W.limit_a) : Infinity; // Begrenzung durch die Wallbox selbst
@@ -50,8 +57,10 @@ export function plan(S, now = Date.now()) {
   const cap = Number(C.battery_kwh) || 77;
   const target = Number(C.target_soc) || 80;
   const known = C.soc != null && C.soc > 0;
-  const soc = known ? C.soc : 30;
-  const need = Math.max(0, ((target - soc) / 100) * cap);
+  // Ohne Akkustand rechnet die Automatik ab 30 % und zählt das schon Geladene dazu
+  const soc = known ? C.soc : auto ? Math.min(100, SOC_GUESS + ((W.session_kwh || 0) * LOSS * 100) / cap) : SOC_GUESS;
+  const eff = auto ? LOSS : 1;
+  const need = Math.max(0, ((target - soc) / 100) * cap) / eff;
 
   const midnight = new Date(now); midnight.setHours(0, 0, 0, 0);
   const t0 = midnight.getTime();
@@ -69,10 +78,11 @@ export function plan(S, now = Date.now()) {
   const deadline = ready.getTime();
 
   const rows = slots.filter((s) => s.t + s.dur * 3600000 > now && s.t < deadline);
+  const chosen = auto && !sofort ? autoSlots(rows, need, (Number.isFinite(amps) ? amps : 16) * AUTO_KW, now, deadline) : null;
   let left = need;
   let cost = 0;
   rows.forEach((s) => {
-    const cheap = sofort || (Number.isFinite(limit) && s.p <= limit);
+    const cheap = sofort || (chosen ? chosen.has(s) : Number.isFinite(limit) && s.p <= limit);
     s.cheap = cheap;
     s.share = 0;
     if (cheap && left > 1e-6) {
@@ -86,7 +96,21 @@ export function plan(S, now = Date.now()) {
   });
   const got = need - left;
   const complete = rows.length > 0 && rows[rows.length - 1].t + rows[rows.length - 1].dur * 3600000 >= deadline - 1;
-  return { rows, limit, sofort, power, cap, target, soc, known, need, got, left, cost, deadline, complete, reached: Math.min(100, soc + (got / cap) * 100) };
+  return { rows, limit, sofort, auto, power, cap, target, soc, known, need, got, left, cost, deadline, complete, reached: Math.min(100, soc + ((got * eff) / cap) * 100) };
+}
+
+/**
+ * Zeiträume der Automatik, gleiche Regel wie in Home Assistant: so viele günstigste Felder wie nötig plus eins als
+ * Reserve. Fehlen noch Preise bis zur Abfahrt, wird gewartet, solange die Zeit danach zum Laden reicht.
+ */
+function autoSlots(rows, need, kw, now, deadline) {
+  if (!rows.length || need <= 0.3) return new Set();
+  const dur = rows[0].dur, ms = dur * 3600000;
+  const k = Math.ceil(need / (kw * dur)) + 1;
+  const end = rows[rows.length - 1].t + ms;
+  const open = Math.max(0, Math.round((deadline - end) / ms));
+  if (Math.round((deadline - rows[0].t) / ms) <= k) return new Set(rows);
+  return new Set([...rows].sort((a, b) => a.p - b.p || a.t - b.t).slice(0, Math.max(0, k - open)));
 }
 
 /** Zusammenhängende Ladezeiträume als Text. */
@@ -148,13 +172,17 @@ function previewCard(S, ctx = {}) {
     ? `Akku ist schon bei ${fmt(P.soc, 0)} %, das Ziel ${fmt(P.target, 0)} % ist erreicht.`
     : ok
       ? `Ziel ${fmt(P.target, 0)} % bis ${hhmm(P.deadline)} Uhr erreicht (${fmt(P.got, 0)} kWh).`
+      : P.auto && !P.sofort
+        ? P.complete
+          ? `Die Zeit reicht nur für ${fmt(P.reached, 0)} % von ${fmt(P.target, 0)} % bis ${hhmm(P.deadline)} Uhr.`
+          : 'Preise für morgen fehlen noch. Geplant wird, sobald sie da sind (meist gegen 13 Uhr).'
       : `Mit diesen Einstellungen nur ${fmt(P.reached, 0)} % von ${fmt(P.target, 0)} % bis ${hhmm(P.deadline)} Uhr${P.complete ? '' : ' (Preise für morgen fehlen noch)'} – Preisgrenze anheben oder Sofortladen nutzen.`;
-  const assume = P.known ? '' : `<span class="pill" style="background:rgba(245,183,59,.14);color:#F5B73B">Annahme: Akku bei 30 %</span>`;
+  const assume = P.known ? '' : `<span class="pill" style="background:rgba(245,183,59,.14);color:#F5B73B">Annahme: Akku bei ${fmt(P.soc, 0)} %</span>`;
   const cost = P.got > 0 ? `<span>Kosten ca. <b class="num" style="color:var(--text)">${fmt(P.cost, 2)} €</b></span>` : '';
   const when = wins.length ? `<span>Laden: ${wins.slice(0, 5).join(', ')}${wins.length > 5 ? ' …' : ''} Uhr</span>` : '';
   const chartHtml = chart(P, ctx);
   const parts = {
-    kopf: `<div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Ladevorschau bis zur Abfahrt</span>${assume}<span class="k" style="margin-left:auto">${P.sofort ? 'Sofortladen: lädt sofort' : `lädt mit ${fmt(P.power, 1)} kW in allen Zeiten bis ${Number.isFinite(P.limit) ? fmt(P.limit, 1) : '–'} ct`}${pvTom != null ? ` · PV-Prognose morgen ${fmt(pvTom, 1)} kWh` : ''}</span></div>`,
+    kopf: `<div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Ladevorschau bis zur Abfahrt</span>${assume}<span class="k" style="margin-left:auto">${P.sofort ? 'Sofortladen: lädt sofort' : P.auto ? 'Automatik: lädt in den günstigsten Stunden' : `lädt mit ${fmt(P.power, 1)} kW in allen Zeiten bis ${Number.isFinite(P.limit) ? fmt(P.limit, 1) : '–'} ct`}${pvTom != null ? ` · PV-Prognose morgen ${fmt(pvTom, 1)} kWh` : ''}</span></div>`,
     ergebnis: `<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--soft)"><b style="color:${ok ? GREEN : '#F5B73B'}">${esc(result)}</b>${cost}${when}</div>`,
     diagramm: `<div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column">${chartHtml}</div>`,
     legende: `<div style="display:flex;gap:4px 16px;flex-wrap:wrap;font-size:11px;color:var(--soft);align-items:center">${priceLegend()}<span>kräftig: Laden geplant · blass: nicht nötig oder zu teuer</span>${ctx.phone ? '' : '<span class="k" style="margin-left:auto">PV-Überschuss kommt zusätzlich dazu und ist hier nicht eingerechnet.</span>'}</div>`,
@@ -185,7 +213,7 @@ function carCard(S, U = {}, ctx = {}) {
     bild: `<div style="position:relative;flex:0 0 ${ctx.phone ? 200 : 188}px;background:#050506"><img src="tavascan.webp" alt="${esc(C.name || 'Fahrzeug')}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 50%;display:block">
 <div style="position:absolute;left:14px;top:12px;display:flex;flex-direction:column;gap:4px"><b style="font-size:17px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7)">${esc(C.name || 'Fahrzeug')}</b></div>
 <span class="pill" style="position:absolute;left:14px;bottom:12px;background:${pill[1]};color:${pill[2]};backdrop-filter:blur(6px)">${pill[0]}</span></div>`,
-    akku: `<div style="display:flex;flex-direction:column;gap:5px"${snAttr(sensorKeys(S, 'car_soc'), 'Akku')}><div style="display:flex;align-items:baseline;gap:8px"><b ${zNum(known ? zMin(C.soc, C.target_soc) : null)} style="font-size:26px">${known ? `${fmt(C.soc, 0)} %` : '–'}</b><span class="k">${known ? `Akku · Ziel ${fmt(C.target_soc, 0)} %` : 'Akkustand kommt, sobald das Fahrzeug verbunden ist'}</span></div>${bar}</div>`,
+    akku: `<div style="display:flex;flex-direction:column;gap:5px"${snAttr(sensorKeys(S, 'car_soc'), 'Akku')}><div style="display:flex;align-items:baseline;gap:8px"><b ${zNum(known ? zMin(C.soc, C.target_soc) : null)} style="font-size:26px">${known ? `${fmt(C.soc, 0)} %` : '–'}</b><span class="k">${known ? `Akku · Ziel ${fmt(C.target_soc, 0)} %` : C.ctl?.soc ? 'Akkustand unbekannt, im Modus Automatik eintragen' : 'Akkustand kommt, sobald das Fahrzeug verbunden ist'}</span></div>${bar}</div>`,
     reichweite: tile('Reichweite', C.range_km > 0 ? `${fmt(C.range_km, 0)} km` : '–', 'laut Fahrzeug', ['car_range']),
     sitzung: tile('Sitzung', W.session_kwh != null ? `${fmt(W.session_kwh, 1)} kWh` : '–', 'seit Anstecken', ['wallbox_session_energy']),
     gesamt: tile('Wallbox gesamt', W.total_kwh != null ? `${fmt(W.total_kwh, 0)} kWh` : '–', 'bisher geladen', ['wallbox_total_energy']),
@@ -203,6 +231,12 @@ ${parts.akku}
 
 function switchHtml(act, on, label, locked) {
   return `<button type="button" data-act="${act}" ${locked ? 'disabled' : ''} role="switch" aria-checked="${on}" aria-label="${label}" style="flex:none;width:52px;height:30px;border-radius:15px;border:0;padding:3px;display:flex;align-items:center;justify-content:${on ? 'flex-end' : 'flex-start'};background:${on ? 'var(--accent)' : 'var(--track)'}"><i style="width:24px;height:24px;border-radius:50%;background:#fff;display:block"></i></button>`;
+}
+
+/** Umschalter Manuell / Automatik. */
+function modeHtml(auto, locked) {
+  const b = (val, label, title) => `<button type="button" role="radio" class="nav3d" data-act="wb:mode" data-key="automatik" data-val="${val}" aria-checked="${auto === (val === 'on')}" aria-pressed="${auto === (val === 'on')}" ${locked ? 'disabled' : ''} title="${title}" style="justify-content:center;border-radius:10px;height:34px;padding:0 14px;font-size:13px">${label}</button>`;
+  return `<div role="radiogroup" aria-label="Lademodus" style="margin-left:auto;display:flex;gap:6px">${b('off', 'Manuell', 'Laden bis zur eingestellten Preisgrenze')}${b('on', 'Automatik', 'Laden in den günstigsten Stunden bis zur Abfahrt')}</div>`;
 }
 
 const stepBtn = (act, ds, label, sign, dis) => `<button type="button" data-act="${act}" ${ds} ${dis} aria-label="${label}" class="nav3d" style="justify-content:center;padding:0;border-radius:10px;width:34px;height:34px;font-size:19px;color:var(--text)">${sign}</button>`;
@@ -231,6 +265,7 @@ function settingsCard(S, U, ctx = {}) {
   const C = { ...S.car, ...(U.carDraft || {}) };
   const live = Object.fromEntries(Object.entries(ctl).map(([k, c]) => [k, c && U.wbDraft?.[c.id] != null ? { ...c, state: typeof U.wbDraft[c.id] === 'boolean' ? (U.wbDraft[c.id] ? 'on' : 'off') : U.wbDraft[c.id] } : c]));
   const S2 = { ...S, car: C, wallbox: { ...S.wallbox, ctl: live } };
+  const auto = live.automatik?.state === 'on';
   const Z = wbState(S2, (k) => (k in C ? C[k] : live[k]?.state), plan(S2));
   const wbTiles = WB_FIELDS.map(([key, title, hint, , show]) => {
     const v = wbValue(U, S, key);
@@ -242,13 +277,18 @@ function settingsCard(S, U, ctx = {}) {
     const v = carValue(U, S, key);
     return stepTile('car', key, title, hint, show(v), dis, Z[key]);
   });
+  // In der Automatik zählt die Preisgrenze nicht. An ihrer Stelle steht der Akkustand, den die Planung braucht.
+  if (auto && C.ctl?.soc) {
+    const known = C.soc > 0;
+    wbTiles[0] = stepTile('car', 'soc', 'Akkustand jetzt', known ? 'zählt beim Laden mit' : 'bitte eintragen', known ? `${fmt(C.soc, 0)} %` : '?', dis, known ? null : false);
+  }
   const tileList = [wbTiles[0], wbTiles[1], wbTiles[2], carTiles[0], wbTiles[3], wbTiles[4], carTiles[1], carTiles[2]];
   const tiles = tileList.filter(Boolean).join('');
   const sw = (k, title, hint) => ctl[k] ? `<div style="display:flex;align-items:center;gap:12px">${switchHtml(`wb:toggle`, on(k), title, locked).replace('data-act="wb:toggle"', `data-act="wb:toggle" data-key="${k}"`)}<div style="display:flex;flex-direction:column;min-width:0"><b style="font-size:14px">${title}</b><span class="k">${hint}</span></div></div>` : '';
   const err = U.ctlErr && Date.now() - U.ctlErr.at < 15000 ? `<span style="font-size:12px;color:#EF5350">Nicht gespeichert: ${esc(U.ctlErr.text)}</span>` : '';
   const status = autoOn === false ? '<span class="pill" style="background:rgba(239,83,80,.14);color:#EF5350">Automation ausgeschaltet</span>' : '<span class="pill" style="background:rgba(61,214,140,.14);color:#3DD68C">Automation läuft</span>';
   const parts = {
-    kopf: `<div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Ladeeinstellungen</span>${status}${err}<span class="k" style="margin-left:auto">Gelten sofort für die Lastmanagement-Automation</span></div>`,
+    kopf: `<div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Ladeeinstellungen</span>${status}${err}${ctl.automatik ? modeHtml(auto, locked) : '<span class="k" style="margin-left:auto">Gelten sofort für die Lastmanagement-Automation</span>'}</div>`,
     'sw-aktiv': sw('aktiv', 'Lastmanagement', 'schaltet das automatische Laden'),
     'sw-sofort': sw('sofort', 'Sofortladen', 'Preis egal, sofort mit voller Leistung'),
   };
@@ -282,6 +322,12 @@ export function wbAction(U, S, op, ds, send) {
     send(c.id, !was, `${c.label}: ${was ? 'aus' : 'an'}`);
     return;
   }
+  if (op === 'mode') {
+    const next = ds.val === 'on';
+    const was = U.wbDraft?.[c.id] != null ? !!U.wbDraft[c.id] : c.state === 'on';
+    if (next !== was) send(c.id, next, `Lademodus: ${next ? 'Automatik' : 'Manuell'}`);
+    return;
+  }
   if (op !== 'step') return;
   const f = WB_FIELDS.find((x) => x[0] === ds.key);
   if (!f) return;
@@ -297,6 +343,15 @@ const show = (f, v) => f[4](v);
 /** Tipp auf Plus/Minus bei Ladeziel, Abfahrtszeit und Akkugröße. send(patch) speichert in den Einstellungen (car). */
 export function carAction(U, S, op, ds, send) {
   if (op !== 'step') return;
+  if (ds.key === 'soc') {
+    const cur = carValue(U, S, 'soc');
+    const from = cur > 0 ? cur : SOC_GUESS;
+    // auf das nächste Vielfache von 5 springen, damit nach dem Mitzählen (z. B. 63 %) wieder runde Werte kommen
+    const next = Math.min(100, Math.max(SOC_STEP, Number(ds.dir) > 0 ? (Math.floor(from / SOC_STEP) + 1) * SOC_STEP : (Math.ceil(from / SOC_STEP) - 1) * SOC_STEP));
+    U.carDraft = { ...(U.carDraft || {}), soc: next };
+    send({ soc: next });
+    return;
+  }
   const f = CAR_FIELDS.find((x) => x[0] === ds.key);
   if (!f) return;
   const [key, , , step, lo, hi] = f;

@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import logging
 import math
+import re
 from typing import Any
 
-from .compute import _ids, control_spec, energy_control_ids, wallbox_control_ids
+from .compute import _ids, car_control_ids, control_spec, energy_control_ids, wallbox_control_ids
 from .ha import HAClient
 
 log = logging.getLogger("bed.control")
@@ -21,7 +22,7 @@ class ControlError(Exception):
 async def apply(ha: HAClient, cfg: dict, entity_id: str, value: Any) -> dict:
     if not cfg["system"].get("control_enabled", True):
         raise ControlError(403, "Steuerung ist in den Einstellungen ausgeschaltet")
-    allowed = _ids(cfg["entities"].get("heatpump_controls")) + wallbox_control_ids(cfg["entities"]) + energy_control_ids(cfg["entities"])
+    allowed = _ids(cfg["entities"].get("heatpump_controls")) + wallbox_control_ids(cfg["entities"]) + energy_control_ids(cfg["entities"]) + car_control_ids(cfg["entities"])
     if entity_id not in allowed:
         raise ControlError(403, "Dieser Regler ist nicht freigegeben")
     st = ha.states.get(entity_id)
@@ -41,6 +42,10 @@ async def apply(ha: HAClient, cfg: dict, entity_id: str, value: Any) -> dict:
         step = spec["step"] or 1
         value = round(round(value / step) * step, 3)
         service, data = "set_value", {"entity_id": entity_id, "value": value}
+    elif domain == "input_datetime":
+        if not isinstance(value, str) or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", value):
+            raise ControlError(422, "Uhrzeit wie 08:00 erwartet")
+        service, data = "set_datetime", {"entity_id": entity_id, "time": f"{value}:00"}
     elif domain == "select":
         if value not in spec["options"]:
             raise ControlError(422, "Unbekannte Auswahl")

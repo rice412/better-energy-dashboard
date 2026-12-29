@@ -34,10 +34,11 @@ export const ENERGY_CARDS = [
     ['netz_limit', 'Netz-Limit', 'Hausanschluss'],
     ['max_strom', 'Wallbox max. Strom', ''],
     ['max_leistung', 'Max. Ladeleistung', '3-phasig'],
-    ['max_preis', 'Max. Ladepreis', ''],
+    ['max_preis', 'Max. Ladepreis', 'gilt im Modus Manuell'],
     ['min_pv', 'Min. PV-Überschuss', ''],
     ['ein', 'Einschaltverzögerung', 'PV'],
     ['aus', 'Ausschaltverzögerung', ''],
+    ['automatik', 'Günstige Stunden', 'Automatik bis zur Abfahrt'],
   ]],
 ];
 

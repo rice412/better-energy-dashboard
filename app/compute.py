@@ -190,11 +190,36 @@ LIMITS: dict[str, tuple[float, float]] = {
 }
 
 # Ladeeinstellungen der Wallbox: Schlüssel in settings.yaml (entities.wallbox_ctl_*) -> Name in der Oberfläche.
-WALLBOX_CTL = ("aktiv", "sofort", "max_strom", "max_preis", "min_pv", "ein", "aus")
+WALLBOX_CTL = ("aktiv", "sofort", "max_strom", "max_preis", "min_pv", "ein", "aus", "automatik")
+# Fahrplan der Lade-Automatik: Feld unter "car" -> Helfer in Home Assistant (entities.car_ctl_*)
+CAR_CTL = ("target_soc", "ready_by", "battery_kwh", "soc")
 
 
 def wallbox_control_ids(e: dict) -> list[str]:
     return [i for k in WALLBOX_CTL for i in _ids(e.get(f"wallbox_ctl_{k}"))]
+
+
+def car_control_ids(e: dict) -> list[str]:
+    return [i for k in CAR_CTL for i in _ids(e.get(f"car_ctl_{k}"))[:1]]
+
+
+def _car_block(states: dict, cfg: dict) -> dict:
+    """Fahrzeug und Fahrplan. Werte aus den Helfern gehen vor, sonst gelten die Einstellungen der App."""
+    e = cfg["entities"]
+    car = {k: cfg["car"][k] for k in ("name", "battery_kwh", "target_soc", "ready_by")}
+    ctl: dict[str, str] = {}
+    for key in CAR_CTL:
+        for eid in _ids(e.get(f"car_ctl_{key}"))[:1]:
+            st = states.get(eid)
+            raw = str((st or {}).get("state", "")).lower()
+            if not st or raw in _BAD:
+                continue
+            ctl[key] = eid
+            if key == "ready_by":
+                car[key] = raw[:5]
+            elif key != "soc":   # der Akkustand kommt aus car_soc, dort ist das Geladene schon eingerechnet
+                car[key] = _float(st)
+    return {**car, "ctl": ctl}
 
 
 # Seite Energie · Steuerung: Rolle in der Oberfläche -> Schlüssel in settings.yaml
@@ -399,6 +424,7 @@ def build(states: dict, cfg: dict, connected: bool) -> dict:
         "wallbox": {
             "ctl": {k: control_spec(i, states.get(i)) for k in WALLBOX_CTL for i in _ids(e.get(f"wallbox_ctl_{k}"))[:1]},
             "enabled": flag(states, e["wallbox_freigabe"]),
+            "plan_now": flag(states, e["wallbox_plan_jetzt"]),
             "plugged": plugged,
             "charging": wb_active,
             "session_kwh": rnd(energy_kwh(states, e["wallbox_session_energy"]), 1),
@@ -409,7 +435,7 @@ def build(states: dict, cfg: dict, connected: bool) -> dict:
             "offline_since": offline_since(states, e["wallbox_power"]) if connected else None,
         },
         "car": {
-            **{k: cfg["car"][k] for k in ("name", "battery_kwh", "target_soc", "ready_by")},
+            **_car_block(states, cfg),
             "soc": rnd(number(states, e["car_soc"]), 0),
             "range_km": rnd(number(states, e["car_range"]), 0),
             "charging": flag(states, e["car_charging"]),

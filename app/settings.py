@@ -123,6 +123,14 @@ DEFAULTS: dict[str, Any] = {
         "wallbox_ctl_min_pv": "input_number.lastmanagement_wallbox_min_pv_uberschuss",
         "wallbox_ctl_ein": "input_number.lastmanagement_wallbox_ein_verzogerung",
         "wallbox_ctl_aus": "input_number.lastmanagement_wallbox_aus_verzogerung",
+        # Lademodus: an = Automatik (günstigste Stunden bis zur Abfahrt), aus = Preisgrenze von Hand
+        "wallbox_ctl_automatik": "input_boolean.lastmanagement_wallbox_automatik",
+        "wallbox_plan_jetzt": "binary_sensor.lastmanagement_auto_guenstig_laden",  # Automatik will gerade laden
+        # Fahrplan der Automatik. Gibt es diese Helfer nicht, gelten die Werte unter "car".
+        "car_ctl_target_soc": "input_number.lastmanagement_auto_ladeziel",
+        "car_ctl_ready_by": "input_datetime.lastmanagement_auto_abfahrt",
+        "car_ctl_battery_kwh": "input_number.lastmanagement_auto_akkugroesse",
+        "car_ctl_soc": "input_number.lastmanagement_auto_akkustand_eingabe",
         "wallbox_freigabe": "input_boolean.lastmanagement_wallbox_freigabe",
         # Energie · Steuerung. ectl_* darf die App schalten, einfo_* wird nur angezeigt.
         "ectl_arbitrage": "automation.lastmanagement_batterie_preis_arbitrage",
@@ -143,7 +151,7 @@ DEFAULTS: dict[str, Any] = {
         "einfo_status": "input_text.lastmanagement_status",
         "ectl_min_soc_grid": "number.foxess_modbus_adapter_min_soc_on_grid",
         "einfo_max_leistung": "sensor.wallbox_max_ladeleistung",
-        "car_soc": "input_number.tavascan_akkustand",
+        "car_soc": "sensor.lastmanagement_auto_akkustand",
         "car_range": "input_number.tavascan_reichweite",
         "car_charging": "input_boolean.tavascan_ladt",
         # Wärmepumpe
@@ -199,6 +207,7 @@ _MOVED = {
     "wallbox_total_energy": "sensor.keba_p30_total_energy",
     "wallbox_max_current": "sensor.keba_p30_max_current",
     "wallbox_automation": "automation.lastmanagement_wallbox_dynamischer_ladestrom",
+    "car_soc": "input_number.tavascan_akkustand",
 }
 _ENTITY_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
 _TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -433,7 +442,7 @@ INNER_PARTS: dict[str, tuple[str, ...]] = {
     "wp-ctl.g2": ("kopf", "z0", "z1", "z2", "z3"),
     "e-steuer.arbitrage": ("kopf", *(f"z{i}" for i in range(9))),
     "e-steuer.batterie": ("kopf", *(f"z{i}" for i in range(7))),
-    "e-steuer.lastmanagement": ("kopf", *(f"z{i}" for i in range(10))),
+    "e-steuer.lastmanagement": ("kopf", *(f"z{i}" for i in range(11))),
     "start.personen": ("p0", "p1", "p2", "p3"),
     "start.status": ("s0", "s1", "s2", "s3"),
     "start.uhr": ("zeit", "sprit"),

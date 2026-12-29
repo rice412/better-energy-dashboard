@@ -225,8 +225,18 @@ async function sendWb(id, value, text) {
 async function sendCar(patch) {
   ui.ctlErr = null; draw();
   try {
-    const r = await fetch(api('api/settings'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ car: patch }) });
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Fehler ${r.status}`);
+    // Werte mit Helfer in Home Assistant gehen dorthin, weil die Lade-Automatik dort rechnet; der Rest steht in settings.yaml
+    const ctl = ui.S?.car?.ctl || {};
+    const rest = {};
+    for (const [key, value] of Object.entries(patch)) {
+      if (!ctl[key]) { rest[key] = value; continue; }
+      const r = await fetch(api('api/control'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entity_id: ctl[key], value }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Fehler ${r.status}`);
+    }
+    if (Object.keys(rest).length) {
+      const r = await fetch(api('api/settings'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ car: rest }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Fehler ${r.status}`);
+    }
   } catch (e) {
     ui.ctlErr = { text: String(e.message || e), at: Date.now() };
     ui.carDraft = {};

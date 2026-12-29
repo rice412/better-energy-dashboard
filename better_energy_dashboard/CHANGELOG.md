@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.60.0
+
+- Auf der Seite „Auto“ schaltest du jetzt zwischen **Manuell** und **Automatik** um. Manuell lädt wie bisher bis zu deiner Preisgrenze. Die Automatik sucht selbst die günstigsten Viertelstunden bis zur Abfahrt heraus, damit das Auto dann am Ladeziel ist.
+- In der Automatik steht an der Stelle der Preisgrenze der **Akkustand**. Trag ihn beim Anstecken ein, danach zählt die Wallbox die geladenen Kilowattstunden mit. Fehlt er, wird mit 30 % gerechnet.
+- Fehlen die Preise für morgen noch, wartet die Automatik, solange die Zeit bis zur Abfahrt reicht. Wird es knapp, lädt sie unabhängig vom Preis.
+- Die Ladevorschau zeigt den Plan der Automatik. Ladeziel, Abfahrt und Akkugröße liegen dafür jetzt als Helfer in Home Assistant, sofern sie dort angelegt sind.
+
 ## 0.59.0
 
 - Die Seite „Energie“ hat einen neuen Reiter **Steuerung** mit drei Karten: **Preis-Arbitrage** (Status, Automation, Batterie halten, Preisspread, Netzladung, Batteriegröße, Min SoC und geschätzter Hausverbrauch), **Batterie (FoxESS)** (Betriebsart, Min SoC am Netz, Zwangsladen und -entladen, Lade- und Entladestrom, Max SoC) und **Lastmanagement** (Hauptschalter, dynamisches Wallbox-Laden, Sofortladen, Netz-Limit und alle Ladeeinstellungen).
