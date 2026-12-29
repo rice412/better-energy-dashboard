@@ -37,7 +37,7 @@ const toTime = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 /**
  * Rechnet nach den Regeln der Automation durch: Es wird in allen Zeiträumen mit Preis bis zur
  * Preisgrenze (oder bei Sofortladen immer) mit voller Leistung geladen, bis das Ziel erreicht ist.
- * PV-Überschuss und das Tibber-Bestpreisfenster sind nicht vorberechnet, sie kommen zusätzlich dazu.
+ * PV-Überschuss ist nicht vorberechnet, er kommt zusätzlich dazu.
  */
 export function plan(S, now = Date.now()) {
   const W = S.wallbox || {}, C = S.car || {};
@@ -157,7 +157,7 @@ function previewCard(S, ctx = {}) {
     kopf: `<div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Ladevorschau bis zur Abfahrt</span>${assume}<span class="k" style="margin-left:auto">${P.sofort ? 'Sofortladen: lädt sofort' : `lädt mit ${fmt(P.power, 1)} kW in allen Zeiten bis ${Number.isFinite(P.limit) ? fmt(P.limit, 1) : '–'} ct`}${pvTom != null ? ` · PV-Prognose morgen ${fmt(pvTom, 1)} kWh` : ''}</span></div>`,
     ergebnis: `<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--soft)"><b style="color:${ok ? GREEN : '#F5B73B'}">${esc(result)}</b>${cost}${when}</div>`,
     diagramm: `<div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column">${chartHtml}</div>`,
-    legende: `<div style="display:flex;gap:4px 16px;flex-wrap:wrap;font-size:11px;color:var(--soft);align-items:center">${priceLegend()}<span>kräftig: Laden geplant · blass: nicht nötig oder zu teuer</span>${ctx.phone ? '' : '<span class="k" style="margin-left:auto">PV-Überschuss und das Tibber-Bestpreisfenster kommen zusätzlich dazu und sind hier nicht eingerechnet.</span>'}</div>`,
+    legende: `<div style="display:flex;gap:4px 16px;flex-wrap:wrap;font-size:11px;color:var(--soft);align-items:center">${priceLegend()}<span>kräftig: Laden geplant · blass: nicht nötig oder zu teuer</span>${ctx.phone ? '' : '<span class="k" style="margin-left:auto">PV-Überschuss kommt zusätzlich dazu und ist hier nicht eingerechnet.</span>'}</div>`,
   };
   const own = innerGrid('auto.vorschau', parts, ctx);
   return `<section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:6px">

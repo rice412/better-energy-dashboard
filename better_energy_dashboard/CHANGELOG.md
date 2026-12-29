@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.58.1
+
+- Der Hinweis unter der Ladevorschau nennt das Tibber-Bestpreisfenster nicht mehr, weil es beim Laden nicht mehr zählt. Zusätzlich zur Vorschau kommt nur noch der PV-Überschuss dazu.
+
 ## 0.58.0
 
 - Eingestellte Werte zeigen jetzt auf einen Blick, ob sie gerade erreicht sind: grün heißt erreicht, leicht rot heißt noch nicht erreicht. Auf den Seiten Auto und Warmwasser ist zusätzlich die Kachel leicht getönt.
