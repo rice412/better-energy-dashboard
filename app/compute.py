@@ -197,6 +197,45 @@ def wallbox_control_ids(e: dict) -> list[str]:
     return [i for k in WALLBOX_CTL for i in _ids(e.get(f"wallbox_ctl_{k}"))]
 
 
+# Seite Energie · Steuerung: Rolle in der Oberfläche -> Schlüssel in settings.yaml
+ENERGY_CTL: dict[str, str] = {
+    **{r: f"ectl_{r}" for r in ("arbitrage", "halten", "min_spread", "ziel_soc", "ladeleistung", "akku_kwh", "min_soc_normal", "verbrauch",
+                                "work_mode", "force_charge", "force_discharge", "max_charge_current", "max_discharge_current", "max_soc", "netz_limit", "min_soc_grid")},
+    **{r: f"wallbox_ctl_{r}" for r in WALLBOX_CTL},
+    "wallbox_auto": "wallbox_automation",
+}
+ENERGY_INFO = ("status", "max_leistung")
+# Manche Regler melden winzige Schritte (0,001 kW). Mit +/- wäre das nicht bedienbar.
+STEPS = {"force_charge": 0.5, "force_discharge": 0.5, "max_charge_current": 1.0, "max_discharge_current": 1.0}
+
+
+def energy_control_ids(e: dict) -> list[str]:
+    return [i for k in ENERGY_CTL.values() for i in _ids(e.get(k))[:1]]
+
+
+def _energy_block(states: dict, e: dict) -> dict:
+    out: dict[str, dict] = {}
+    for role, key in ENERGY_CTL.items():
+        for eid in _ids(e.get(key))[:1]:
+            spec = control_spec(eid, states.get(eid))
+            if spec:
+                # Kein "Stand hh:mm": Helfer ändern sich oft tagelang nicht
+                spec["upd"] = None
+                if role in STEPS and "step" in spec:
+                    spec["step"] = STEPS[role]
+                out[role] = spec
+    for role in ENERGY_INFO:
+        for eid in _ids(e.get(f"einfo_{role}"))[:1]:
+            st = states.get(eid)
+            if st:
+                out[role] = {"id": eid, "readonly": True, "state": str(st.get("state")), "unit": _unit_label(st)}
+    return out
+
+
+def _unit_label(st: dict) -> str:
+    return str((st.get("attributes") or {}).get("unit_of_measurement", ""))
+
+
 def _label(st: dict | None, fallback: str) -> str:
     name = str(((st or {}).get("attributes") or {}).get("friendly_name") or fallback)
     for prefix in ("ems-esp Boiler ", "ems-esp "):
@@ -382,6 +421,7 @@ def build(states: dict, cfg: dict, connected: bool) -> dict:
             "outdoor_temp": rnd(number(states, e["outdoor_temp"]), 1),
         },
         "hp": _hp_block(states, e, hp),
+        "energy_ctl": _energy_block(states, e),
         "control": {"enabled": bool(cfg["system"].get("control_enabled", True))},
         "system": {"pv_kwp": cfg["system"]["pv_kwp"], "back_url": cfg["system"].get("back_url", ""), "version": os.environ.get("BED_VERSION", "dev")},
         "conns": [

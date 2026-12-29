@@ -129,6 +129,11 @@ INNER['wp-ctl.g1'] = listEntry('wp-ctl', 'g1', 'Heizen', ['Heizbetrieb', 'Vorlau
 INNER['wp-ctl.g2'] = listEntry('wp-ctl', 'g2', 'Silentmodus und Betrieb', ['Silentmodus', 'Silentmodus von', 'Silentmodus bis', 'Pumpenmodus']);
 INNER['wp-ctl.g3'] = listEntry('wp-ctl', 'g3', 'Zusatzheizer', ['Zusatzheizer gesperrt', 'Zusatzheizer-Modus', 'Heizstab-Limit Heizen', 'Heizstab-Limit mit Kompressor', 'Heizstab-Limit Warmwasser'], { weitere: 'Weitere Regler' });
 
+// Energie · Steuerung: Zeilen wie in web/esteuer.js (ENERGY_CARDS)
+INNER['e-steuer.arbitrage'] = listEntry('e-steuer', 'arbitrage', 'Preis-Arbitrage', ['Status', 'Automation', 'Batterie halten', 'Min. Preisspread', 'Ziel SoC', 'Ladeleistung', 'Batteriegröße', 'Min SoC normal', 'Hausverbrauch']);
+INNER['e-steuer.batterie'] = listEntry('e-steuer', 'batterie', 'Batterie (FoxESS)', ['Betriebsart', 'Min SoC am Netz', 'Zwangsladen', 'Zwangsentladen', 'Max. Ladestrom', 'Max. Entladestrom', 'Max SoC']);
+INNER['e-steuer.lastmanagement'] = listEntry('e-steuer', 'lastmanagement', 'Lastmanagement', ['Lastmanagement aktiv', 'Wallbox dynamisch laden', 'Sofortladen', 'Netz-Limit', 'Wallbox max. Strom', 'Max. Ladeleistung', 'Max. Ladepreis', 'Min. PV-Überschuss', 'Einschaltverzögerung', 'Ausschaltverzögerung']);
+
 // --- Startseite: Karten mit mehreren Teilen. inset = Rand der Karte (Polster plus Linie) in px, pad = Abstand des Rasters ---
 const startEntry = (card, label, inset, parts, def) => { INNER[`start.${card}`] = { page: 'start', card, label, inset, pad: 4, parts, def }; };
 startEntry('personen', 'Personen', [26, 14], { p0: 'Person 1', p1: 'Person 2', p2: 'Person 3', p3: 'Person 4' }, [P('p0', 1, 1, 8, 24), P('p1', 9, 1, 8, 24), P('p2', 17, 1, 8, 24)]); // vierte Person bei Bedarf über „Ausgeblendet“ dazunehmen

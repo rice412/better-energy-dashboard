@@ -383,6 +383,27 @@ def test_wallbox_controls_work_with_limits_and_whitelist():
     assert e.value.status == 403
 
 
+def test_energie_steuerung_werte_und_schalten():
+    import asyncio
+    from app import control
+    states = {
+        "automation.lastmanagement_batterie_preis_arbitrage": _st("on"),
+        "number.foxess_modbus_adapter_force_charge_power": _st(4, "kW", min=0, max=12, step=0.001),
+        "number.foxess_modbus_adapter_min_soc_on_grid": _st(16, "%", min=10, max=100, step=1),
+        "input_text.lastmanagement_status": _st("Halten bis 16:30"),
+    }
+    cfg = copy.deepcopy(DEFAULTS)
+    block = compute.build(states, cfg, True)["energy_ctl"]
+    assert block["force_charge"]["step"] == 0.5                    # statt 0,001 kW
+    assert block["status"] == {"id": "input_text.lastmanagement_status", "readonly": True, "state": "Halten bis 16:30", "unit": ""}
+    ha = _FakeHA(states)
+    asyncio.run(control.apply(ha, cfg, "automation.lastmanagement_batterie_preis_arbitrage", False))
+    assert ha.calls == [("automation", "turn_off", {"entity_id": "automation.lastmanagement_batterie_preis_arbitrage"})]
+    with pytest.raises(control.ControlError) as e:  # reine Anzeigewerte sind nicht schaltbar
+        asyncio.run(control.apply(ha, cfg, "input_text.lastmanagement_status", "x"))
+    assert e.value.status == 403
+
+
 def test_car_settings_validation():
     assert validate({"car": {"target_soc": 90, "ready_by": "07:30", "battery_kwh": 77, "name": "Tavascan"}})["car"]["ready_by"] == "07:30"
     for bad in ({"target_soc": 10}, {"ready_by": "25:00"}, {"ready_by": "8:00"}, {"battery_kwh": 0}, {"name": ""}, {"nope": 1}):

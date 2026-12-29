@@ -5,6 +5,8 @@ import { layoutFor, gridHtml } from './layout.js';
 import { priceChartCard } from './pricechart.js';
 import { innerGrid } from './inner.js';
 import { fensterCard, hinweiseCard } from './planen.js';
+import { energyControlHtml } from './esteuer.js';
+import { controlModal, controlNote } from './steuerung.js';
 import { jahrCard, monateCard, prognoseCard, tabelleCard } from './statistik.js';
 
 function kpis(S) {
@@ -54,19 +56,20 @@ const CARDS = {
   preis: (S, H, U, ctx) => priceChartCard(S, H, U, ctx),
 };
 
-export const E_TABS = [['jetzt', 'Jetzt'], ['planen', 'Planen'], ['statistik', 'Statistik']];
+export const E_TABS = [['jetzt', 'Jetzt'], ['planen', 'Planen'], ['statistik', 'Statistik'], ['steuerung', 'Steuerung']];
 const PLAN = { fenster: (S, U, ctx) => fensterCard(S, ctx), hinweise: (S, U, ctx) => hinweiseCard(S, ctx) };
 const STAT = { jahr: (S, U, ctx) => jahrCard(U, ctx), monate: (S, U, ctx) => monateCard(U, ctx), tabelle: (S, U, ctx) => tabelleCard(U, ctx), prognose: (S, U, ctx) => prognoseCard(U, ctx) };
 
-/** Energie-Seite mit Reitern: Jetzt (bisherige Übersicht), Planen (Zeitfenster, Hinweise), Statistik (Monate, Jahr). */
+/** Energie-Seite mit Reitern: Jetzt (Übersicht), Planen (Zeitfenster, Hinweise), Statistik (Monate, Jahr), Steuerung (Batterie, Wallbox). */
 export function overviewHtml(S, H, U, profile = 'tablet') {
   const phone = profile === 'phone';
   const tab = E_TABS.some((t) => t[0] === U.eTab) ? U.eTab : 'jetzt';
   const tabs = E_TABS.map(([id, label]) => `<button type="button" role="tab" class="nav3d" aria-selected="${tab === id}" data-act="etab:${id}" style="justify-content:center;flex:none;height:38px;padding:0 ${phone ? 14 : 20}px;border-radius:11px">${label}</button>`).join('');
-  const bar = `<div style="flex:0 0 ${phone ? 'auto' : '50px'};display:flex;align-items:center;gap:12px"><div role="tablist" aria-label="Bereich" style="display:flex;gap:8px;padding:5px 7px 8px;border-radius:16px;background:var(--tile);${phone ? 'overflow-x:auto' : ''}">${tabs}</div></div>`;
+  const bar = `<div style="flex:0 0 ${phone ? 'auto' : '50px'};display:flex;align-items:center;gap:12px"><div role="tablist" aria-label="Bereich" style="display:flex;gap:8px;padding:5px 7px 8px;border-radius:16px;background:var(--tile);${phone ? 'overflow-x:auto' : ''}">${tabs}</div>${tab === 'steuerung' && !phone ? controlNote(U) : ''}</div>`;
   let body;
   if (tab === 'planen') body = gridHtml(profile, layoutFor(profile, 'e-plan'), (id, ctx) => PLAN[id]?.(S, U, ctx) || '', { inner: true });
   else if (tab === 'statistik') body = gridHtml(profile, layoutFor(profile, 'e-stat'), (id, ctx) => STAT[id]?.(S, U, ctx) || '', { inner: true });
+  else if (tab === 'steuerung') body = energyControlHtml(S, U, profile);
   else {
     body = gridHtml(profile, layoutFor(profile, 'uebersicht'), (id, ctx) => {
       const f = CARDS[id];
@@ -76,5 +79,5 @@ export function overviewHtml(S, H, U, profile = 'tablet') {
   }
   return `<main style="position:relative;flex:${phone ? '0 0 auto' : '1 1 0'};min-height:0;display:flex;flex-direction:column;gap:${phone ? 10 : 14}px;padding:${phone ? 12 : 14}px;box-sizing:border-box">
 ${bar}
-${body}</main>`;
+${body}${tab === 'steuerung' ? controlModal(U) : ''}</main>`;
 }

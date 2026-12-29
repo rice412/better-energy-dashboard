@@ -2,6 +2,10 @@ import { layoutFor, gridHtml } from './layout.js';
 import { esc, fmt } from './util.js';
 import { innerGrid } from './inner.js';
 import { hpState, zCls, zTitle } from './ziel.js';
+import { energyControls } from './esteuer.js';
+
+const isSwitch = (d) => d === 'switch' || d === 'input_boolean' || d === 'automation';
+const isNumber = (d) => d === 'number' || d === 'input_number';
 
 // Anordnung und deutsche Beschriftung der Regler. Welche Regler es überhaupt gibt,
 // bestimmt die Freigabeliste heatpump_controls in settings.yaml.
@@ -74,6 +78,11 @@ export function valueText(c, v) {
 
 /** Rückfrage vor Änderungen mit Folgen für Komfort oder Stromkosten. */
 function confirmFor(c, value) {
+  if (c.role === 'work_mode') return ['Betriebsart ändern?', `Von ${c.state} auf ${value}. Die Preis-Automation kann das wieder überschreiben.`];
+  if (c.role === 'aktiv' && value === false) return ['Lastmanagement ausschalten?', 'Wallbox und Batterie werden dann nicht mehr gesteuert.'];
+  if ((c.role === 'wallbox_auto' || c.role === 'arbitrage') && value === false) return [`${c.label} ausschalten?`, c.role === 'arbitrage' ? 'Betriebsart und Min SoC bleiben so stehen, wie sie gerade sind.' : 'Die Wallbox wird dann nicht mehr geregelt.'];
+  if (c.role === 'force_discharge') return ['Leistung fürs Zwangsentladen ändern?', `Auf ${valueText(c, value)}.`];
+  if (c.role === 'netz_limit') return ['Netz-Limit ändern?', `Auf ${valueText(c, value)}. Ein zu hoher Wert kann den Hausanschluss überlasten.`];
   if (c.id === 'switch.boiler_heatingactivated' && value === false) return ['Heizbetrieb ausschalten?', 'Das Haus wird dann nicht mehr geheizt.'];
   if (c.id === 'switch.boiler_wwactivated' && value === false) return ['Warmwasserbereitung ausschalten?', 'Es wird dann kein Warmwasser mehr bereitet.'];
   if (c.id === 'switch.boiler_auxheateroff' && value === false) return ['Zusatzheizer freigeben?', 'Der Heizstab kann dann viel Strom verbrauchen.'];
@@ -85,8 +94,8 @@ function confirmFor(c, value) {
 }
 
 function describe(c, value) {
-  if (c.domain === 'switch') return `${name(c)}: ${value ? 'ein' : 'aus'}`;
-  if (c.domain === 'number') return `${name(c)}: ${valueText(c, value)}`;
+  if (isSwitch(c.domain)) return `${name(c)}: ${value ? 'ein' : 'aus'}`;
+  if (isNumber(c.domain)) return `${name(c)}: ${valueText(c, value)}`;
   return `${name(c)}: ${value}`;
 }
 
@@ -108,10 +117,10 @@ export function row(c, U, locked, over = {}, H = {}) {
   const busy = U.ctlBusy === c.id;
   const dis = locked || busy ? 'disabled' : '';
   let ctl = '';
-  if (c.domain === 'switch') {
+  if (isSwitch(c.domain)) {
     const on = c.state === 'on';
     ctl = `<button type="button" data-act="ctl:toggle" data-id="${c.id}" ${dis} role="switch" aria-checked="${on}" aria-label="${esc(nm)}" style="flex:none;width:52px;height:30px;border-radius:15px;border:0;padding:3px;display:flex;align-items:center;justify-content:${on ? 'flex-end' : 'flex-start'};background:${on ? 'var(--accent)' : 'var(--track, rgba(255,255,255,.14))'}"><i style="width:24px;height:24px;border-radius:50%;background:#fff;display:block"></i></button>`;
-  } else if (c.domain === 'number') {
+  } else if (isNumber(c.domain)) {
     const cur = Number(c.state);
     const draft = U.drafts[c.id];
     const shown = draft != null ? draft : cur;
@@ -184,7 +193,7 @@ export function controlNote(U) {
 
 /** Verarbeitet einen Tipp auf einen Regler. send(id, value, text) schickt den Befehl ab. */
 export function controlAction(U, S, op, ds, send) {
-  const c = (S.hp?.controls || []).find((x) => x.id === ds.id);
+  const c = [...(S.hp?.controls || []), ...energyControls(S)].find((x) => x.id === ds.id);
   const ask = (value) => {
     const q = c && confirmFor(c, value);
     if (q) U.confirm = { id: c.id, value, title: q[0], text: q[1], note: describe(c, value) };

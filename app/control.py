@@ -1,11 +1,11 @@
-"""Wärmepumpe schalten: nur Entities aus der Freigabeliste, nur Werte innerhalb sicherer Grenzen."""
+"""Wärmepumpe, Batterie und Lastmanagement schalten: nur Entities aus der Freigabeliste, nur Werte innerhalb sicherer Grenzen."""
 from __future__ import annotations
 
 import logging
 import math
 from typing import Any
 
-from .compute import _ids, control_spec, wallbox_control_ids
+from .compute import _ids, control_spec, energy_control_ids, wallbox_control_ids
 from .ha import HAClient
 
 log = logging.getLogger("bed.control")
@@ -21,7 +21,7 @@ class ControlError(Exception):
 async def apply(ha: HAClient, cfg: dict, entity_id: str, value: Any) -> dict:
     if not cfg["system"].get("control_enabled", True):
         raise ControlError(403, "Steuerung ist in den Einstellungen ausgeschaltet")
-    allowed = _ids(cfg["entities"].get("heatpump_controls")) + wallbox_control_ids(cfg["entities"])
+    allowed = _ids(cfg["entities"].get("heatpump_controls")) + wallbox_control_ids(cfg["entities"]) + energy_control_ids(cfg["entities"])
     if entity_id not in allowed:
         raise ControlError(403, "Dieser Regler ist nicht freigegeben")
     st = ha.states.get(entity_id)
@@ -29,7 +29,7 @@ async def apply(ha: HAClient, cfg: dict, entity_id: str, value: Any) -> dict:
         raise ControlError(409, "Regler ist in Home Assistant gerade nicht verfügbar")
     spec = control_spec(entity_id, st)
     domain = spec["domain"]
-    if domain in ("switch", "input_boolean"):
+    if domain in ("switch", "input_boolean", "automation"):
         if not isinstance(value, bool):
             raise ControlError(422, "Schalter erwartet true oder false")
         service, data = ("turn_on" if value else "turn_off"), {"entity_id": entity_id}

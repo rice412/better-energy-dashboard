@@ -106,7 +106,7 @@ async def run() -> None:
                 break
             await asyncio.sleep(0.25)
         await page_ok(pg, errs, "#/start", "[data-egrid='start'] [data-rowbar]", "Start")
-        for tab, sel in (("jetzt", "[data-egrid='uebersicht']"), ("planen", "[data-egrid='e-plan'] .pl-card"), ("statistik", "[data-egrid='e-stat']")):
+        for tab, sel in (("jetzt", "[data-egrid='uebersicht']"), ("planen", "[data-egrid='e-plan'] .pl-card"), ("statistik", "[data-egrid='e-stat']"), ("steuerung", "[data-card='batterie'] [data-act='ctl:pick']")):
             await page_ok(pg, errs, "#/uebersicht", "[data-act='etab:jetzt']", f"Energie {tab}")
             await pg.click(f"[data-act='etab:{tab}']")
             await asyncio.sleep(1.2)
