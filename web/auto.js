@@ -58,7 +58,7 @@ export function plan(S, now = Date.now()) {
   const target = Number(C.target_soc) || 80;
   const known = C.soc != null && C.soc > 0;
   // Ohne Akkustand rechnet die Automatik ab 30 % und zählt das schon Geladene dazu
-  const soc = known ? C.soc : auto ? Math.min(100, SOC_GUESS + ((W.session_kwh || 0) * LOSS * 100) / cap) : SOC_GUESS;
+  const soc = known ? C.soc : auto ? Math.min(100, SOC_GUESS + ((W.plugged ? W.session_kwh || 0 : 0) * LOSS * 100) / cap) : SOC_GUESS;
   const eff = auto ? LOSS : 1;
   const need = Math.max(0, ((target - soc) / 100) * cap) / eff;
 
