@@ -44,6 +44,13 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .tile { padding: 8px 12px; border-radius: 12px; background: var(--tile); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .k { font-size: 11px; color: var(--mute); }
 .pill { padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+/* Eingestellte Werte: grün = erreicht, rötlich = noch nicht erreicht (web/ziel.js). Die Kachel ist nur leicht getönt. */
+:root { --z-ok: #3DD68C; --z-no: #F28B87; }
+[data-theme="hell"] { --z-ok: #137A4B; --z-no: #BF3B36; }
+.z-ok, .en-dial:not(.off) .en-dt.z-ok { color: var(--z-ok); }
+.z-no, .en-dial:not(.off) .en-dt.z-no { color: var(--z-no); }
+.zt-ok { background: color-mix(in srgb, var(--z-ok) 11%, var(--tile)) !important; }
+.zt-no { background: color-mix(in srgb, var(--z-no) 11%, var(--tile)) !important; }
 button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Lichtstrahl auf den Flusslinien: kurzer heller Abschnitt, der in Flussrichtung läuft. */

@@ -4,6 +4,7 @@ import { esc, fmt, snAttr } from './util.js';
 import { PO, priceColorer, priceLegend, nowColor, priceOverlay } from './preisopts.js';
 import { sensorKeys } from './sensor.js';
 import { clock } from './charts.js';
+import { wbState, zMin, zCls, zNum } from './ziel.js';
 
 // Seite "Auto": Fahrzeug und Wallbox, Ladeeinstellungen, Ladevorschau bis zur Abfahrt.
 
@@ -184,7 +185,7 @@ function carCard(S, U = {}, ctx = {}) {
     bild: `<div style="position:relative;flex:0 0 ${ctx.phone ? 200 : 188}px;background:#050506"><img src="tavascan.webp" alt="${esc(C.name || 'Fahrzeug')}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 50%;display:block">
 <div style="position:absolute;left:14px;top:12px;display:flex;flex-direction:column;gap:4px"><b style="font-size:17px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7)">${esc(C.name || 'Fahrzeug')}</b></div>
 <span class="pill" style="position:absolute;left:14px;bottom:12px;background:${pill[1]};color:${pill[2]};backdrop-filter:blur(6px)">${pill[0]}</span></div>`,
-    akku: `<div style="display:flex;flex-direction:column;gap:5px"${snAttr(sensorKeys(S, 'car_soc'), 'Akku')}><div style="display:flex;align-items:baseline;gap:8px"><b class="num" style="font-size:26px">${known ? `${fmt(C.soc, 0)} %` : '–'}</b><span class="k">${known ? `Akku · Ziel ${fmt(C.target_soc, 0)} %` : 'Akkustand kommt, sobald das Fahrzeug verbunden ist'}</span></div>${bar}</div>`,
+    akku: `<div style="display:flex;flex-direction:column;gap:5px"${snAttr(sensorKeys(S, 'car_soc'), 'Akku')}><div style="display:flex;align-items:baseline;gap:8px"><b ${zNum(known ? zMin(C.soc, C.target_soc) : null)} style="font-size:26px">${known ? `${fmt(C.soc, 0)} %` : '–'}</b><span class="k">${known ? `Akku · Ziel ${fmt(C.target_soc, 0)} %` : 'Akkustand kommt, sobald das Fahrzeug verbunden ist'}</span></div>${bar}</div>`,
     reichweite: tile('Reichweite', C.range_km > 0 ? `${fmt(C.range_km, 0)} km` : '–', 'laut Fahrzeug', ['car_range']),
     sitzung: tile('Sitzung', W.session_kwh != null ? `${fmt(W.session_kwh, 1)} kWh` : '–', 'seit Anstecken', ['wallbox_session_energy']),
     gesamt: tile('Wallbox gesamt', W.total_kwh != null ? `${fmt(W.total_kwh, 0)} kWh` : '–', 'bisher geladen', ['wallbox_total_energy']),
@@ -206,10 +207,10 @@ function switchHtml(act, on, label, locked) {
 
 const stepBtn = (act, ds, label, sign, dis) => `<button type="button" data-act="${act}" ${ds} ${dis} aria-label="${label}" class="nav3d" style="justify-content:center;padding:0;border-radius:10px;width:34px;height:34px;font-size:19px;color:var(--text)">${sign}</button>`;
 
-function stepTile(kind, key, title, hint, value, dis) {
-  return `<div style="display:flex;flex-direction:column;gap:4px;min-width:0;padding:8px 10px;border-radius:12px;background:var(--tile)">
+function stepTile(kind, key, title, hint, value, dis, z = null) {
+  return `<div class="${zCls(z, true)}" style="display:flex;flex-direction:column;gap:4px;min-width:0;padding:8px 10px;border-radius:12px;background:var(--tile)">
 <span style="font-size:12px;font-weight:600">${title}</span>
-<div style="display:flex;align-items:center;justify-content:space-between;gap:6px">${stepBtn(`${kind}:step`, `data-key="${key}" data-dir="-1"`, `${title} weniger`, '−', dis)}<span class="num" style="font-size:16px;text-align:center">${value}</span>${stepBtn(`${kind}:step`, `data-key="${key}" data-dir="1"`, `${title} mehr`, '+', dis)}</div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:6px">${stepBtn(`${kind}:step`, `data-key="${key}" data-dir="-1"`, `${title} weniger`, '−', dis)}<span ${zNum(z)} style="font-size:16px;text-align:center">${value}</span>${stepBtn(`${kind}:step`, `data-key="${key}" data-dir="1"`, `${title} mehr`, '+', dis)}</div>
 <span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${hint}</span></div>`;
 }
 
@@ -226,15 +227,20 @@ function settingsCard(S, U, ctx = {}) {
   const dis = locked ? 'disabled' : '';
   const on = (k) => (U.wbDraft?.[ctl[k]?.id] != null ? !!U.wbDraft[ctl[k].id] : ctl[k]?.state === 'on');
   const autoOn = S.wallbox?.auto_on;
+  // Die Vorschau rechnet mit den angezeigten Werten, damit die Farbe beim Tippen sofort stimmt
+  const C = { ...S.car, ...(U.carDraft || {}) };
+  const live = Object.fromEntries(Object.entries(ctl).map(([k, c]) => [k, c && U.wbDraft?.[c.id] != null ? { ...c, state: typeof U.wbDraft[c.id] === 'boolean' ? (U.wbDraft[c.id] ? 'on' : 'off') : U.wbDraft[c.id] } : c]));
+  const S2 = { ...S, car: C, wallbox: { ...S.wallbox, ctl: live } };
+  const Z = wbState(S2, (k) => (k in C ? C[k] : live[k]?.state), plan(S2));
   const wbTiles = WB_FIELDS.map(([key, title, hint, , show]) => {
     const v = wbValue(U, S, key);
     const lim = Number(S.wallbox?.limit_a);
     const h = key === 'max_strom' && lim > 0 && lim < v ? `Wallbox max. ${fmt(lim, 1)} A (${fmt(lim * LOAD_KW, 1)} kW)` : hint;
-    return v == null ? '' : stepTile('wb', key, title, h, show(v), dis);
+    return v == null ? '' : stepTile('wb', key, title, h, show(v), dis, Z[key]);
   });
   const carTiles = CAR_FIELDS.map(([key, title, hint, , , , show]) => {
     const v = carValue(U, S, key);
-    return stepTile('car', key, title, hint, show(v), dis);
+    return stepTile('car', key, title, hint, show(v), dis, Z[key]);
   });
   const tileList = [wbTiles[0], wbTiles[1], wbTiles[2], carTiles[0], wbTiles[3], wbTiles[4], carTiles[1], carTiles[2]];
   const tiles = tileList.filter(Boolean).join('');

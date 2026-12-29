@@ -1,6 +1,7 @@
 import { esc, fmt } from './util.js';
 import { ico, card } from './start.js';
 import { innerGrid } from './inner.js';
+import { climateState, zNum } from './ziel.js';
 
 // Karte „Geräte“ einer Raumseite: Fernseher und Lautsprecher (Ein/Aus, Quelle, Lautstärke, Wiedergabe),
 // Schalter, Auswahlfelder, Zahlen, Thermostate, Szenen und Skripte des Raums.
@@ -37,7 +38,7 @@ function select(d) {
 function stepper(d) {
   const unit = d.kind === 'climate' ? ' °C' : d.unit ? ` ${d.unit}` : '';
   const sub = d.kind === 'climate' && d.cur != null ? `<span class="k" style="display:block;font-size:11px">jetzt ${fmt(d.cur, 1)} °C</span>` : '';
-  return `<div class="rm-row"><span class="rm-rl" data-act="ent:${esc(d.id)}" style="cursor:pointer">${esc(d.name)}${sub}</span><span class="rm-step"><button class="nav3d" data-act="dv:value" data-id="${esc(d.id)}" data-dir="-1" aria-label="${esc(d.name)} senken" ${d.v <= d.min ? 'disabled' : ''}>−</button><b class="num">${num(d.v, d.step)}<span class="rm-unit">${esc(unit)}</span></b><button class="nav3d" data-act="dv:value" data-id="${esc(d.id)}" data-dir="1" aria-label="${esc(d.name)} erhöhen" ${d.v >= d.max ? 'disabled' : ''}>+</button></span></div>`;
+  return `<div class="rm-row"><span class="rm-rl" data-act="ent:${esc(d.id)}" style="cursor:pointer">${esc(d.name)}${sub}</span><span class="rm-step"><button class="nav3d" data-act="dv:value" data-id="${esc(d.id)}" data-dir="-1" aria-label="${esc(d.name)} senken" ${d.v <= d.min ? 'disabled' : ''}>−</button><b ${zNum(d.kind === 'climate' ? climateState(d.mode, d.cur, d.v) : null)}>${num(d.v, d.step)}<span class="rm-unit">${esc(unit)}</span></b><button class="nav3d" data-act="dv:value" data-id="${esc(d.id)}" data-dir="1" aria-label="${esc(d.name)} erhöhen" ${d.v >= d.max ? 'disabled' : ''}>+</button></span></div>`;
 }
 
 function runner(d) {

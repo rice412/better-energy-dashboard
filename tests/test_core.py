@@ -1737,3 +1737,45 @@ def test_delta_message_only_changed_parts():
     c = split_parts({"ts": 3, "power": {"pv": 2}, "home": None})
     m = json.loads(delta_message(b, c, 3))
     assert m["delta"] == {"home": None} and m["removed"] == ["home.rooms"]
+
+
+def test_werte_einfaerben():
+    """web/ziel.js: true = erreicht (grün), false = nicht erreicht (rötlich), null = neutral."""
+    import json, shutil, subprocess
+    from pathlib import Path
+    import pytest
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node fehlt")
+    js = """
+import('./web/ziel.js').then((z) => {
+  const v = { max_preis: 20, min_pv: 4000, max_strom: 16, target_soc: 90 };
+  const S = { price: { now: 25 }, power: { pv: 9000, house: 5000, wallbox: 4000, battery_charge: 1000 }, car: { soc: 60 },
+    wallbox: { plugged: true, enabled: false, charging: false } };
+  const P = { known: true, left: 3, complete: true };
+  const wb = (s, p = P, w = v) => z.wbState({ ...S, ...s }, (k) => w[k], p);
+  const H = { ww_temp: 50, flow_temp: 30, heating_active: false };
+  console.log(JSON.stringify({
+    sur: z.pvSurplus(S.power), a: wb({}), b: wb({ price: { now: 20 }, car: { soc: 90 } }, { ...P, left: 0 }),
+    none: wb({ price: {}, power: {}, car: {}, wallbox: {} }, { known: false }),
+    aus: wb({ power: { pv: 0, house: 500 }, wallbox: { plugged: true, enabled: true } }).aus,
+    cap: wb({ wallbox: { limit_a: 10 } }).max_strom, later: wb({}, { ...P, complete: false }).ready_by,
+    pvOff: wb({}, P, { ...v, min_pv: 0 }).min_pv,
+    hp: ['wwseltemp', 'wwcomfoff', 'wwmaxtemp', 'selflowtemp', 'wwhyston'].map((k) => z.hpState(H, 'number.boiler_' + k, k === 'wwcomfoff' ? 55 : 50)),
+    single: [false, true].map((o) => z.hpState(H, 'number.boiler_wwseltempsingle', 60, o)),
+    flow: z.hpState({ ...H, heating_active: true }, 'number.boiler_selflowtemp', 35),
+    cl: [z.climateState('heat', 20, 21), z.climateState('cool', 20, 21), z.climateState('off', 20, 21), z.climateState('heat', null, 21)],
+    ww: z.wwState({ hp: H, price: { now: 10 }, power: { grid_export: 0 }, ww_auto: { mode: 'normal', hold_left: 5 } },
+      (k) => ({ plan_hours: 3, limit_ct: 12, pv_surplus_w: 1000, base_temp: 48, boost_temp: 55 })[k], 2),
+  }));
+});"""
+    r = json.loads(subprocess.run([node, "-e", js], cwd=Path(__file__).resolve().parent.parent, capture_output=True, text=True, check=True).stdout)
+    assert r["sur"] == 7000   # der eigene Ladestrom zählt nicht als Verbrauch
+    assert r["a"] == {"max_preis": False, "min_pv": True, "max_strom": None, "ein": False, "aus": None, "target_soc": False, "ready_by": False, "battery_kwh": None}
+    assert (r["b"]["max_preis"], r["b"]["target_soc"], r["b"]["ready_by"], r["b"]["ein"]) == (True, True, True, None)
+    assert set(r["none"].values()) == {None}
+    assert (r["aus"], r["cap"], r["later"], r["pvOff"]) == (False, False, None, None)
+    assert r["hp"] == [True, False, True, None, None]
+    assert r["single"] == [None, False] and r["flow"] is False
+    assert r["cl"] == [False, True, None, None]
+    assert r["ww"] == {"plan_hours": True, "limit_ct": True, "pv_surplus_w": False, "base_temp": True, "boost_temp": False, "hold_min": False}

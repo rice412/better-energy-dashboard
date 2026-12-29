@@ -4,6 +4,7 @@ import { ico, card, homeData, roomBar, hasPopup, listAction } from './start.js';
 import { geraeteCard } from './geraete.js';
 import { torCard } from './tor.js';
 import { innerGrid } from './inner.js';
+import { zMin, zNum } from './ziel.js';
 
 // Raumseite: Klima, Lichter, Rollos, Geräte (Fernseher, Schalter …) und (im Wohnzimmer) der Kamin samt Kaminsteuerung.
 // Die Karten liegen im Layout-Raster (Seite "raum") und sind im Layout-Editor änderbar.
@@ -98,10 +99,10 @@ function automationen(D, room, ui, ctx = {}) {
 /** Anzeige des Ofenzustands: Home Assistant liefert den Text des Ofens, sonst Ein/Aus. */
 const fpStatus = (f) => (!f.available ? 'Nicht erreichbar' : f.state || (f.on ? 'Ein' : 'Aus'));
 
-function stepper(key, spec, unit, label, dis) {
+function stepper(key, spec, unit, label, dis, ist = null) {
   if (!spec) return '';
   const lo = spec.v <= spec.min, hi = spec.v >= spec.max;
-  return `<div class="rm-row"><span class="rm-rl">${label}</span><span class="rm-step"><button class="nav3d" data-act="fp:${key}" data-dir="-1" aria-label="${esc(label)} senken" ${dis || lo ? 'disabled' : ''}>−</button><b class="num">${num(spec.v, spec.step < 1 ? 1 : 0)}<span class="rm-unit">${unit}</span></b><button class="nav3d" data-act="fp:${key}" data-dir="1" aria-label="${esc(label)} erhöhen" ${dis || hi ? 'disabled' : ''}>+</button></span></div>`;
+  return `<div class="rm-row"><span class="rm-rl">${label}</span><span class="rm-step"><button class="nav3d" data-act="fp:${key}" data-dir="-1" aria-label="${esc(label)} senken" ${dis || lo ? 'disabled' : ''}>−</button><b ${zNum(zMin(ist, spec.v))}>${num(spec.v, spec.step < 1 ? 1 : 0)}<span class="rm-unit">${unit}</span></b><button class="nav3d" data-act="fp:${key}" data-dir="1" aria-label="${esc(label)} erhöhen" ${dis || hi ? 'disabled' : ''}>+</button></span></div>`;
 }
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
@@ -122,7 +123,7 @@ function kamin(S, D, ui, room, ctx = {}) {
   const parts = {
     kopf: `<div class="rm-fphead"><span class="rm-fire${glow}">${ico('fireplace', 36)}</span><span style="min-width:0;flex:1 1 auto"><b style="font-size:20px">${esc(f.name)}</b><span class="rm-state${glow}">${esc(fpStatus(f))}</span></span><button class="nav3d rm-pw${glow}" data-act="fp:power" data-val="${f.on ? 0 : 1}" ${dis ? 'disabled' : ''} style="${BTN};height:44px;gap:6px;flex:none">${ico('power', 16)}${f.on ? 'Aus' : 'Ein'}</button></div>${err}`,
     stufe: levelRow,
-    soll: stepper('target', f.target, ' °C', 'Solltemperatur', dis),
+    soll: stepper('target', f.target, ' °C', 'Solltemperatur', dis, dis ? null : f.temp),
     werte: `<div class="rm-ms">${metric('thermo', num(f.temp), ' °C', 'Raum', fid.sensor || fid.temp)}${metric('flame', num(f.smoke, 0), ' °C', 'Rauchgas', fid.smoke)}${metric('gauge', num(f.power_kw, 1), ' kW', 'Leistung', fid.power_kw)}</div>`,
     pellets: pel,
     steuerung: auto,
@@ -168,7 +169,7 @@ function kaminAuto(f) {
   const times = f.start != null || f.end != null ? `<div class="rm-times">${time('start', 'Start', f.start)}${time('end', 'Ende', f.end)}</div>${f.start != null && f.end != null ? windowBar(f) : ''}` : '';
   const dis = f.auto && !on ? 'dim' : '';
   return `<div class="rm-sec">${head('clock', 'Kaminsteuerung', sw)}
-<div class="rm-auto ${dis}">${times}${stepper('temp_on', f.temp_on, ' °C', 'Einschalten unter', false)}${stepper('temp_off', f.temp_off, ' °C', 'Ausschalten über', false)}${f.temp_on && f.temp_off ? tempBar(f) : ''}</div></div>`;
+<div class="rm-auto ${dis}">${times}${stepper('temp_on', f.temp_on, ' °C', 'Einschalten unter', false, f.temp)}${stepper('temp_off', f.temp_off, ' °C', 'Ausschalten über', false, f.temp)}${f.temp_on && f.temp_off ? tempBar(f) : ''}</div></div>`;
 }
 
 /** Temperaturleiste: wo liegt die Raumtemperatur zu den beiden Schaltgrenzen. */

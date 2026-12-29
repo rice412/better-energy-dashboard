@@ -1,6 +1,7 @@
 import { layoutFor, gridHtml } from './layout.js';
 import { innerGrid } from './inner.js';
 import { esc, fmt } from './util.js';
+import { wwState, zMin, zCls, zNum } from './ziel.js';
 import { PO, priceColorer, priceLegend, nowColor, priceOverlay } from './preisopts.js';
 
 // Reiter "Warmwasser": großes Vorschau-Diagramm (Strompreis und geplante Boost-Zeiten) mit Schalter und Einstellwerten.
@@ -137,7 +138,7 @@ function tankCard(S, U, ctx = {}) {
     bild: `<div style="position:relative;flex:0 0 138px;background:#050506;display:flex;align-items:center;justify-content:${ctx.phone ? 'flex-end;padding-right:24px' : 'center'}"><div style="height:130px">${tankSvg(temp, base, boost, !!H.ww_charging)}</div>
 <div style="position:absolute;left:14px;top:12px"><b style="font-size:17px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7)">Warmwasserspeicher</b></div>
 <span class="pill" style="position:absolute;left:14px;bottom:12px;background:${pill[1]};color:${pill[2]};backdrop-filter:blur(6px)">${pill[0]}</span></div>`,
-    akku: `<div style="display:flex;flex-direction:column;gap:5px"><div style="display:flex;align-items:baseline;gap:8px"><b class="num" style="font-size:26px">${deg(temp)}</b><span class="k">Speicher (TW1) · Soll ${H.ww_setpoint == null ? '–' : `${fmt(H.ww_setpoint, 0)} °C`}</span></div>
+    akku: `<div style="display:flex;flex-direction:column;gap:5px"><div style="display:flex;align-items:baseline;gap:8px"><b ${zNum(zMin(temp, H.ww_setpoint))} style="font-size:26px">${deg(temp)}</b><span class="k">Speicher (TW1) · Soll ${H.ww_setpoint == null ? '–' : `${fmt(H.ww_setpoint, 0)} °C`}</span></div>
 <div style="position:relative;height:6px;border-radius:3px;background:var(--track);overflow:visible"><i style="display:block;height:100%;width:${pct.toFixed(1)}%;border-radius:3px;background:${GREEN}"></i><b style="position:absolute;left:${mark.toFixed(1)}%;top:-3px;width:2px;height:12px;background:var(--text);opacity:.6" title="Normal ${fmt(base, 0)} °C"></b></div></div>`,
     intern: tile('Intern', deg(H.ww_temp_internal), 'Temperatur im Gerät'),
     zusatz: tile('Zusatzheizer', H.aux ? esc(H.aux) : '–', 'Heizstab'),
@@ -170,9 +171,10 @@ function settingsCard(S, U, ctx = {}) {
         : '<span class="pill" style="background:var(--tile);color:var(--mute)">Automatik aus</span>';
   const sw = `<button type="button" data-act="ww:toggle" ${dis} role="switch" aria-checked="${on}" aria-label="Warmwasser-Automatik" style="flex:none;width:52px;height:30px;border-radius:15px;border:0;padding:3px;display:flex;align-items:center;justify-content:${on ? 'flex-end' : 'flex-start'};background:${on ? 'var(--accent)' : 'var(--track)'}"><i style="width:24px;height:24px;border-radius:50%;background:#fff;display:block"></i></button>`;
   const sb = 'justify-content:center;padding:0;border-radius:10px;width:34px;height:34px;font-size:19px;color:var(--text)';
-  const tileList = FIELDS.map(([key, title, hint, , , , show]) => `<div style="display:flex;flex-direction:column;gap:4px;min-width:0;padding:8px 10px;border-radius:12px;background:var(--tile)">
+  const Z = wwState(S, val, wwRows(S).find((r) => r.now)?.code);
+  const tileList = FIELDS.map(([key, title, hint, , , , show]) => `<div class="${zCls(Z[key], true)}" style="display:flex;flex-direction:column;gap:4px;min-width:0;padding:8px 10px;border-radius:12px;background:var(--tile)">
 <span style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${title}</span>
-<div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><button type="button" class="nav3d" data-act="ww:step" data-key="${key}" data-dir="-1" ${dis} aria-label="${title} weniger" style="${sb}">−</button><span class="num" style="font-size:16px;text-align:center">${show(Number(val(key)))}</span><button type="button" class="nav3d" data-act="ww:step" data-key="${key}" data-dir="1" ${dis} aria-label="${title} mehr" style="${sb}">+</button></div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><button type="button" class="nav3d" data-act="ww:step" data-key="${key}" data-dir="-1" ${dis} aria-label="${title} weniger" style="${sb}">−</button><span ${zNum(Z[key])} style="font-size:16px;text-align:center">${show(Number(val(key)))}</span><button type="button" class="nav3d" data-act="ww:step" data-key="${key}" data-dir="1" ${dis} aria-label="${title} mehr" style="${sb}">+</button></div>
 <span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${hint}</span></div>`);
   const err = A.error ? `<span style="font-size:12px;color:#EF5350">Nicht gesetzt: ${esc(A.error)}</span>` : '';
   const ctlErr = U.wwErr && Date.now() - U.wwErr.at < 15000 ? `<span style="font-size:12px;color:#EF5350">Nicht gespeichert: ${esc(U.wwErr.text)}</span>` : '';

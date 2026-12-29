@@ -1,5 +1,6 @@
 import { esc, fmt } from './util.js';
 import { ico, card } from './start.js';
+import { zMin, zMax, zNum } from './ziel.js';
 
 // Sonnenautomatik der Rollos-Seite: alle Rollos nach Sonnenhöhe öffnen und schließen.
 // Die Automatik läuft im Server; hier werden nur die Einstellungen angezeigt und geändert.
@@ -24,8 +25,8 @@ function gauge(s) {
 <div class="so-gl"><span>Zu · unter ${num(s.close_elevation)}°</span><span>0°</span><span>Auf · ab ${num(s.open_elevation)}°</span></div></div>`;
 }
 
-function stepper(key, v, label, min, max) {
-  return `<div class="rm-row"><span class="rm-rl">${label}</span><span class="rm-step"><button class="nav3d" data-act="sun:${key}" data-dir="-1" aria-label="${esc(label)} senken" ${v <= min ? 'disabled' : ''}>−</button><b class="num">${num(v)}<span class="rm-unit">°</span></b><button class="nav3d" data-act="sun:${key}" data-dir="1" aria-label="${esc(label)} erhöhen" ${v >= max ? 'disabled' : ''}>+</button></span></div>`;
+function stepper(key, v, label, min, max, z) {
+  return `<div class="rm-row"><span class="rm-rl">${label}</span><span class="rm-step"><button class="nav3d" data-act="sun:${key}" data-dir="-1" aria-label="${esc(label)} senken" ${v <= min ? 'disabled' : ''}>−</button><b ${zNum(z)}>${num(v)}<span class="rm-unit">°</span></b><button class="nav3d" data-act="sun:${key}" data-dir="1" aria-label="${esc(label)} erhöhen" ${v >= max ? 'disabled' : ''}>+</button></span></div>`;
 }
 
 const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -75,9 +76,9 @@ export function sonneCard(D, ui) {
   return card('rm-card', `<div class="rm-h"><span class="rm-hi">${ico('sun', 18)}</span><span class="lbl" style="font-size:12px">Sonnenautomatik</span></div>
 ${live}${gauge(s)}
 <div class="k so-msg">${esc(msg)}</div>
-${block('open', 'Öffnen', s.open_on, `${stepper('open_elevation', s.open_elevation, 'Ab Sonnenhöhe', -10, 30)}
+${block('open', 'Öffnen', s.open_on, `${stepper('open_elevation', s.open_elevation, 'Ab Sonnenhöhe', -10, 30, s.open_on ? zMin(sun?.elevation, s.open_elevation) : null)}
 <div class="k" style="font-size:11px;margin-bottom:-4px">An diesen Tagen, nicht vor (leer = keine Grenze)</div>${dayRow(s, 'open', true)}`)}
-${block('close', 'Schließen', s.close_on, `${stepper('close_elevation', s.close_elevation, 'Unter Sonnenhöhe', -20, 20)}
+${block('close', 'Schließen', s.close_on, `${stepper('close_elevation', s.close_elevation, 'Unter Sonnenhöhe', -20, 20, s.close_on ? zMax(sun?.elevation, s.close_elevation) : null)}
 <div class="k" style="font-size:11px;margin-bottom:-4px">An diesen Tagen</div>${dayRow(s, 'close', false)}`)}
 <div class="so-btns"><button class="nav3d" data-act="lst:all" data-do="allopen" ${open ? '' : 'disabled'}>Jetzt alle öffnen</button><button class="nav3d" data-act="lst:all" data-do="allclose" ${shut ? '' : 'disabled'}>Jetzt alle schließen</button></div>
 <button class="nav3d so-exb" data-act="sun:exlist" aria-expanded="${!!ui?.sunEx}">Ausnahmen${nEx ? ` (${nEx})` : ''} ${ui?.sunEx ? '▴' : '▾'}</button>${exList}

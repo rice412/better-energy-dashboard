@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.58.0
+
+- Eingestellte Werte zeigen jetzt auf einen Blick, ob sie gerade erreicht sind: grün heißt erreicht, leicht rot heißt noch nicht erreicht. Auf den Seiten Auto und Warmwasser ist zusätzlich die Kachel leicht getönt.
+  - **Auto:** Die Preisgrenze ist grün, solange der aktuelle Preis darunter liegt, der PV-Überschuss, sobald genug Sonnenstrom übrig ist, das Ladeziel beim passenden Akkustand und „Fertig bis“, wenn das Ziel laut Vorschau bis zur Abfahrt erreicht wird. Der maximale Strom wird rot, wenn die Wallbox selbst niedriger begrenzt. Die Ein- und Ausschaltzeiten sind rot, solange die Wartezeit läuft.
+  - **Wärmepumpe:** Warmwasser-Einstellungen, WW-Modi und Steuerung vergleichen die Temperaturen mit dem Speicher und, während geheizt wird, mit dem Vorlauf.
+  - **Räume und Rollos:** Thermostate und Kamin vergleichen mit der Raumtemperatur, die Sonnenautomatik mit der Sonnenhöhe.
+- Werte ohne Vergleich bleiben neutral, zum Beispiel Akkugröße, Uhrzeiten des Silentmodus oder ein Akkustand, den das Fahrzeug nicht meldet.
+
 ## 0.57.0
 
 - Schnellere Live-Verbindung: Nach dem ersten vollen Stand schickt der Server nur noch die Teile, die sich geändert haben. Bei einem großen Home Assistant waren das bisher rund 70 KB pro Sekunde an jedes Gerät, jetzt meist nur wenige KB. Tablet und Smartphone müssen dadurch viel weniger einlesen.
