@@ -19,7 +19,7 @@ export const INNER = {
     page: 'auto', card: 'laden', label: 'Ladeeinstellungen',
     parts: {
       kopf: 'Titel und Status', 'sw-aktiv': 'Schalter Lastmanagement', 'sw-sofort': 'Schalter Sofortladen',
-      t0: 'Preisgrenze', t1: 'PV-Überschuss ab', t2: 'Maximaler Strom', t3: 'Ladeziel', t4: 'Einschalten nach', t5: 'Ausschalten nach', t6: 'Fertig bis', t7: 'Akkugröße',
+      t0: 'Preisgrenze / Akkustand', t1: 'PV-Überschuss ab', t2: 'Maximaler Strom', t3: 'Ladeziel', t4: 'Einschalten nach', t5: 'Ausschalten nach', t6: 'Fertig bis', t7: 'Akkugröße',
     },
     def: [
       P('kopf', 1, 1, 24, 3), P('sw-aktiv', 1, 4, 12, 3), P('sw-sofort', 13, 4, 12, 3),
@@ -132,7 +132,7 @@ INNER['wp-ctl.g3'] = listEntry('wp-ctl', 'g3', 'Zusatzheizer', ['Zusatzheizer ge
 // Energie · Steuerung: Zeilen wie in web/esteuer.js (ENERGY_CARDS)
 INNER['e-steuer.arbitrage'] = listEntry('e-steuer', 'arbitrage', 'Preis-Arbitrage', ['Status', 'Automation', 'Batterie halten', 'Min. Preisspread', 'Ziel SoC', 'Ladeleistung', 'Batteriegröße', 'Min SoC normal', 'Hausverbrauch']);
 INNER['e-steuer.batterie'] = listEntry('e-steuer', 'batterie', 'Batterie (FoxESS)', ['Betriebsart', 'Min SoC am Netz', 'Zwangsladen', 'Zwangsentladen', 'Max. Ladestrom', 'Max. Entladestrom', 'Max SoC']);
-INNER['e-steuer.lastmanagement'] = listEntry('e-steuer', 'lastmanagement', 'Lastmanagement', ['Lastmanagement aktiv', 'Wallbox dynamisch laden', 'Sofortladen', 'Netz-Limit', 'Wallbox max. Strom', 'Max. Ladeleistung', 'Max. Ladepreis', 'Min. PV-Überschuss', 'Einschaltverzögerung', 'Ausschaltverzögerung']);
+INNER['e-steuer.lastmanagement'] = listEntry('e-steuer', 'lastmanagement', 'Lastmanagement', ['Lastmanagement aktiv', 'Wallbox dynamisch laden', 'Sofortladen', 'Netz-Limit', 'Wallbox max. Strom', 'Max. Ladeleistung', 'Max. Ladepreis', 'Min. PV-Überschuss', 'Einschaltverzögerung', 'Ausschaltverzögerung', 'Günstige Stunden']);
 
 // --- Startseite: Karten mit mehreren Teilen. inset = Rand der Karte (Polster plus Linie) in px, pad = Abstand des Rasters ---
 const startEntry = (card, label, inset, parts, def) => { INNER[`start.${card}`] = { page: 'start', card, label, inset, pad: 4, parts, def }; };

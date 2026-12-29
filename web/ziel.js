@@ -28,8 +28,9 @@ export function wbState(S, val, P) {
   const max = n(val('max_strom')), minPv = n(val('min_pv')), lim = n(W.limit_a);
   const sur = pvSurplus(S.power);
   const pvOk = minPv > 0 ? zMin(sur, minPv) : null;
-  const priceOk = zMax(S.price?.now, val('max_preis'));
-  const full = priceOk === true || W.ctl?.sofort?.state === 'on';
+  const auto = val('automatik') === 'on';   // Automatik: die Preisgrenze zählt nicht, geladen wird nach Plan
+  const priceOk = auto ? null : zMax(S.price?.now, val('max_preis'));
+  const full = priceOk === true || (auto && W.plan_now === true) || W.ctl?.sofort?.state === 'on';
   const amps = W.charging && n(S.power?.wallbox) != null ? S.power.wallbox / 690 : null;
   return {
     max_preis: priceOk,

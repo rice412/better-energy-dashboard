@@ -1760,6 +1760,69 @@ def test_delta_message_only_changed_parts():
     assert m["delta"] == {"home": None} and m["removed"] == ["home.rooms"]
 
 
+def test_lademodus_automatik_plan():
+    """web/auto.js: die Automatik nimmt die günstigsten Felder bis zur Abfahrt, wartet auf fehlende Preise und lädt bei Zeitnot durch."""
+    import json, os, shutil, subprocess
+    from pathlib import Path
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node fehlt")
+    js = """
+globalThis.window = { addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) };
+globalThis.document = { addEventListener() {}, documentElement: {} };
+import('./web/auto.js').then((m) => {
+  const h = (x) => new Date(2026, 0, 10, x).getTime();
+  const today = Array(96).fill(30), tomorrow = Array(96).fill(25);
+  for (let i = 8; i < 20; i++) tomorrow[i] = 10 + i / 100;            // 02:00 bis 05:00 billig
+  const S = (soc, auto, price = { today, tomorrow }) => ({ price, car: { soc, target_soc: 80, battery_kwh: 77, ready_by: '08:00' },
+    wallbox: { session_kwh: 0, ctl: { automatik: { state: auto ? 'on' : 'off' }, max_preis: { state: 26 }, sofort: { state: 'off' }, max_strom: { state: 16 } } } });
+  const slots = (P) => P.rows.filter((r) => r.cheap).map((r) => new Date(r.t).getHours() + new Date(r.t).getMinutes() / 60);
+  const a = m.plan(S(60, true), h(22)), wait = m.plan(S(60, true, { today, tomorrow: [] }), h(12)), rush = m.plan(S(20, true, { today, tomorrow: [] }), h(6));
+  console.log(JSON.stringify({
+    a: slots(a), left: a.left, reached: a.reached, need: a.need, wait: slots(wait).length, waitComplete: wait.complete,
+    rush: slots(rush).length, rows: rush.rows.length, done: slots(m.plan(S(80, true), h(22))).length, man: slots(m.plan(S(60, false), h(22))).length,
+  }));
+});"""
+    r = json.loads(subprocess.run([node, "-e", js], cwd=Path(__file__).resolve().parent.parent, capture_output=True, text=True, check=True, env={**os.environ, "TZ": "Europe/Berlin"}).stdout)
+    assert r["a"] == [2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75]           # 17,1 kWh = 7 Felder plus eins als Reserve
+    assert r["left"] < 0.05 and round(r["reached"]) == 80 and round(r["need"], 1) == 17.1
+    assert r["wait"] == 0 and r["waitComplete"] is False                 # Nachtpreise fehlen noch, Zeit reicht: warten
+    assert r["rush"] == r["rows"] == 8                                   # zwei Stunden bis zur Abfahrt: alles nehmen
+    assert r["done"] == 0
+    assert r["man"] == 32                                                # Manuell: alles bis zur Preisgrenze
+
+
+def test_lademodus_werte_und_schalten(tmp_path):
+    import asyncio
+    from app import control
+    states = {
+        "input_number.lastmanagement_auto_ladeziel": _st(90, "%", min=20, max=100, step=5),
+        "input_datetime.lastmanagement_auto_abfahrt": _st("08:30:00"),
+        "input_number.lastmanagement_auto_akkustand_eingabe": _st(0, "%", min=0, max=100, step=1),
+        "input_boolean.lastmanagement_wallbox_automatik": _st("off"),
+        "sensor.lastmanagement_auto_akkustand": _st("unknown", "%"),
+    }
+    cfg = copy.deepcopy(DEFAULTS)
+    d = compute.build(states, cfg, True)
+    assert (d["car"]["target_soc"], d["car"]["ready_by"], d["car"]["battery_kwh"], d["car"]["soc"]) == (90, "08:30", 77.0, None)
+    assert set(d["car"]["ctl"]) == {"target_soc", "ready_by", "soc"}     # ohne Helfer bleibt die Akkugröße in den Einstellungen
+    assert compute.build({}, cfg, True)["car"]["ready_by"] == "08:00"
+    ha = _FakeHA(states)
+    asyncio.run(control.apply(ha, cfg, "input_datetime.lastmanagement_auto_abfahrt", "07:15"))
+    asyncio.run(control.apply(ha, cfg, "input_boolean.lastmanagement_wallbox_automatik", True))
+    assert ha.calls == [
+        ("input_datetime", "set_datetime", {"entity_id": "input_datetime.lastmanagement_auto_abfahrt", "time": "07:15:00"}),
+        ("input_boolean", "turn_on", {"entity_id": "input_boolean.lastmanagement_wallbox_automatik"}),
+    ]
+    for bad in ("25:00", "7:15", 7, "07:15:00; x"):
+        with pytest.raises(control.ControlError) as e:
+            asyncio.run(control.apply(ha, cfg, "input_datetime.lastmanagement_auto_abfahrt", bad))
+        assert e.value.status == 422
+    # Der alte Platzhalter für den Akkustand wird durch den neuen Sensor ersetzt
+    (tmp_path / "settings.yaml").write_text("entities:\n  car_soc: input_number.tavascan_akkustand\n", encoding="utf-8")
+    assert Settings(tmp_path).get()["entities"]["car_soc"] == "sensor.lastmanagement_auto_akkustand"
+
+
 def test_werte_einfaerben():
     """web/ziel.js: true = erreicht (grün), false = nicht erreicht (rötlich), null = neutral."""
     import json, shutil, subprocess
