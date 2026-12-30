@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.68.0
+
+- Neu: **Zurück zur Startseite.** Wird das Display eine Weile nicht berührt, wechselt es von allein auf die Startseite. Am Tablet sind 2 Minuten voreingestellt, an Handy und PC ist es aus. Einstellen kannst du das unter Einstellungen → Dieses Gerät, für jedes Gerät getrennt.
+- Ein offenes Kamerabild, das Anordnen von Karten und eine noch nicht gespeicherte Darstellung der Preisdiagramme werden dabei nicht unterbrochen.
+
 ## 0.67.0
 
 - **„Setzen“ gibt es nicht mehr.** Wenn du bei Batterie, Wärmepumpe, Warmwasser oder Alarmanlage einen Wert mit − oder + änderst, wird er etwa eine Sekunde nach dem letzten Tippen von allein übernommen. Damit überlappt dort auch nichts mehr.
