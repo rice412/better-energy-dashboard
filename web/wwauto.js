@@ -2,6 +2,7 @@ import { layoutFor, gridHtml } from './layout.js';
 import { innerGrid } from './inner.js';
 import { esc, fmt } from './util.js';
 import { wwState, zMin, zCls, zNum } from './ziel.js';
+import { helpBtn } from './hilfe.js';
 import { PO, priceColorer, priceLegend, nowColor, priceOverlay } from './preisopts.js';
 
 // Reiter "Warmwasser": großes Vorschau-Diagramm (Strompreis und geplante Boost-Zeiten) mit Schalter und Einstellwerten.
@@ -173,13 +174,13 @@ function settingsCard(S, U, ctx = {}) {
   const sb = 'justify-content:center;padding:0;border-radius:10px;width:34px;height:34px;font-size:19px;color:var(--text)';
   const Z = wwState(S, val, wwRows(S).find((r) => r.now)?.code);
   const tileList = FIELDS.map(([key, title, hint, , , , show]) => `<div class="${zCls(Z[key], true)}" style="display:flex;flex-direction:column;gap:4px;min-width:0;padding:8px 10px;border-radius:12px;background:var(--tile)">
-<span style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${title}</span>
+<span style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${title}${helpBtn(`ww-${key}`, title)}</span>
 <div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><button type="button" class="nav3d" data-act="ww:step" data-key="${key}" data-dir="-1" ${dis} aria-label="${title} weniger" style="${sb}">−</button><span ${zNum(Z[key])} style="font-size:16px;text-align:center">${show(Number(val(key)))}</span><button type="button" class="nav3d" data-act="ww:step" data-key="${key}" data-dir="1" ${dis} aria-label="${title} mehr" style="${sb}">+</button></div>
 <span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${hint}</span></div>`);
   const err = A.error ? `<span style="font-size:12px;color:#EF5350">Nicht gesetzt: ${esc(A.error)}</span>` : '';
   const ctlErr = U.wwErr && Date.now() - U.wwErr.at < 15000 ? `<span style="font-size:12px;color:#EF5350">Nicht gespeichert: ${esc(U.wwErr.text)}</span>` : '';
   const reason = on && A.reason ? esc(A.reason) + (A.hold_left ? ` · Umschalten frühestens in ${A.hold_left} min` : '') : 'Aus: die Solltemperatur bleibt, wie sie ist';
-  const parts = { kopf: `<div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Warmwasser nach Strompreis</span>${pill}${err}${ctlErr}<span class="k" style="margin-left:auto">Gelten sofort</span></div>`, schalter: `<div style="display:flex;align-items:center;gap:12px">${sw}<div style="display:flex;flex-direction:column;min-width:0"><b style="font-size:14px">Warmwasser nach Strompreis</b><span class="k">${reason}</span></div></div>` };
+  const parts = { kopf: `<div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Warmwasser nach Strompreis</span>${pill}${err}${ctlErr}<span class="k" style="margin-left:auto">Gelten sofort</span></div>`, schalter: `<div style="display:flex;align-items:center;gap:12px">${sw}<div style="display:flex;flex-direction:column;min-width:0"><b style="font-size:14px">Warmwasser nach Strompreis${helpBtn('ww-enabled', 'Warmwasser nach Strompreis')}</b><span class="k">${reason}</span></div></div>` };
   tileList.forEach((t, i) => { parts[`t${i}`] = t; });
   const own = innerGrid('wp-ww.einst', parts, ctx);
   return `<section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px">
