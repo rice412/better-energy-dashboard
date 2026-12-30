@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.67.0
+
+- **„Setzen“ gibt es nicht mehr.** Wenn du bei Batterie, Wärmepumpe, Warmwasser oder Alarmanlage einen Wert mit − oder + änderst, wird er etwa eine Sekunde nach dem letzten Tippen von allein übernommen. Damit überlappt dort auch nichts mehr.
+- Ging etwas schief, steht oben eine Meldung und der alte Wert ist wieder zu sehen.
+- Nur wenn du die Grenze des Hausanschlusses erhöhst, fragt die App weiterhin nach, weil ein zu hoher Wert ihn überlasten kann.
+
 ## 0.66.1
 
 - Behoben: In „Auto“ unter „Weitere Einstellungen“ haben sich bei eigener Anordnung die Knöpfe oben und die Schalter darunter überlappt. Die Auswahl steht jetzt in der Titelzeile.
