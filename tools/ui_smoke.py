@@ -115,6 +115,15 @@ async def run() -> None:
                 check(await pg.locator("[data-card='prognose'] .es-prog").count() > 0, "Energie statistik: Hochrechnung")
             if tab == "jetzt":
                 check(await pg.locator("[data-card='preis'] .pr-now").count() > 0, "Energie jetzt: aktueller Preis im Diagramm")
+        await pg.evaluate("""fetch('api/settings', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({entities: {
+            pv_irradiance: 'sensor.wetter_einstrahlung', pv_temperature: 'sensor.wetter_aussen', pv_precipitation: 'sensor.wetter_niederschlag'}})})""")
+        await pg.click("[data-act='etab:planen']")
+        await asyncio.sleep(4)
+        check("gelernt aus" in await pg.inner_text("[data-card='hinweise']"), "Solarprognose: aus dem Wetter gelernt")
+        check("Schnee auf den Modulen erwartet" in await pg.inner_text("[data-card='hinweise']"), "Solarprognose: Schnee angekündigt")
+        await pg.click("[data-act^='pvadj:']")
+        await asyncio.sleep(3.5)
+        check(await pg.locator("[data-act='pvadj:1']").count() == 1, "Solarprognose: ausgeschaltet")
         await page_ok(pg, errs, "#/auto", "[data-egrid='auto']", "Auto")
         await page_ok(pg, errs, "#/waermepumpe", "[data-act^='wptab:']", "Wärmepumpe")
         for tab in ("live", "stat", "ww", "modi", "ctl"):

@@ -224,12 +224,38 @@ def _power_stats(req: dict, start: datetime, end: datetime, step: timedelta) -> 
     return out
 
 
+def _wetter(sid: str, t: datetime) -> float:
+    """Erfundenes Wetter für die Solarprognose: in ein paar Stunden Frost und Schnee, sonst trocken."""
+    d = t.astimezone()
+    if "einstrahlung" in sid:
+        h = d.hour + 0.5
+        return round(150 * max(0.0, math.sin((h - 7.5) / 9 * math.pi)), 1) if 7.5 <= h <= 16.5 else 0.0
+    ahead = (t - datetime.now(timezone.utc)).total_seconds() / 3600
+    if "aussen" in sid:
+        return -2.0 if ahead > 3 else 3.0
+    return 0.6 if 3 < ahead < 12 else 0.0
+
+
+def _wetter_data(sid: str) -> list[dict]:
+    t0 = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    return [{"datetime": (t0 + timedelta(hours=n)).isoformat(), "value": _wetter(sid, t0 + timedelta(hours=n))} for n in range(72)]
+
+
+for _sid, _u in (("sensor.wetter_einstrahlung", "W/m²"), ("sensor.wetter_aussen", "°C"), ("sensor.wetter_niederschlag", "mm/h")):
+    STATES[_sid] = _st(_sid, _wetter(_sid, datetime.now(timezone.utc)), _u, data=_wetter_data(_sid))
+
+
 def _statistics(req: dict) -> dict:
     """Erfundene Statistik: Stundenmittel bzw. Tageswerte."""
     if req.get("period") == "month" and "change" in (req.get("types") or []):
         return _month_stats(req)
     start = datetime.fromisoformat(req["start_time"])
     end = datetime.fromisoformat(req["end_time"])
+    if any("sensor.wetter_" in s for s in req["statistic_ids"]):
+        out, t0 = {}, start.replace(minute=0, second=0, microsecond=0)
+        for sid in req["statistic_ids"]:
+            out[sid] = [{"start": int((t0 + timedelta(hours=n)).timestamp() * 1000), "mean": _wetter(sid, t0 + timedelta(hours=n))} for n in range(int((end - t0).total_seconds() // 3600))]
+        return out
     step = {"5minute": timedelta(minutes=5), "hour": timedelta(hours=1), "day": timedelta(days=1), "month": timedelta(days=30)}[req["period"]]
     if any("ladeleistung" in s for s in req["statistic_ids"]) and any("power_zuhause" in s for s in req["statistic_ids"]):
         return _power_stats(req, start, end, step)

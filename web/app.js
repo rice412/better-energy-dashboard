@@ -11,6 +11,7 @@ import { layoutAction, layoutPointer } from './layouteditor.js';
 import { initEditMode, syncEditMode } from './editmode.js';
 import { initWandtablet, syncWandtablet } from './wandtablet.js';
 import { learnAction, loadBattery } from './batterie.js';
+import { pvAdjust } from './planen.js';
 import { loadStats } from './statistik.js';
 import { ruhePageHtml } from './ruhe.js';
 import { customCardHtml, customPageHtml, quickService, setCustom, setDrawHook } from './eigene.js';
@@ -371,6 +372,7 @@ $view.addEventListener('click', (e) => {
   if (kind === 'lst') { listAction(ui, ui.S, id, a.dataset); draw(); return; }
   if (kind === 'au') { autoRun(ui, ui.S, id); draw(); setTimeout(draw, 4100); return; }
   if (kind === 'ww') { autoAction(ui, ui.S, id, a.dataset, sendWw); draw(); return; }
+  if (kind === 'pvadj') { pvAdjust(ui, id === '1', draw); return; }
   if (kind === 'bplearn') { learnAction(ui, id === '1', draw); return; }
   if (kind === 'ovs') {
     ui.ovs[id] = !ui.ovs[id];

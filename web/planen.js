@@ -255,6 +255,11 @@ export function hints(S, now = Date.now()) {
       out.push({ level: 'info', icon: 'bolt', href: '#/uebersicht', text: `Strom ist gerade teuer (${fmt(S.price.now, 1)} ct/kWh)`, sub: next ? `günstiger ab ${hm(next.t)}` : 'heute bleibt es teuer' });
     }
   }
+  // Schnee auf den Modulen, jetzt oder in den nächsten zwei Tagen (geschätzt in app/pv_forecast.py)
+  const pf = S.pv_forecast;
+  const at = (t) => `${dayWord(t)} ${hm(t)}`;
+  if (pf?.snow) out.push({ level: 'info', icon: 'sun', href: '#/uebersicht', text: 'Schnee auf den Modulen', sub: `Ertrag voraussichtlich gering${pf.snow_until ? ` · frei etwa ab ${at(pf.snow_until)}` : ''}` });
+  else if (pf?.snow_from) out.push({ level: 'info', icon: 'sun', href: '#/uebersicht', text: 'Schnee auf den Modulen erwartet', sub: `etwa ab ${at(pf.snow_from)} · morgen ${fmt(S.energy?.pv_forecast_tomorrow, 1)} statt ${fmt(pf.plain_tomorrow, 1)} kWh` });
   // 4. Auto nicht eingesteckt, obwohl bald ein günstiges Ladefenster kommt
   const need = carNeed(S);
   if (S.wallbox?.plugged === false && need && need.kwh >= 3) {
@@ -264,13 +269,38 @@ export function hints(S, now = Date.now()) {
   return out;
 }
 
-export function hinweiseCard(S, ctx = {}) {
+/** Fuß der Karte auf der Seite Energie: Prognose und Schalter „Wetter einbeziehen“. */
+function pvRow(S, U) {
+  const pf = S.pv_forecast;
+  if (!pf?.ready) return '';
+  const on = U.pvDraft ?? pf.adjust;
+  const err = U.pvErr || (on ? pf.error : '');
+  const sub = err ? esc(err) : on && pf.active ? `aus Wettervorhersage und Schnee, gelernt aus ${pf.days} Tagen` : on ? 'wird berechnet' : 'ohne Wetterdaten der App';
+  return `<div style="flex:none;display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:10px"><div class="pl-t"><b>Solarprognose: heute ${fmt(S.energy?.pv_forecast_today, 1)} · morgen ${fmt(S.energy?.pv_forecast_tomorrow, 1)} kWh</b><span class="k">${sub}</span></div>
+<button type="button" class="st-sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="Wetter und Schnee in die Solarprognose einbeziehen" data-act="pvadj:${on ? 0 : 1}"${U.wsOpen && !U.pvBusy ? '' : ' disabled'} style="margin-left:auto"></button></div>`;
+}
+
+/** Schalter der Solarprognose. */
+export async function pvAdjust(ui, on, draw) {
+  ui.pvDraft = on; ui.pvBusy = true; ui.pvErr = ''; draw();
+  try {
+    const r = await fetch(ui.api('api/settings'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pv_forecast: { adjust: on } }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Fehler ${r.status}`);
+  } catch (e) {
+    ui.pvErr = String(e.message || e);
+  }
+  ui.pvBusy = false;
+  setTimeout(() => { delete ui.pvDraft; draw(); }, 2000);
+  draw();
+}
+
+export function hinweiseCard(S, ctx = {}, U = null) {
   const list = hints(S);
   const body = list.length
     ? list.map((h) => `<a class="pl-hint ${h.level}" href="${esc(h.href || '#')}"><span class="pl-i">${svg(I[h.icon] || I.bolt)}</span><span class="pl-t"><b>${esc(h.text)}</b>${h.sub ? `<span class="k">${esc(h.sub)}</span>` : ''}</span><svg class="pl-go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>`).join('')
     : `<div class="pl-empty">${svg(I.ok, 26)}<b>Alles in Ordnung</b><span class="k">Keine offenen Fenster bei Heizung, keine schwachen Batterien, kein teurer Strom in Sicht.</span></div>`;
   return `<section class="card pl-card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px">
 <div style="display:flex;align-items:center;gap:10px"><span class="lbl">Hinweise</span>${list.length ? `<span class="pill" style="background:rgba(245,183,59,.16);color:#F5B73B">${list.length}</span>` : ''}</div>
-<div class="pl-list">${body}</div>
+<div class="pl-list">${body}</div>${U ? pvRow(S, U) : ''}
 </section>`;
 }

@@ -19,6 +19,7 @@ from .alarm_pin import AlarmPin
 from .battery_plan import BatteryPlan
 from .guard import IngressOnly
 from .ha import HAClient
+from .pv_forecast import PvForecast
 from .settings import Settings
 from .sun_blinds import SunBlinds
 from .wblimit import WbLimit
@@ -30,7 +31,8 @@ log = logging.getLogger("bed")
 settings = Settings(config.CONFIG_DIR)
 ha = HAClient(config.HA_WS_URL, config.HA_REST_URL, config.HA_TOKEN)
 ww = WwAuto(ha, settings, config.CONFIG_DIR)
-battery = BatteryPlan(ha, settings, config.CONFIG_DIR)
+pv = PvForecast(ha, settings)
+battery = BatteryPlan(ha, settings, config.CONFIG_DIR, pv)
 wb_limit = WbLimit(config.CONFIG_DIR)
 alarm_pin = AlarmPin(config.CONFIG_DIR)
 registry = home.Registry()
@@ -45,6 +47,7 @@ _last_parts: dict[str, str] = {}
 def snapshot() -> dict:
     cfg = settings.get()
     data = compute.build(ha.states, cfg, ha.connected)
+    pv.apply(data, cfg)
     data["ww_auto"] = {**cfg["ww_auto"], **ww.status()}
     data["battery_plan"] = battery.status()
     data["wallbox"]["limit_a"] = wb_limit.update(data)
@@ -106,7 +109,7 @@ async def _broadcast_loop() -> None:
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI):
-    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(_broadcast_loop()), asyncio.create_task(ww.run()), asyncio.create_task(sunblinds.run()), asyncio.create_task(battery.run()), asyncio.create_task(home.run(ha, registry)), asyncio.create_task(agenda.run(ha, plan, settings.get, home._today))]
+    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(_broadcast_loop()), asyncio.create_task(ww.run()), asyncio.create_task(sunblinds.run()), asyncio.create_task(battery.run()), asyncio.create_task(pv.run()), asyncio.create_task(home.run(ha, registry)), asyncio.create_task(agenda.run(ha, plan, settings.get, home._today))]
     log.info("Einstellungen: %s", settings.path)
     try:
         yield
@@ -205,6 +208,12 @@ async def get_energy_battery() -> dict:
         return await battery.overview(settings.get())
     except energy_log.LogError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
+
+
+@app.get("/api/energy/pv")
+async def get_energy_pv() -> dict:
+    """Solarprognose: Stand und Rückblick je Tag, zum Prüfen der Rechnung."""
+    return {**pv.status(settings.get()), "days_back": pv.review}
 
 
 @app.get("/api/energy/charges")
@@ -516,6 +525,7 @@ async def put_settings(patch: dict = Body(...)) -> dict:
         raise HTTPException(422, str(exc)) from exc
     ww.poke()
     battery.poke()
+    pv.poke()
     sunblinds.poke()
     ha.changed.set()
     return new
