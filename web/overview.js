@@ -7,6 +7,7 @@ import { innerGrid } from './inner.js';
 import { fensterCard, hinweiseCard } from './planen.js';
 import { energyControlHtml } from './esteuer.js';
 import { controlModal, controlNote } from './steuerung.js';
+import { ersparnisCard, fahrplanCard, ladeListeCard, ladeSummeCard, verbrauchCard } from './batterie.js';
 import { jahrCard, monateCard, prognoseCard, tabelleCard } from './statistik.js';
 
 function kpis(S) {
@@ -56,8 +57,10 @@ const CARDS = {
   preis: (S, H, U, ctx) => priceChartCard(S, H, U, ctx),
 };
 
-export const E_TABS = [['jetzt', 'Jetzt'], ['planen', 'Planen'], ['statistik', 'Statistik'], ['steuerung', 'Steuerung']];
+export const E_TABS = [['jetzt', 'Jetzt'], ['planen', 'Planen'], ['batterie', 'Batterie'], ['laden', 'Ladungen'], ['statistik', 'Statistik'], ['steuerung', 'Steuerung']];
 const PLAN = { fenster: (S, U, ctx) => fensterCard(S, ctx), hinweise: (S, U, ctx) => hinweiseCard(S, ctx) };
+const BAT = { fahrplan: fahrplanCard, ersparnis: ersparnisCard, verbrauch: verbrauchCard };
+const LADEN = { summe: ladeSummeCard, liste: ladeListeCard };
 const STAT = { jahr: (S, U, ctx) => jahrCard(U, ctx), monate: (S, U, ctx) => monateCard(U, ctx), tabelle: (S, U, ctx) => tabelleCard(U, ctx), prognose: (S, U, ctx) => prognoseCard(U, ctx) };
 
 /** Energie-Seite mit Reitern: Jetzt (Übersicht), Planen (Zeitfenster, Hinweise), Statistik (Monate, Jahr), Steuerung (Batterie, Wallbox). */
@@ -68,6 +71,8 @@ export function overviewHtml(S, H, U, profile = 'tablet') {
   const bar = `<div style="flex:0 0 ${phone ? 'auto' : '50px'};display:flex;align-items:center;gap:12px"><div role="tablist" aria-label="Bereich" style="display:flex;gap:8px;padding:5px 7px 8px;border-radius:16px;background:var(--tile);${phone ? 'overflow-x:auto' : ''}">${tabs}</div>${tab === 'steuerung' && !phone ? controlNote(U) : ''}</div>`;
   let body;
   if (tab === 'planen') body = gridHtml(profile, layoutFor(profile, 'e-plan'), (id, ctx) => PLAN[id]?.(S, U, ctx) || '', { inner: true });
+  else if (tab === 'batterie') body = gridHtml(profile, layoutFor(profile, 'e-batterie'), (id, ctx) => BAT[id]?.(S, U, ctx) || '', { inner: true });
+  else if (tab === 'laden') body = gridHtml(profile, layoutFor(profile, 'e-laden'), (id, ctx) => LADEN[id]?.(S, U, ctx) || '', { inner: true });
   else if (tab === 'statistik') body = gridHtml(profile, layoutFor(profile, 'e-stat'), (id, ctx) => STAT[id]?.(S, U, ctx) || '', { inner: true });
   else if (tab === 'steuerung') body = energyControlHtml(S, U, profile);
   else {

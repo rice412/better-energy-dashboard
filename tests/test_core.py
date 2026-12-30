@@ -1863,3 +1863,175 @@ import('./web/ziel.js').then((z) => {
     assert r["single"] == [None, False] and r["flow"] is False
     assert r["cl"] == [False, True, None, None]
     assert r["ww"] == {"plan_hours": True, "limit_ct": True, "pv_surplus_w": False, "base_temp": True, "boost_temp": False, "hold_min": False}
+
+
+# --- Batterie-Fahrplan, Ersparnis, Ladeprotokoll -------------------------------------------------
+
+def _slot(t, h=1.0, **kw):
+    s = {"t": t, "h": h, "pv": 0.0, "imp": 0.0, "exp": 0.0, "chg": 0.0, "dis": 0.0, "wb": 0.0, **kw}
+    s.setdefault("house", max(0.0, s["pv"] + s["imp"] + s["dis"] - s["exp"] - s["chg"]))
+    return s
+
+
+_BP = {"active": True, "cap": 8.0, "charge_kw": 4.0, "target": 90, "min": 15, "max": 100, "spread": 15, "kw": 1.0, "hold": True, "loss": 5}
+
+
+def test_fahrplan_regeln_der_automation():
+    from app.battery_plan import decide
+
+    hor = [16.0] * 8 + [25.0] * 24 + [35.0] * 12 + [25.0] * 20
+    assert decide(hor, 20, _BP, 1.0) == "laden"
+    assert decide(hor, 90, _BP, 1.0) == "halten"                        # voll: für die Spitze aufheben
+    assert decide(hor[32:], 90, _BP, 1.0) == "frei"                     # Spitze: entladen
+    assert decide(hor, 20, {**_BP, "spread": 30}, 1.0) == "halten"      # Spread zu klein zum Laden
+    assert decide(hor, 90, {**_BP, "hold": False}, 1.0) == "frei"
+    assert decide([], 50, _BP, 1.0) == "frei"
+
+
+def test_fahrplan_vorschau_laedt_haelt_entlaedt():
+    from app.battery_plan import blocks, simulate
+
+    hor = [16.0] * 8 + [25.0] * 24 + [35.0] * 12 + [25.0] * 20
+    prices = [(1000 * 900 + i * 900, 0.25, c) for i, c in enumerate(hor)]
+    rows = simulate(prices, 20, _BP, lambda t: 1.5, lambda t: 0.0, True, prices[0][0])
+    seq = [b["m"] for b in blocks(rows, 0.25)]
+    assert seq[:3] == ["laden", "halten", "entladen"]
+    assert max(r["soc"] for r in rows) == 90 and min(r["soc"] for r in rows) >= 15
+    peak = [r for r in rows if r["ct"] == 35.0]
+    assert all(r["m"] == "entladen" for r in peak)                      # die ganze Spitze ist gedeckt
+    # ausgeschaltete Automation: keine Netzladung, kein Halten
+    off = simulate(prices, 60, {**_BP, "active": False}, lambda t: 1.0, lambda t: 0.0, False, prices[0][0])
+    assert off[0]["m"] == "entladen" and "laden" not in {r["m"] for r in off}
+
+
+def test_gelernter_wert_passt_zu_den_teuren_stunden():
+    from app.battery_plan import decide, needed_kw
+
+    # Vorrat 6 kWh, teuer sind 12 Abschnitte (3 h). Dort braucht das Haus 2 kW, sonst 0,5 kW
+    hor = [25.0] * 16 + [35.0] * 12 + [26.0] * 8
+    net = [0.5] * 16 + [2.0] * 12 + [0.5] * 8
+    kw = needed_kw(hor, net, 90, _BP)
+    assert round(kw, 2) == 2.0 and decide(hor, 90, _BP, kw) == "halten"
+    assert 0.2 <= needed_kw(hor, [0.0] * 36, 90, _BP) <= 5
+
+
+def test_verbrauchsprofil_nach_wochentag():
+    from datetime import datetime, timezone
+
+    from app.energy_log import load_at, profile
+
+    t0 = int(datetime(2026, 11, 2, tzinfo=timezone.utc).timestamp())     # Montag
+    slots = []
+    for i in range(28 * 24):
+        t = t0 + i * 3600
+        d = datetime.fromtimestamp(t, timezone.utc)
+        house = 3.0 if d.weekday() == 5 and d.hour == 12 else 1.0
+        slots.append(_slot(t, imp=house + (11 if d.hour == 2 else 0), wb=11.0 if d.hour == 2 else 0.0))
+    now = t0 + 28 * 86400
+    p = profile(slots, timezone.utc, now)
+    assert p["days"] == 28
+    assert p["kw"][5][12] > 2 and p["kw"][1][12] < 1.3                  # Samstagmittag anders als Dienstag
+    assert abs(p["kw"][0][2] - 1.0) < 0.01                              # Laden des Autos zählt nicht mit
+    assert load_at(p, t0 + 5 * 86400 + 12 * 3600, timezone.utc, 9) == p["kw"][5][12]
+    assert profile(slots[:24], timezone.utc, t0 + 86400) is None and load_at(None, now, timezone.utc, 0.7) == 0.7
+
+
+def test_ersparnis_netz_und_sonne():
+    from datetime import timezone
+
+    from app.energy_log import by_month, savings
+
+    t0 = 1_798_000_000 // 86400 * 86400
+    # 4 kWh nachts für 16 ct aus dem Netz, abends 3 kWh bei 36 ct genutzt. Wechselrichter 5 %, Batterie 92 % (wenig Daten)
+    slots = [_slot(t0, imp=5.2, chg=4.0, price=16.0, soc=30), _slot(t0 + 3600, imp=1.0, price=20.0, soc=60), _slot(t0 + 18 * 3600, dis=3.0, price=36.0, soc=30)]
+    d = savings(slots, timezone.utc, 8.0, 5.0, 8.25)[0]
+    cost = 4 / 0.95 * 16 * 3 / (4 * 0.92)
+    assert abs(d["grid"] - (3 * 0.95 * 36 - cost) / 100) < 0.002 and d["pv"] == 0
+    assert d["chg_ct"] == 16.0 and d["dis_ct"] == 36.0
+    # Sonnenstrom kostet nur die entgangene Einspeisung
+    sun = savings([_slot(t0, pv=4.0, chg=3.0, price=30.0, soc=50), _slot(t0 + 7200, dis=2.0, price=30.0, soc=30)], timezone.utc, 8.0, 5.0, 8.25)[0]
+    assert sun["pv"] > 0.35 and sun["grid"] == 0
+    # Entladen ohne bekannten Einkauf zählt nicht, ohne Preise gibt es keine Werte
+    assert savings([_slot(t0, dis=2.0, price=30.0)], timezone.utc, 8, 5, 8.25)[0]["grid"] == 0
+    assert savings([_slot(t0, dis=2.0)], timezone.utc, 8, 5, 8.25) == []
+    assert by_month([d])[0]["grid"] == round(d["grid"], 2)
+
+
+def test_zeitreihe_feine_werte_vor_stundenwerten():
+    from app.energy_log import timeline
+
+    hourly = {"imp": {0: 1.0, 3600: 2.0}, "pv": {0: 0.0, 3600: 0.0}, "price": {0: 20.0}}
+    fine = {"imp": {3600 + i * 300: 3.0 for i in range(12)}, "price": {7200: 25.0}}
+    out = timeline(hourly, fine)
+    assert out[0]["h"] == 1.0 and out[0]["imp"] == 1.0 and len(out) == 13   # Stunde 1 nur fein, Preis allein zählt nicht
+    assert abs(sum(s["imp"] * s["h"] for s in out) - 4.0) < 1e-6
+
+
+def test_ladeprotokoll_sitzungen():
+    from datetime import timezone
+
+    from app.energy_log import charge_months, per_100km, sessions
+
+    t0 = 1_798_000_000 // 3600 * 3600
+    rows = [_slot(t0, imp=11, wb=11, price=20.0, session=11.0), _slot(t0 + 3600, imp=0.5, price=40.0, session=11.0),
+            _slot(t0 + 6 * 3600, imp=11, wb=11, price=30.0, session=22.0),                      # Pause wegen Preis: gleiche Ladung
+            _slot(t0 + 8 * 3600, imp=0.5, price=30.0, session=0.0),                             # abgesteckt
+            _slot(t0 + 9 * 3600, pv=8, imp=3, house=11, wb=10, price=30.0, session=10.0)]
+    s = sessions(rows, 8.0)
+    assert [x["kwh"] for x in s] == [22.0, 10.0]
+    assert s[0]["cost"] == 5.5 and s[0]["ct"] == 25.0 and s[0]["pv_pct"] == 0
+    assert s[1]["pv_pct"] == 70 and s[1]["cost"] == round((7 * 8 + 3 * 30) / 100, 2)
+    # ohne Sitzungszähler trennt eine lange Pause
+    for r in rows:
+        r.pop("session")
+    assert len(sessions(rows, 8.0)) == 2
+    m = charge_months(s, timezone.utc)[0]
+    assert m["n"] == 2 and m["kwh"] == 32.0 and m["cost"] == 6.96
+    day = 86400
+    assert per_100km(s, [(t0 - day, 100), (t0 + 2 * day, 180)])["state"] == "wait"               # zu wenig Strecke
+    k = per_100km(s, [(t0 - day, 100), (t0 + 20 * day, 300), (t0 + 30 * day, 300)])
+    assert k["state"] == "ok" and k["km"] == 200 and k["until"] == t0 + 20 * day and k["kwh"] == 16.0
+
+
+def test_verbrauch_lernen_setzt_helfer_und_stellt_zurueck(tmp_path, monkeypatch):
+    import asyncio
+
+    from app import battery_plan as bp
+    from app.settings import DEFAULTS, Settings, validate
+
+    assert DEFAULTS["battery_plan"]["learn_load"] is False
+    with pytest.raises(ValueError):
+        validate({"battery_plan": {"learn_load": 1}})
+    eid = "input_number.lastmanagement_hausverbrauch_kw"
+
+    class FakeHA:
+        connected = True
+
+        def __init__(self):
+            self.states = {eid: {"entity_id": eid, "state": "1.0", "attributes": {"min": 0.2, "max": 5, "step": 0.1}}}
+            self.calls = []
+
+        async def call_service(self, domain, service, data=None, **_):
+            self.calls.append(data["value"])
+            self.states[eid]["state"] = str(data["value"])
+
+    ha, st = FakeHA(), Settings(tmp_path)
+    eng = bp.BatteryPlan(ha, st, tmp_path)
+
+    async def fake_forecast(cfg, now=None):
+        return {"want": 1.8, "prof": {}, "missing": ""}
+
+    monkeypatch.setattr(eng, "forecast", fake_forecast)
+    asyncio.run(eng.tick())
+    assert ha.calls == []                                   # aus: nichts anfassen
+    st.update({"battery_plan": {"learn_load": True}})
+    asyncio.run(eng.tick())
+    asyncio.run(eng.tick())
+    assert ha.calls == [1.8] and eng.status()["value"] == 1.8
+    # Neustart merkt sich den Wert von Hand; Ausschalten stellt ihn wieder her
+    eng = bp.BatteryPlan(ha, st, tmp_path)
+    assert eng.manual == 1.0
+    st.update({"battery_plan": {"learn_load": False}})
+    asyncio.run(eng.tick())
+    asyncio.run(eng.tick())
+    assert ha.calls == [1.8, 1.0] and eng.manual is None

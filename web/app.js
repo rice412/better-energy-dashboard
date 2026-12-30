@@ -9,6 +9,7 @@ import { settingsHtml } from './einstellungen.js';
 import { layoutAction, layoutPointer } from './layouteditor.js';
 import { initEditMode, syncEditMode } from './editmode.js';
 import { initWandtablet, syncWandtablet } from './wandtablet.js';
+import { learnAction, loadBattery } from './batterie.js';
 import { loadStats } from './statistik.js';
 import { ruhePageHtml } from './ruhe.js';
 import { customCardHtml, customPageHtml, quickService, setCustom, setDrawHook } from './eigene.js';
@@ -176,6 +177,8 @@ function draw() {
     syncLicht();
     syncEditMode();
     if (cur === 'uebersicht' && ui.eTab === 'statistik') loadStats(ui, draw);
+    if (cur === 'uebersicht' && ui.eTab === 'batterie') loadBattery(ui, draw, 'bat');
+    if (cur === 'uebersicht' && ui.eTab === 'laden') loadBattery(ui, draw, 'chg');
   });
 }
 
@@ -354,6 +357,7 @@ $view.addEventListener('click', (e) => {
   if (kind === 'lst') { listAction(ui, ui.S, id, a.dataset); draw(); return; }
   if (kind === 'au') { autoRun(ui, ui.S, id); draw(); setTimeout(draw, 4100); return; }
   if (kind === 'ww') { autoAction(ui, ui.S, id, a.dataset, sendWw); draw(); return; }
+  if (kind === 'bplearn') { learnAction(ui, id === '1', draw); return; }
   if (kind === 'ovs') {
     ui.ovs[id] = !ui.ovs[id];
     try { localStorage.setItem('bed.ovs', JSON.stringify(ui.ovs)); } catch { /* egal */ }

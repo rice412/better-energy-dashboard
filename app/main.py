@@ -13,7 +13,8 @@ from fastapi import Body, FastAPI, HTTPException, Request, WebSocket, WebSocketD
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import agenda, compute, config, control, energy_stats, entity, history, home, hp_history, sensor_history, tiles
+from . import agenda, compute, config, control, energy_log, energy_stats, entity, history, home, hp_history, sensor_history, tiles
+from .battery_plan import BatteryPlan
 from .guard import IngressOnly
 from .ha import HAClient
 from .settings import Settings
@@ -27,6 +28,7 @@ log = logging.getLogger("bed")
 settings = Settings(config.CONFIG_DIR)
 ha = HAClient(config.HA_WS_URL, config.HA_REST_URL, config.HA_TOKEN)
 ww = WwAuto(ha, settings, config.CONFIG_DIR)
+battery = BatteryPlan(ha, settings, config.CONFIG_DIR)
 wb_limit = WbLimit(config.CONFIG_DIR)
 registry = home.Registry()
 sunblinds = SunBlinds(ha, settings, registry, config.CONFIG_DIR)
@@ -41,6 +43,7 @@ def snapshot() -> dict:
     cfg = settings.get()
     data = compute.build(ha.states, cfg, ha.connected)
     data["ww_auto"] = {**cfg["ww_auto"], **ww.status()}
+    data["battery_plan"] = battery.status()
     data["wallbox"]["limit_a"] = wb_limit.update(data)
     data["home"] = home.build(ha.states, registry, cfg, plan.events)
     data["custom"] = entity.custom_states(ha.states, registry, cfg) if registry.ready else {}
@@ -98,7 +101,7 @@ async def _broadcast_loop() -> None:
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI):
-    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(_broadcast_loop()), asyncio.create_task(ww.run()), asyncio.create_task(sunblinds.run()), asyncio.create_task(home.run(ha, registry)), asyncio.create_task(agenda.run(ha, plan, settings.get, home._today))]
+    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(_broadcast_loop()), asyncio.create_task(ww.run()), asyncio.create_task(sunblinds.run()), asyncio.create_task(battery.run()), asyncio.create_task(home.run(ha, registry)), asyncio.create_task(agenda.run(ha, plan, settings.get, home._today))]
     log.info("Einstellungen: %s", settings.path)
     try:
         yield
@@ -171,6 +174,28 @@ async def get_energy_stats() -> dict:
     try:
         return await energy_stats.stats(ha, settings.get())
     except energy_stats.StatsError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+
+
+@app.get("/api/energy/battery")
+async def get_energy_battery() -> dict:
+    """Fahrplan, Ersparnis und gelernter Verbrauch der Hausbatterie."""
+    if not ha.connected:
+        raise HTTPException(503, "Home Assistant nicht verbunden")
+    try:
+        return await battery.overview(settings.get())
+    except energy_log.LogError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+
+
+@app.get("/api/energy/charges")
+async def get_energy_charges() -> dict:
+    """Ladeprotokoll des Autos."""
+    if not ha.connected:
+        raise HTTPException(503, "Home Assistant nicht verbunden")
+    try:
+        return await energy_log.charges(ha, settings.get())
+    except energy_log.LogError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
 
 
@@ -465,6 +490,7 @@ async def put_settings(patch: dict = Body(...)) -> dict:
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     ww.poke()
+    battery.poke()
     sunblinds.poke()
     ha.changed.set()
     return new

@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.61.0
+
+- Neuer Reiter **Batterie** auf der Seite „Energie“ mit drei Karten:
+  - **Batterie-Fahrplan:** zeigt für heute und, sobald die Preise da sind, für morgen, wann die Hausbatterie lädt, hält und entlädt, mit erwartetem Ladestand und Strompreis. Die Vorschau rechnet mit denselben Regeln wie die Automation „Preis-Arbitrage“, dazu mit der PV-Prognose und deinem üblichen Verbrauch. Greift die Automation gerade nicht ein, steht der Grund darüber.
+  - **Ersparnis durch die Batterie:** Euro für heute, diesen und den letzten Monat sowie je Tag, getrennt nach Netzstrom und Sonnenstrom. Verluste beim Laden und Entladen sind abgezogen. Die Werte reichen bis zu drei Monate vor den laufenden Monat zurück.
+  - **Hausverbrauch:** dein typischer Verbrauch je Stunde und Wochentag aus den letzten vier Wochen, ohne Auto. Mit **Verbrauch lernen** trägt die App alle 15 Minuten den passenden Wert für die Automation ein, statt dass sie mit einer festen Zahl rechnet. Beim Ausschalten kommt der Wert von Hand zurück. Voreingestellt ist aus.
+- Neuer Reiter **Ladungen** mit dem Ladeprotokoll des Autos: jede Ladung zu Hause mit Zeit, Kilowattstunden, Kosten, Durchschnittspreis und Sonnenanteil, dazu die Summen des Monats. Ladungen, die älter als neun Tage sind, zeigt die App nur auf die Stunde genau.
+- **Kosten je 100 km** erscheinen, sobald unter `entities.car_odometer` ein Kilometerstand eingetragen ist und mindestens 200 km über 14 Tage erfasst sind.
+- Einspeisevergütung (8 ct/kWh) und Verlust des Wechselrichters (5 %) für diese Rechnungen stehen in der `settings.yaml` unter `battery_plan`.
+
 ## 0.60.0
 
 - Auf der Seite „Auto“ schaltest du jetzt zwischen **Manuell** und **Automatik** um. Manuell lädt wie bisher bis zu deiner Preisgrenze. Die Automatik sucht selbst die günstigsten Viertelstunden bis zur Abfahrt heraus, damit das Auto dann am Ladeziel ist.
