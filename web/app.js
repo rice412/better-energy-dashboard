@@ -427,7 +427,7 @@ $view.addEventListener('input', (e) => { const r = e.target.closest('.ec-range')
 // Leere eigene Ansicht: Knopf „Karte hinzufügen“
 $view.addEventListener('click', (e) => { const b = e.target.closest('[data-ep]'); if (b) startEditNewCard(b.dataset.ep); });
 window.addEventListener('resize', () => { fit(); draw(); });
-window.addEventListener('hashchange', () => { ui.fpPop = false; ui.pin = null; ui.pinMem = null; if (!location.hash.startsWith('#/einstellungen')) leavePriceSettings(); draw(); });
+window.addEventListener('hashchange', () => { ui.fpPop = false; ui.pin = null; ui.pinMem = null; ui.alSet = false; if (!location.hash.startsWith('#/einstellungen')) leavePriceSettings(); draw(); });
 fit();
 
 /** Aktion an einer Entität über den Server (prüft Freigabe, Dienst und Wert). Fehler als kurze Meldung. */

@@ -2,8 +2,10 @@
 
 ## 0.63.0
 
-- Neu: **PIN-Steuerung für die Alarmanlage**. Unter Alarm → Steuerung schaltest du sie ein und wählst dabei selbst eine 4-stellige PIN. Ändern und ausschalten geht dort ebenfalls, jeweils mit der bisherigen PIN.
-- Ist sie eingeschaltet, fragt die App die PIN ab, wenn du die Anlage ausschaltest, einen Alarm quittierst oder eine Alarm-Einstellung änderst. Aus „Anwesend“ auf Abwesend oder Nacht zu schalten geht weiter ohne PIN. Für mehrere Einstellungen nacheinander reicht eine Eingabe pro Minute.
+- **Alarmanlage vereinfacht:** Statt drei Reitern gibt es nur noch eine Ansicht. Links steht der Zustand mit dem Schalter „Automatisch“. Ist er aus, erscheint darunter der Schalter „Alarm“ für ein und aus. Rechts stehen alle Türen, Fenster und Melder, oben die, die offen sind oder keine Verbindung haben.
+- Zeiten, Nachtmodus, Nachricht, Sirenen, Licht und PIN stellst du einmal unter „Einstellungen“ (Zahnrad) oben rechts ein.
+- Neu: **PIN-Steuerung für die Alarmanlage**, ebenfalls unter „Einstellungen“. Beim Einschalten wählst du selbst eine 4-stellige PIN. Ändern und ausschalten geht dort mit der bisherigen PIN.
+- Ist sie eingeschaltet, fragt die App die PIN ab, wenn du die Anlage ausschaltest, einen Alarm quittierst oder eine Alarm-Einstellung änderst. Einschalten geht ohne PIN. Für mehrere Einstellungen nacheinander reicht eine Eingabe pro Minute.
 - Nach fünf falschen Eingaben musst du warten, zuerst eine Minute, später bis zu fünf Minuten.
 - Die PIN gilt nur in dieser App. In Home Assistant selbst und über die Knöpfe in der Nachricht auf dem Handy wird sie nicht abgefragt. Hast du sie vergessen, lösche die Datei `alarm_pin.json` im Konfigurationsordner der App, dann ist die PIN-Steuerung aus.
 

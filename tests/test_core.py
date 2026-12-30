@@ -2172,3 +2172,11 @@ def test_alarm_pin(tmp_path):
     p.change("set", None, "5555")       # Schutz aus: neue PIN ohne die alte
     p.path.unlink()                      # vergessen
     assert p.status() == {"on": False, "set": False}
+
+
+def test_alte_alarm_anordnung_stoert_nicht():
+    from app.settings import _layout
+
+    card = [{"id": "personen", "x": 1, "y": 1, "w": 4, "h": 4}]
+    keep = [{"id": "melder", "x": 1, "y": 1, "w": 4, "h": 4}]
+    assert _layout({"tablet": {"alarm-an": card, "alarm": keep}}) == {"tablet": {"alarm": keep}}

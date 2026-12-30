@@ -319,10 +319,11 @@ LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
     "liste-sicherheit": (8, ("unsicher", "sicher")),
     "liste-batterien": (8, ("schwach", "ok")),
     "kalender": (8, ("monat", "tag")),
-    "alarm-an": (8, ("status", "personen", "offen")),
-    "alarm-ab": (8, ("status", "folgen", "melder")),
+    "alarm": (8, ("status", "melder")),
     "alarm-st": (8, ("scharf", "pin", "nacht", "reaktion")),
 }
+# Seiten, die es nicht mehr gibt (0.62.0). Eine gespeicherte Anordnung davon fällt still weg.
+RETIRED_PAGES = {"alarm-an", "alarm-ab"}
 ROOM_PAGE_RE = re.compile(r"^raum-[a-z0-9-]{1,40}$")
 # Eigene Karten und Ansichten. Muss zu web/eigene.js passen.
 CUSTOM_ID_RE = re.compile(r"^c-[a-z0-9]{4,12}$")
@@ -561,6 +562,8 @@ def _layout(val: Any) -> dict:
             raise ValueError("layout: tablet oder phone mit Seiten erwartet")
         out[profile] = {}
         for page, cards in pages.items():
+            if page in RETIRED_PAGES:
+                continue
             if page in LAYOUT_PAGES:
                 rows_t, ids = LAYOUT_PAGES[page]
             elif isinstance(page, str) and ROOM_PAGE_RE.match(page):
