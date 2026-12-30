@@ -275,7 +275,7 @@ def sessions(slots: list[dict], feed_ct: float) -> list[dict]:
         if cur:
             if cur["_ses"] is not None and low is not None:
                 # Verhältnis statt fester kWh: manche Wallbox-Zähler melden in falscher Größenordnung
-                new = low < cur["_ses"] * 0.9 or gap > SESSION_MAX_GAP_S
+                new = gap > 0 and (low < cur["_ses"] * 0.9 or gap > SESSION_MAX_GAP_S)
             else:
                 new = gap > SESSION_GAP_S
         if cur is None or new:
