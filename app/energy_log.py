@@ -274,7 +274,8 @@ def sessions(slots: list[dict], feed_ct: float) -> list[dict]:
         gap = s["t"] - cur["end"] if cur else None
         if cur:
             if cur["_ses"] is not None and low is not None:
-                new = low < cur["_ses"] - 0.05 or gap > SESSION_MAX_GAP_S
+                # Verhältnis statt fester kWh: manche Wallbox-Zähler melden in falscher Größenordnung
+                new = low < cur["_ses"] * 0.9 or gap > SESSION_MAX_GAP_S
             else:
                 new = gap > SESSION_GAP_S
         if cur is None or new:
@@ -290,7 +291,8 @@ def sessions(slots: list[dict], feed_ct: float) -> list[dict]:
             cur["ct"] += (kwh - pv) * price + pv * feed_ct
             cur["priced"] += kwh
         if s.get("session") is not None:
-            cur["_ses"] = low = s["session"]
+            # Höchststand merken: Wird im selben Abschnitt abgesteckt, steht der Zähler am Ende schon wieder auf null
+            cur["_ses"], low = max(cur["_ses"] or 0.0, s["session"]), s["session"]
     res = []
     for c in out:
         if c["kwh"] < MIN_SESSION_KWH:
