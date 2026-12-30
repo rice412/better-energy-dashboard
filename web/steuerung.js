@@ -97,8 +97,7 @@ function confirmFor(c, value) {
   if (c.role === 'work_mode') return ['Betriebsart ändern?', `Von „${optionText(c.state)}“ auf „${optionText(value)}“. In den Betriebsarten „Eigenverbrauch“, „Für Stromausfall aufheben“ und „Laden erzwingen“ kann die Automatik das wieder ändern.`];
   if (c.role === 'aktiv' && value === false) return ['Automatik ausschalten?', 'Batterie und Auto werden dann nicht mehr gesteuert.'];
   if ((c.role === 'wallbox_auto' || c.role === 'arbitrage') && value === false) return [`${c.label} ausschalten?`, c.role === 'arbitrage' ? 'Betriebsart und Entladegrenze bleiben so stehen, wie sie gerade sind.' : 'Die Wallbox wird dann nicht mehr geregelt.'];
-  if (c.role === 'force_discharge') return ['Leistung für „Entladen erzwingen“ ändern?', `Auf ${valueText(c, value)}.`];
-  if (c.role === 'netz_limit') return ['Grenze des Hausanschlusses ändern?', `Auf ${valueText(c, value)}. Ein zu hoher Wert kann den Hausanschluss überlasten.`];
+  if (c.role === 'netz_limit' && value > Number(c.state)) return ['Grenze des Hausanschlusses erhöhen?', `Auf ${valueText(c, value)}. Ein zu hoher Wert kann den Hausanschluss überlasten.`];
   if (c.id === 'switch.boiler_heatingactivated' && value === false) return ['Heizung ausschalten?', 'Das Haus wird dann nicht mehr geheizt.'];
   if (c.id === 'switch.boiler_wwactivated' && value === false) return ['Warmwasser ausschalten?', 'Es wird dann kein Warmwasser mehr bereitet.'];
   if (c.id === 'switch.boiler_auxheateroff' && value === false) return ['Heizstab erlauben?', 'Der Heizstab kann dann viel Strom verbrauchen.'];
@@ -140,15 +139,13 @@ export function row(c, U, locked, over = {}, H = {}) {
     const cur = Number(c.state);
     const draft = U.drafts[c.id];
     const shown = draft != null ? draft : cur;
-    const changed = draft != null && draft !== cur;
-    // Ein noch nicht gesetzter Wert bleibt in der Akzentfarbe, sonst sähe er schon übernommen aus
-    const z = changed ? null : hpState(H, c.id, cur, (H.controls || []).some((x) => x.id === 'switch.boiler_wwonetime' && x.state === 'on'));
+    const z = hpState(H, c.id, shown, (H.controls || []).some((x) => x.id === 'switch.boiler_wwonetime' && x.state === 'on'));
+    const nd = locked ? 'disabled' : '';   // beim Übertragen nicht sperren, sonst gehen schnelle Tipps verloren
     const sb = 'justify-content:center;padding:0;border-radius:10px;width:36px;height:36px;font-size:20px;color:var(--text)';
     ctl = `<div style="display:flex;align-items:center;gap:6px;flex:none">
-<button type="button" class="nav3d" data-act="ctl:step" data-id="${c.id}" data-dir="-1" ${dis} aria-label="weniger" style="${sb}">−</button>
-<span class="num${zCls(z)}"${zTitle(z)} style="min-width:64px;text-align:center;font-size:16px${changed ? ';color:var(--accent)' : ''}">${valueText(c, shown)}</span>
-<button type="button" class="nav3d" data-act="ctl:step" data-id="${c.id}" data-dir="1" ${dis} aria-label="mehr" style="${sb}">+</button>
-${changed ? `<button type="button" class="nav3d" aria-pressed="true" data-act="ctl:apply" data-id="${c.id}" ${dis} style="justify-content:center;border-radius:10px;height:36px;padding:0 12px;font-size:12px">Setzen</button><button type="button" data-act="ctl:reset" data-id="${c.id}" aria-label="Verwerfen" style="${btn};height:36px;width:26px;padding:0;background:transparent;color:var(--mute)">×</button>` : ''}
+<button type="button" class="nav3d" data-act="ctl:step" data-id="${c.id}" data-dir="-1" ${nd} aria-label="weniger" style="${sb}">−</button>
+<span class="num${zCls(z)}"${zTitle(z)} style="min-width:64px;text-align:center;font-size:16px">${valueText(c, shown)}</span>
+<button type="button" class="nav3d" data-act="ctl:step" data-id="${c.id}" data-dir="1" ${nd} aria-label="mehr" style="${sb}">+</button>
 </div>`;
   } else {
     const opts = (c.options || []).map((o) => {
@@ -159,7 +156,7 @@ ${changed ? `<button type="button" class="nav3d" aria-pressed="true" data-act="c
 <div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:13px;font-weight:600">${esc(nm)}</span>${helpBtn(c.role || c.id, nm)}<span class="k">${esc(hn)}</span></div>
 <div style="display:flex;flex-wrap:wrap;gap:5px">${opts}</div></div>`;
   }
-  return `<div style="display:flex;align-items:center;gap:10px;min-height:48px;padding:5px 0;border-top:1px solid var(--line);opacity:${busy ? 0.6 : 1}">
+  return `<div style="display:flex;align-items:center;gap:10px;min-height:48px;padding:5px 0;border-top:1px solid var(--line);opacity:${busy && !isNumber(c.domain) ? 0.6 : 1}">
 <div style="display:flex;flex-direction:column;min-width:0;flex:1"><span style="font-size:13px;font-weight:600">${helpLabel(c.role || c.id, nm)}</span><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(hn)}</span></div>${ctl}</div>`;
 }
 
@@ -207,19 +204,34 @@ export function controlNote(U) {
 
 // --- Bedienung --------------------------------------------------------------------------
 
-/** Verarbeitet einen Tipp auf einen Regler. send(id, value, text) schickt den Befehl ab. */
-export function controlAction(U, S, op, ds, send) {
+// Zahlen gehen erst raus, wenn einen Moment nicht mehr getippt wurde: mehrere Tipps ergeben einen Befehl
+const SEND_AFTER = 900;
+// So lange bleibt der gewählte Wert stehen, falls das Gerät ihn erst verzögert zurückmeldet
+const HOLD = 15000;
+const timers = {}, holds = {};
+
+/** Verarbeitet einen Tipp auf einen Regler. send(id, value, text) schickt den Befehl ab, draw zeichnet neu. */
+export function controlAction(U, S, op, ds, send, draw = () => {}) {
   const c = [...(S.hp?.controls || []), ...energyControls(S), ...alarmControls(S)].find((x) => x.id === ds.id);
   if (c?.role === 'modus') c.price = S.price?.now;
   const ask = (value) => {
     const q = c && confirmFor(c, value);
     if (q) U.confirm = { id: c.id, value, title: q[0], text: q[1], note: describe(c, value) };
-    else send(c.id, value, describe(c, value));
+    else sendNum(c.id, value, describe(c, value));
   };
-  if (op === 'cancel') { U.confirm = null; return; }
+  // Der gewählte Wert bleibt sichtbar, bis die Rückmeldung da ist. Ging es schief, gilt sofort wieder der alte.
+  const sendNum = async (id, value, note) => {
+    const t0 = Date.now();
+    await send(id, value, note);
+    if (U.drafts[id] !== value) return;   // inzwischen weiter getippt
+    const drop = () => { if (U.drafts[id] === value && !timers[id]) { delete U.drafts[id]; draw(); } };
+    if (U.pin || U.ctlErr?.at >= t0) drop();
+    else { clearTimeout(holds[id]); holds[id] = setTimeout(drop, HOLD); }
+  };
+  if (op === 'cancel') { if (U.confirm) delete U.drafts[U.confirm.id]; U.confirm = null; return; }
   if (op === 'confirm') {
     const q = U.confirm; U.confirm = null;
-    if (q) send(q.id, q.value, q.note);
+    if (q) sendNum(q.id, q.value, q.note);
     return;
   }
   if (!c) return;
@@ -229,6 +241,7 @@ export function controlAction(U, S, op, ds, send) {
     const cur = U.drafts[c.id] != null ? U.drafts[c.id] : Number(c.state);
     const next = Math.min(c.max, Math.max(c.min, Math.round((cur + Number(ds.dir) * c.step) / c.step) * c.step));
     U.drafts[c.id] = Number(next.toFixed(3));
-  } else if (op === 'reset') delete U.drafts[c.id];
-  else if (op === 'apply') { const v = U.drafts[c.id]; if (v != null) ask(v); }
+    clearTimeout(timers[c.id]); clearTimeout(holds[c.id]);
+    timers[c.id] = setTimeout(() => { delete timers[c.id]; const v = U.drafts[c.id]; if (v != null) { ask(v); draw(); } }, SEND_AFTER);
+  }
 }

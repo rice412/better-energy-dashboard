@@ -136,6 +136,22 @@ async def run() -> None:
         await pg.click("[data-act='mehr:e']")
         await asyncio.sleep(0.4)
         check(await pg.locator("[data-card='lastmanagement'] [data-act='ctl:toggle']").count() == 1, "Energie: weitere Einstellungen")
+        # Zahlen gelten ohne "Setzen": zwei Tipps, ein Befehl mit dem letzten Wert
+        sent: list = []
+        pg.on("request", lambda r: sent.append(r.post_data_json) if r.url.endswith("api/control") else None)
+        plus = pg.locator("[data-act='ctl:step'][data-id='input_number.lastmanagement_min_preisspread'][data-dir='1']")
+        await plus.click()
+        await plus.click()
+        await asyncio.sleep(0.3)
+        check(await pg.locator("[data-act='ctl:apply']").count() == 0 and not sent, "Regler: kein Setzen-Knopf")
+        await asyncio.sleep(1.5)
+        val = next(c["state"] for c in http("api/state")["energy_ctl"].values() if c["id"] == "input_number.lastmanagement_min_preisspread")
+        check(len(sent) == 1 and float(val) == sent[0]["value"], f"Regler: von allein übernommen ({sent}, {val})")
+        # Mehr Leistung am Hausanschluss nur nach Rückfrage; Abbrechen stellt den alten Wert wieder her
+        await pg.click("[data-act='ctl:step'][data-id='input_number.lastmanagement_hausanschluss_limit'][data-dir='1']")
+        await pg.click("[data-act='ctl:cancel']", timeout=4000)
+        await asyncio.sleep(0.5)
+        check(len(sent) == 1, "Hausanschluss: Abbrechen ändert nichts")
         await pg.click("[data-act='mehr:e']")
         await page_ok(pg, errs, "#/auto", "[data-egrid='auto']", "Auto")
         for val in ("aus", "sofort", "auto"):

@@ -202,7 +202,6 @@ async function sendCtl(id, value, text, given) {
     else if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Fehler ${r.status}`);
     const d = new Date();
     if (!refused) ui.lastCtl = { text: `${text} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, at: Date.now() };
-    if (!refused) delete ui.drafts[id];
   } catch (e) {
     ui.ctlErr = { text: String(e.message || e), at: Date.now() };
   }
@@ -334,7 +333,7 @@ $view.addEventListener('click', (e) => {
   }
   if (kind === 'al') { alarmAction(ui, ui.S, id, a.dataset, sendCtl, draw); draw(); return; }
   if (kind === 'hilfe') { const was = ui.help; helpAction(ui, id, a, e.target); draw(); if (!was && ui.help) requestAnimationFrame(() => $view.querySelector("[data-act='hilfe:zu']")?.focus({ preventScroll: true })); return; }
-  if (kind === 'ctl') { controlAction(ui, ui.S, id, a.dataset, sendCtl); draw(); return; }
+  if (kind === 'ctl') { controlAction(ui, ui.S, id, a.dataset, sendCtl, draw); draw(); return; }
   if (kind === 'wb') { wbAction(ui, ui.S, id, a.dataset, sendWb); draw(); return; }
   if (kind === 'car') { carAction(ui, ui.S, id, a.dataset, sendCar); draw(); return; }
   if (kind === 'cv') { openRollo(ui, id); return; }
@@ -438,7 +437,7 @@ $view.addEventListener('input', (e) => { const r = e.target.closest('.ec-range')
 // Leere eigene Ansicht: Knopf „Karte hinzufügen“
 $view.addEventListener('click', (e) => { const b = e.target.closest('[data-ep]'); if (b) startEditNewCard(b.dataset.ep); });
 window.addEventListener('resize', () => { fit(); draw(); });
-window.addEventListener('hashchange', () => { ui.help = null; ui.fpPop = false; ui.pin = null; ui.pinMem = null; ui.alSet = false; if (!location.hash.startsWith('#/einstellungen')) leavePriceSettings(); draw(); });
+window.addEventListener('hashchange', () => { if (ui.confirm) { delete ui.drafts[ui.confirm.id]; ui.confirm = null; } ui.help = null; ui.fpPop = false; ui.pin = null; ui.pinMem = null; ui.alSet = false; if (!location.hash.startsWith('#/einstellungen')) leavePriceSettings(); draw(); });
 fit();
 
 /** Aktion an einer Entität über den Server (prüft Freigabe, Dienst und Wert). Fehler als kurze Meldung. */
