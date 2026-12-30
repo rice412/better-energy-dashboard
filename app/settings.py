@@ -161,6 +161,20 @@ DEFAULTS: dict[str, Any] = {
         "car_range": "input_number.tavascan_reichweite",
         "car_charging": "input_boolean.tavascan_ladt",
         "car_odometer": "",  # Kilometerstand, für die Stromkosten je 100 km
+        # Alarmanlage: Helfer in Home Assistant. Überwacht wird, was dort das Label "Alarmanlage" trägt.
+        "alarm_zustand": "input_select.alarmanlage_zustand",
+        "alarm_ausloeser": "input_text.alarmanlage_ausloser",
+        "alarm_automatik": "input_boolean.alarmanlage_automatik",
+        "alarm_nachtmodus": "input_boolean.alarmanlage_nachtmodus",
+        "alarm_nacht_beginn": "input_datetime.alarmanlage_nacht_beginn",
+        "alarm_nacht_ende": "input_datetime.alarmanlage_nacht_ende",
+        "alarm_nachrichten": "input_boolean.alarmanlage_nachrichten",
+        "alarm_sirenen": "input_boolean.alarmanlage_sirenen",
+        "alarm_licht": "input_boolean.alarmanlage_licht",
+        "alarm_ausgang": "input_number.alarmanlage_ausgangsverzogerung",
+        "alarm_eingang": "input_number.alarmanlage_eingangsverzogerung",
+        "alarm_sirenendauer": "input_number.alarmanlage_sirenendauer",
+        "alarm_test": "script.alarmanlage_testnachricht",
         # Wärmepumpe
         "heatpump_activity": "sensor.boiler_hpactivity",
         "heatpump_flow_temp": "sensor.boiler_curflowtemp",
@@ -303,6 +317,9 @@ LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
     "liste-sicherheit": (8, ("unsicher", "sicher")),
     "liste-batterien": (8, ("schwach", "ok")),
     "kalender": (8, ("monat", "tag")),
+    "alarm-an": (8, ("status", "personen", "offen")),
+    "alarm-ab": (8, ("status", "folgen", "melder")),
+    "alarm-st": (8, ("scharf", "nacht", "reaktion")),
 }
 ROOM_PAGE_RE = re.compile(r"^raum-[a-z0-9-]{1,40}$")
 # Eigene Karten und Ansichten. Muss zu web/eigene.js passen.
@@ -477,7 +494,7 @@ ROOM_INNER_KEY = re.compile(r"^raum-[a-z0-9-]{1,40}\.([a-z]+)$")
 
 # Badges der Raumleiste auf der Startseite: Räume wechseln, deshalb Elemente per Name statt fester Liste
 BADGE_KEY = "start.raeume"
-BADGE_ID = re.compile(r"^(e-(energie|heizung|tavascan|kameras)|r-[a-z0-9-]{1,40}|p-[a-z0-9-]{1,40})$")
+BADGE_ID = re.compile(r"^(e-(energie|heizung|tavascan|kameras|alarm)|r-[a-z0-9-]{1,40}|p-[a-z0-9-]{1,40})$")
 BADGE_MAX = 40
 
 

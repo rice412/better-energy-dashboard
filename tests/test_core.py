@@ -2048,3 +2048,67 @@ def test_ladeprotokoll_trennt_bei_zu_kleinem_zaehler():
     # in der letzten Ladestunde abgesteckt: Zähler steht am Ende der Stunde schon auf null
     rows = [_slot(t0, imp=10, wb=10, price=20.0, session=10.0), _slot(t0 + h, imp=5, wb=5, price=20.0, session=0.0), _slot(t0 + 6 * h, imp=10, wb=10, price=20.0, session=10.0)]
     assert [x["kwh"] for x in sessions(rows, 8.0)] == [15.0, 10.0]
+
+
+# --- Alarmanlage ----------------------------------------------------------------------------------
+
+def _alarm_setup():
+    from app.home import Registry
+
+    st = lambda e, s, **a: {"entity_id": e, "state": s, "attributes": a, "last_changed": "2026-12-30T06:00:00+00:00"}  # noqa: E731
+    states = {x["entity_id"]: x for x in (
+        st("input_select.alarmanlage_zustand", "Anwesend", options=["Anwesend", "Wird scharf", "Nacht", "Abwesend", "Alarm"]),
+        st("input_text.alarmanlage_ausloser", "unknown"), st("input_boolean.alarmanlage_sirenen", "off"), st("script.alarmanlage_testnachricht", "off"),
+        st("binary_sensor.tuer", "on", friendly_name="Flur Haustür Window", device_class="window"),
+        st("binary_sensor.dach", "off", device_class="opening"), st("binary_sensor.ohne", "on", device_class="door"),
+        st("binary_sensor.hof", "off", device_class="motion"), st("lock.tuer", "unlocked"), st("siren.hof", "unknown"), st("cover.tor", "unavailable", device_class="garage"),
+        st("person.anna", "home", friendly_name="Anna"), st("person.gast", "home", friendly_name="Gast"))}
+    reg = Registry()
+    lab = lambda e, *x, **k: {"entity_id": e, "labels": ["alarmanlage", *x], **k}  # noqa: E731
+    reg.load([{"area_id": "flur", "name": "Flur"}], [{"id": "d1", "labels": ["alarmanlage"]}],
+             [lab("binary_sensor.tuer", "no_dboard", area_id="flur"), lab("binary_sensor.dach"), {"entity_id": "binary_sensor.ohne", "labels": []},
+              lab("binary_sensor.hof", "alarmanlage_aussen"), {"entity_id": "lock.tuer", "device_id": "d1", "labels": []}, lab("siren.hof"), lab("cover.tor"), lab("person.anna")])
+    return states, reg
+
+
+def test_alarm_entitaeten_kommen_ueber_das_label():
+    from app import home
+    from app.settings import DEFAULTS
+
+    states, reg = _alarm_setup()
+    a = home.build(states, reg, DEFAULTS)["alarm"]
+    by = {x["id"]: x for x in a["items"]}
+    assert "binary_sensor.ohne" not in by and a["persons"] == ["person.anna"] and a["trigger"] == ""
+    t = by["binary_sensor.tuer"]     # auch mit no-dboard, Raum und technischer Zusatz fallen aus dem Namen
+    assert t["name"] == "Haustür" and t["room"] == "Flur" and t["on"] and t["watched"]
+    assert by["binary_sensor.dach"]["watched"] is False
+    assert by["binary_sensor.hof"]["outside"] and by["lock.tuer"]["on"]          # Label am Gerät zählt mit
+    assert by["siren.hof"]["ok"] and not by["cover.tor"]["ok"] and not by["cover.tor"]["on"]
+    del states["input_select.alarmanlage_zustand"]
+    assert home.build(states, reg, DEFAULTS)["alarm"] is None
+
+
+def test_alarm_schalten_nur_erlaubte_zustaende():
+    import asyncio
+
+    from app import control
+    from app.settings import DEFAULTS
+
+    states, _ = _alarm_setup()
+
+    class FakeHA:
+        def __init__(self):
+            self.states, self.calls = states, []
+
+        async def call_service(self, domain, service, data=None, **_):
+            self.calls.append((domain, service, data))
+
+    ha, z = FakeHA(), "input_select.alarmanlage_zustand"
+    asyncio.run(control.apply(ha, DEFAULTS, z, "Wird scharf"))
+    asyncio.run(control.apply(ha, DEFAULTS, "input_boolean.alarmanlage_sirenen", True))
+    asyncio.run(control.apply(ha, DEFAULTS, "script.alarmanlage_testnachricht", True))
+    assert [c[:2] for c in ha.calls] == [("input_select", "select_option"), ("input_boolean", "turn_on"), ("script", "turn_on")]
+    for eid, value in ((z, "Alarm"), (z, "Abwesend"), (z, True), ("script.alarmanlage_testnachricht", False), ("script.anderes", True)):
+        with pytest.raises(control.ControlError):
+            asyncio.run(control.apply(ha, DEFAULTS, eid, value))
+    assert len(ha.calls) == 3

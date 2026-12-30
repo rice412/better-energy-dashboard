@@ -4,6 +4,7 @@ import { overviewHtml } from './overview.js';
 import { isPhone } from './layout.js';
 import { wpHtml } from './wp.js';
 import { controlAction } from './steuerung.js';
+import { alarmAction, alarmHtml } from './alarm.js';
 import { autoAction } from './wwauto.js';
 import { settingsHtml } from './einstellungen.js';
 import { layoutAction, layoutPointer } from './layouteditor.js';
@@ -88,6 +89,7 @@ const route = () => {
   if (r.startsWith('karte/')) return 'karte';
   if (r === 'kalender') return 'kalender';
   if (r === 'kameras') return 'kameras';
+  if (r === 'alarm') return 'alarm';
   if (r === 'ruhe') return 'ruhe';
   if (r.startsWith('seite/')) return 'seite';
   return NAV.some((n) => n[0] === r) ? r : 'start';
@@ -97,7 +99,7 @@ const karteId = () => decodeURIComponent((location.hash || '').replace(/^#\/?kar
 const roomSlug = () => decodeURIComponent((location.hash || '').replace(/^#\/?raum\//, ''));
 
 
-const isOn = (id, cur) => id === cur || (id === 'start' && (cur === 'raum' || cur === 'liste' || cur === 'karte' || cur === 'kalender' || cur === 'kameras'));
+const isOn = (id, cur) => id === cur || (id === 'start' && (cur === 'raum' || cur === 'liste' || cur === 'karte' || cur === 'kalender' || cur === 'kameras' || cur === 'alarm'));
 
 function topHtml(cur) {
   const tabs = NAV.map(([id, label, d]) => {
@@ -133,7 +135,7 @@ function bottomHtml(cur) {
 }
 
 // Seiten, die schon ein Smartphone-Layout haben. Für die anderen erscheint ein Hinweis.
-const PHONE_PAGES = new Set(['start', 'raum', 'liste', 'karte', 'kalender', 'kameras', 'uebersicht', 'auto', 'waermepumpe', 'einstellungen', 'ruhe', 'seite']);
+const PHONE_PAGES = new Set(['start', 'raum', 'liste', 'karte', 'kalender', 'kameras', 'uebersicht', 'auto', 'waermepumpe', 'einstellungen', 'ruhe', 'seite', 'alarm']);
 
 function viewHtml(cur) {
   if (!ui.S) {
@@ -147,6 +149,7 @@ function viewHtml(cur) {
   if (cur === 'raum') return raumHtml(roomSlug(), ui.S, ui, phone ? 'phone' : 'tablet');
   if (cur === 'liste') return listeHtml(listKind(), ui.S, phone ? 'phone' : 'tablet', ui);
   if (cur === 'karte') return kartePageHtml(karteId(), ui.S);
+  if (cur === 'alarm') return alarmHtml(ui.S, ui, phone ? 'phone' : 'tablet');
   if (cur === 'kameras') return kamerasHtml(ui.S, ui, phone ? 'phone' : 'tablet');
   if (cur === 'kalender') return kalenderHtml(homeData(ui.S), ui, phone ? 'phone' : 'tablet');
   if (cur === 'uebersicht') return overviewHtml(ui.S, ui.H, ui, phone ? 'phone' : 'tablet');
@@ -314,6 +317,7 @@ $view.addEventListener('click', (e) => {
     ui.series[id] = !ui.series[id];
     try { localStorage.setItem('bed.series', JSON.stringify(ui.series)); } catch { /* egal */ }
   }
+  if (kind === 'al') { alarmAction(ui, ui.S, id, a.dataset, sendCtl, draw); draw(); return; }
   if (kind === 'ctl') { controlAction(ui, ui.S, id, a.dataset, sendCtl); draw(); return; }
   if (kind === 'wb') { wbAction(ui, ui.S, id, a.dataset, sendWb); draw(); return; }
   if (kind === 'car') { carAction(ui, ui.S, id, a.dataset, sendCar); draw(); return; }

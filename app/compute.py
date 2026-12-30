@@ -229,6 +229,11 @@ ENERGY_CTL: dict[str, str] = {
     **{r: f"wallbox_ctl_{r}" for r in WALLBOX_CTL},
     "wallbox_auto": "wallbox_automation",
 }
+# Ansicht Alarm: Rolle in der Oberfläche -> Schlüssel in settings.yaml. "zustand" wird gesondert geprüft (ALARM_SET).
+ALARM_CTL: dict[str, str] = {r: f"alarm_{r}" for r in ("automatik", "nachtmodus", "nacht_beginn", "nacht_ende", "nachrichten", "sirenen", "licht",
+                                                        "ausgang", "eingang", "sirenendauer", "test")}
+# Diese Zustände darf die App setzen. Scharf geht nur über "Wird scharf", damit Zeit zum Verlassen des Hauses bleibt.
+ALARM_SET = ("Anwesend", "Wird scharf", "Nacht")
 ENERGY_INFO = ("status", "max_leistung")
 # Manche Regler melden winzige Schritte (0,001 kW). Mit +/- wäre das nicht bedienbar.
 STEPS = {"force_charge": 0.5, "force_discharge": 0.5, "max_charge_current": 1.0, "max_discharge_current": 1.0}
@@ -236,6 +241,10 @@ STEPS = {"force_charge": 0.5, "force_discharge": 0.5, "max_charge_current": 1.0,
 
 def energy_control_ids(e: dict) -> list[str]:
     return [i for k in ENERGY_CTL.values() for i in _ids(e.get(k))[:1]]
+
+
+def alarm_control_ids(e: dict) -> list[str]:
+    return [i for k in ("alarm_zustand", *ALARM_CTL.values()) for i in _ids(e.get(k))[:1]]
 
 
 def _energy_block(states: dict, e: dict) -> dict:
@@ -284,7 +293,7 @@ def control_spec(eid: str, st: dict | None) -> dict | None:
     attrs = st.get("attributes") or {}
     domain = eid.split(".", 1)[0]
     spec: dict[str, Any] = {"id": eid, "domain": domain, "label": _label(st, eid), "state": str(st.get("state")), "upd": _epoch(st.get("last_updated"))}
-    if domain == "select":
+    if domain in ("select", "input_select"):
         spec["options"] = list(attrs.get("options") or [])
     elif domain in ("number", "input_number"):
         lo = float(attrs.get("min", 0))
