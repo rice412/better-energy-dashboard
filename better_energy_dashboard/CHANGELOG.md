@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.61.1
+
+- Behoben: Das Ladeprotokoll fasste mehrere Ladungen zu einer zusammen, wenn der Sitzungszähler der Wallbox sehr kleine Werte meldete oder das Auto gleich nach dem Laden abgesteckt wurde. Summen und Kosten des Monats waren davon nicht betroffen.
+
 ## 0.61.0
 
 - Neuer Reiter **Batterie** auf der Seite „Energie“ mit drei Karten:

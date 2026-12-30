@@ -2035,3 +2035,16 @@ def test_verbrauch_lernen_setzt_helfer_und_stellt_zurueck(tmp_path, monkeypatch)
     asyncio.run(eng.tick())
     asyncio.run(eng.tick())
     assert ha.calls == [1.8, 1.0] and eng.manual is None
+
+
+def test_ladeprotokoll_trennt_bei_zu_kleinem_zaehler():
+    from app.energy_log import sessions
+
+    t0, h = 1_798_000_000 // 3600 * 3600, 3600
+    # Zähler um den Faktor 1000 zu klein, wie bei falsch skaliertem Modbus-Register
+    rows = [_slot(t0, imp=10, wb=10, price=20.0, session=0.010), _slot(t0 + h, imp=10, wb=10, price=20.0, session=0.020),
+            _slot(t0 + 3 * h, imp=1, price=20.0, session=0.0), _slot(t0 + 6 * h, imp=10, wb=10, price=20.0, session=0.010)]
+    assert [x["kwh"] for x in sessions(rows, 8.0)] == [20.0, 10.0]
+    # in der letzten Ladestunde abgesteckt: Zähler steht am Ende der Stunde schon auf null
+    rows = [_slot(t0, imp=10, wb=10, price=20.0, session=10.0), _slot(t0 + h, imp=5, wb=5, price=20.0, session=0.0), _slot(t0 + 6 * h, imp=10, wb=10, price=20.0, session=10.0)]
+    assert [x["kwh"] for x in sessions(rows, 8.0)] == [15.0, 10.0]
