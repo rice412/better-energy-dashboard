@@ -7,9 +7,10 @@ import { devicePrefs, setDevicePref, WAKE_VIDEO } from './device.js';
 import { homeData } from './start.js';
 import { openCamera } from './kameras.js';
 import { EM, startEdit } from './editmode.js';
+import { priceDraftDirty } from './preiseinstellungen.js';
 
 let ui = null, view = null, layer = null;
-let lastAct = Date.now(), idle = false, swallow = false;
+let lastAct = Date.now(), lastTouch = Date.now(), idle = false, swallow = false;
 
 // --- Ruhemodus --------------------------------------------------------------------------------
 const mins = (hhmm) => { const [h, m] = String(hhmm || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
@@ -52,8 +53,17 @@ function paintIdle() {
   render(layer, idleHtml());
 }
 
+/** Nach längerer Pause zurück zur Startseite, auch unter dem Ruhemodus: nach dem Wecken ist dann die Startseite da. */
+function tickHome(p) {
+  // Laufendes Kamerabild, Anordnen und nicht gespeicherte Preisdarstellung nicht unterbrechen
+  if (EM.on || document.querySelector('.cv-back .cam-vid, .cv-back .cam-img') || priceDraftDirty()) { lastTouch = Date.now(); return; }
+  if (!p.home || curPage() === 'start' || Date.now() - lastTouch < p.home * 60000) return;
+  location.replace('#/start');   // ohne Eintrag im Verlauf; offene Fenster schließen sich beim Seitenwechsel
+}
+
 function tickIdle() {
   const p = devicePrefs();
+  tickHome(p);
   if (idle) { paintIdle(); return; }
   if (!p.idle || EM.on || document.querySelector('.cv-back')) { if (EM.on || document.querySelector('.cv-back')) lastAct = Date.now(); return; }
   if (Date.now() - lastAct > p.idle * 60000) showIdle();
@@ -155,7 +165,7 @@ export function initWandtablet(appUi, $view, $stage, draw) {
   // Jede Bedienung zählt als Aktivität. Weckt eine Berührung den Ruhemodus, löst sie sonst nichts aus.
   const act = (e) => {
     if (idle) { wake(); swallow = true; e.preventDefault(); e.stopPropagation(); setTimeout(() => { swallow = false; }, 400); }
-    lastAct = Date.now();
+    lastAct = lastTouch = Date.now();
     keepAwake();   // Video und Wake Lock brauchen eine Bedienung, um starten zu dürfen
   };
   ['pointerdown', 'keydown', 'wheel'].forEach((ev) => window.addEventListener(ev, act, { capture: true, passive: false }));
@@ -181,7 +191,7 @@ export function initWandtablet(appUi, $view, $stage, draw) {
     if (!f) return;
     const k = f.dataset.dev;
     setDevicePref(k, f.type === 'time' ? f.value : Number(f.value));
-    lastAct = Date.now();
+    lastAct = lastTouch = Date.now();
     draw();
   });
 
@@ -197,6 +207,7 @@ export function deviceSettingsHtml(phone) {
   const row = (title, hint, ctl) => `<div class="dv-row"><div class="dv-t"><b>${esc(title)}</b><span class="k">${esc(hint)}</span></div><div class="dv-c">${ctl}</div></div>`;
   return `<section class="card" style="flex:${phone ? '0 0 auto' : '1'};min-height:0;display:flex;flex-direction:column;gap:6px;overflow-y:auto">
 <div style="display:flex;align-items:center;gap:12px"><span class="lbl">Dieses Gerät</span><span class="k" style="margin-left:auto">Gilt nur für diesen Browser, andere Displays behalten ihre Einstellung</span></div>
+${row('Zurück zur Startseite', 'Nach dieser Zeit ohne Berührung erscheint wieder die Startseite.', sel('home', [[0, 'Aus'], [1, '1 Minute'], [2, '2 Minuten'], [3, '3 Minuten'], [5, '5 Minuten'], [10, '10 Minuten'], [15, '15 Minuten'], [30, '30 Minuten']], 'Zurück zur Startseite nach'))}
 ${row('Ruhemodus', 'Nach dieser Zeit ohne Berührung: dunkel, nur Uhr, Strompreis und Verbrauch. Antippen weckt.', `${sel('idle', [[0, 'Aus'], [1, '1 Minute'], [3, '3 Minuten'], [5, '5 Minuten'], [10, '10 Minuten'], [15, '15 Minuten'], [30, '30 Minuten']], 'Ruhemodus nach')}<button type="button" class="nav3d" data-devidle style="height:38px;padding:0 14px;border-radius:11px">Jetzt zeigen</button>`)}
 ${row('Ruhemodus gestalten', 'Welche Elemente er zeigt und wo: Uhr, Strompreis, Verbrauch, Solar, Batterie, Auto, Termine und mehr.', '<a class="nav3d" href="#/ruhe" style="height:38px;padding:0 14px;border-radius:11px;display:inline-flex;align-items:center">Gestalten</a>')}
 ${row('Nachts dunkler', 'In dieser Zeit ist der Ruhemodus noch dunkler.', `${time('nightFrom', 'Nachts ab')}<span class="k">bis</span>${time('nightTo', 'Nachts bis')}`)}

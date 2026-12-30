@@ -280,6 +280,19 @@ async def run() -> None:
         await pg.keyboard.press("Escape")
         await asyncio.sleep(0.3)
 
+        # Zurück zur Startseite nach Pause (hier 3 s), aber nicht bei ausgeschalteter Einstellung
+        await pg.goto(BASE + "#/einstellungen")
+        await pg.click("[data-act='settab:geraet']")
+        await asyncio.sleep(0.4)
+        check(await pg.locator("[data-dev='home']").count() == 1, "Einstellung: zurück zur Startseite")
+        await pg.select_option("[data-dev='home']", "0")
+        await page_ok(pg, errs, "#/auto", "[data-egrid='auto']", "Auto vor Pause", 9)
+        check(pg.url.endswith("#/auto"), "Ausgeschaltet: Seite bleibt")
+        await pg.evaluate("localStorage.setItem('bed.device', JSON.stringify({ home: 0.05, idle: 0 }))")
+        await asyncio.sleep(9)
+        check(pg.url.endswith("#/start"), "Nach der Pause zurück zur Startseite")
+        await pg.evaluate("localStorage.setItem('bed.device', JSON.stringify({ home: 0, idle: 0 }))")
+
         # Klingel (und Badge der eigenen Ansicht in der Raumleiste)
         await page_ok(pg, errs, "#/start", "[data-egrid='start']", "Start vor Klingel")
         check(await pg.locator("[data-rowbar] a[href='#/seite/smoke']").count() == 1, "Badge der eigenen Ansicht in der Raumleiste")
