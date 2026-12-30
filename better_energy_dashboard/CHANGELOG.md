@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.66.1
+
+- Behoben: In „Auto“ unter „Weitere Einstellungen“ haben sich bei eigener Anordnung die Knöpfe oben und die Schalter darunter überlappt. Die Auswahl steht jetzt in der Titelzeile.
+- Behoben: Lange Beschriftungen und Werte in den Kacheln brechen dort nicht mehr um.
+
 ## 0.66.0
 
 - Neu: **Ein Satz zur Lage.** In der Steuerung von Batterie, Auto, Warmwasser und Heizung steht jetzt, was gerade passiert und warum, zum Beispiel: „Die Batterie hebt ihre Ladung auf: Strom kostet jetzt 28 ct, ab 17:00 Uhr im Schnitt 35 ct.“

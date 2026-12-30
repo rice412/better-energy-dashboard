@@ -18,13 +18,13 @@ export const INNER = {
   'auto.laden': {
     page: 'auto', card: 'laden', label: 'Ladeeinstellungen',
     parts: {
-      kopf: 'Titel und Status', 'sw-aktiv': 'Schalter Lastmanagement', 'sw-sofort': 'Schalter Sofortladen',
-      t0: 'Preisgrenze / Akkustand', t1: 'PV-Überschuss ab', t2: 'Maximaler Strom', t3: 'Ladeziel', t4: 'Einschalten nach', t5: 'Ausschalten nach', t6: 'Fertig bis', t7: 'Akkugröße',
+      kopf: 'Titel und Status', 'sw-aktiv': 'Schalter Automatik', 'sw-sofort': 'Schalter Wallbox regeln',
+      t0: 'Preisgrenze / Akkustand', t1: 'Mit Sonne laden ab', t2: 'Ladestrom', t3: 'Ladeziel', t4: 'Einschalten nach', t5: 'Ausschalten nach', t6: 'Fertig bis', t7: 'Akkugröße',
     },
     def: [
-      P('kopf', 1, 1, 24, 3), P('sw-aktiv', 1, 4, 12, 3), P('sw-sofort', 13, 4, 12, 3),
-      P('t0', 1, 7, 6, 7), P('t1', 7, 7, 6, 7), P('t2', 13, 7, 6, 7), P('t3', 19, 7, 6, 7),
-      P('t4', 1, 14, 6, 7), P('t5', 7, 14, 6, 7), P('t6', 13, 14, 6, 7), P('t7', 19, 14, 6, 7),
+      P('kopf', 1, 1, 24, 4), P('sw-aktiv', 1, 5, 12, 4), P('sw-sofort', 13, 5, 12, 4),
+      P('t0', 1, 9, 6, 8), P('t1', 7, 9, 6, 8), P('t2', 13, 9, 6, 8), P('t3', 19, 9, 6, 8),
+      P('t4', 1, 17, 6, 8), P('t5', 7, 17, 6, 8), P('t6', 13, 17, 6, 8), P('t7', 19, 17, 6, 8),
     ],
   },
   'wp-live.status': {

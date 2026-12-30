@@ -27,7 +27,7 @@ export const HELP = {
   // Auto
   'auto-wahl': ['„Automatisch“ lädt, wenn Strom günstig ist oder die Sonne reicht. „Sofort laden“ lädt immer mit voller Leistung, „Nicht laden“ gar nicht. Beides gilt, bis du wieder umstellst.', 'Automatisch'],
   wallbox_auto: ['Lässt Home Assistant die Wallbox ein- und ausschalten und den Ladestrom einstellen. Ausgeschaltet haben die anderen Einstellungen hier keine Wirkung.', 'an'],
-  'wb-automatik': ['„In den günstigsten Stunden“ sucht bis zur Abfahrt die billigsten Zeiten heraus, die zum Laden reichen. „Bis zur Preisgrenze“ lädt immer dann, wenn der Strom höchstens so viel kostet, egal wann du losfährst.', 'in den günstigsten Stunden'],
+  'wb-automatik': ['„Günstigste Stunden“ sucht bis zur Abfahrt die billigsten Zeiten heraus, die zum Laden reichen. „Preisgrenze“ lädt immer dann, wenn der Strom höchstens so viel kostet, egal wann du losfährst.', 'Günstigste Stunden'],
   'wb-max_preis': ['Kostet der Strom höchstens so viel, lädt das Auto mit voller Leistung. Liegt der Preis länger darüber, wird es bis zur Abfahrt vielleicht nicht voll.', null],
   'wb-min_pv': ['So viel Sonnenstrom muss übrig sein, damit das Auto damit lädt. Die Wallbox braucht mindestens etwa 4 kW, bei weniger kommt der Rest aus dem Netz.', 'etwa 4 kW'],
   'wb-max_strom': ['Mehr Strom zieht die Wallbox nicht. 16 A sind bei drei Phasen etwa 11 kW. Weniger lädt langsamer und entlastet den Hausanschluss.', '16 A'],

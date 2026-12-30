@@ -152,6 +152,17 @@ async def run() -> None:
         await pg.click("[data-act='mehr:auto']")
         await asyncio.sleep(0.4)
         check(await pg.locator("[data-act='wb:step']").count() >= 8, "Auto: weitere Einstellungen")
+        # Eigene Anordnung: feste Höhen je Element, dort darf nichts abgeschnitten sein
+        await pg.evaluate("import(new URL('inner.js', document.baseURI)).then((m) => m.setCustomInner({ 'auto.laden': m.innerInfo('auto.laden').def }))")
+        await pg.click("[data-act='mehr:auto']")
+        await pg.click("[data-act='mehr:auto']")
+        await asyncio.sleep(0.5)
+        parts = pg.locator("[data-card='laden'] [data-part]")
+        check(await parts.count() == 11, "Auto: eigene Anordnung")
+        cut = await parts.evaluate_all("""(els) => els.flatMap((p) => { const r = p.getBoundingClientRect();
+          return [...p.querySelectorAll('*')].filter((c) => { const q = c.getBoundingClientRect(); return q.bottom > r.bottom + 1 || q.right > r.right + 1; }).map((c) => p.dataset.part + ': ' + c.textContent.slice(0, 30)); })""")
+        check(not cut, f"Auto: nichts abgeschnitten {cut}")
+        await pg.evaluate("import(new URL('inner.js', document.baseURI)).then((m) => m.setCustomInner({}))")
         await pg.click("[data-act='mehr:auto']")
         await page_ok(pg, errs, "#/waermepumpe", "[data-act^='wptab:']", "Wärmepumpe")
         for tab in ("live", "stat", "ww", "einfach"):
