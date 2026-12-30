@@ -13,6 +13,7 @@ import unicodedata
 from datetime import date, datetime, timedelta
 from typing import Any
 
+from . import alarm
 from .ha import HAClient
 
 log = logging.getLogger("bed.home")
@@ -503,9 +504,11 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
         r["hum"] = round(sum(hums) / len(hums)) if hums else None
         out_rooms.append(r)
     out_rooms.sort(key=lambda r: r["name"].lower())
+    persons = _persons(states, cfg)
     return {
         "demo": False,
-        "persons": _persons(states, cfg),
+        "persons": persons,
+        "alarm": alarm.block(states, reg, cfg, persons),
         "rooms": out_rooms,
         "lights": lights, "covers": covers, "contacts": contacts, "batteries": batteries, "automations": automations,
         "cameras": _cameras(states, reg, slugs),

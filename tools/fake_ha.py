@@ -408,6 +408,34 @@ async def camera_stream(request):
 
 
 STATES["sensor.wz_feuchte"] = _st("sensor.wz_feuchte", "48", "%", friendly_name="Wohnzimmer Feuchte", device_class="humidity")
+# Alarmanlage: Helfer und Entitäten mit dem Label "alarmanlage"
+FAKE_LABELS += [{"label_id": "alarmanlage", "name": "Alarmanlage", "color": "red", "icon": None, "description": None},
+                {"label_id": "alarmanlage_aussen", "name": "Alarmanlage Außen", "color": "orange", "icon": None, "description": None}]
+for _s in (
+    _st("input_select.alarmanlage_zustand", "Anwesend", options=["Anwesend", "Wird scharf", "Nacht", "Abwesend", "Alarm"]),
+    _st("input_text.alarmanlage_ausloser", "unknown"), _st("script.alarmanlage_testnachricht", "off"),
+    _st("input_boolean.alarmanlage_automatik", "on"), _st("input_boolean.alarmanlage_nachtmodus", "off"), _st("input_boolean.alarmanlage_nachrichten", "on"),
+    _st("input_boolean.alarmanlage_sirenen", "off"), _st("input_boolean.alarmanlage_licht", "off"),
+    _st("input_datetime.alarmanlage_nacht_beginn", "23:00:00", has_date=False, has_time=True), _st("input_datetime.alarmanlage_nacht_ende", "06:00:00", has_date=False, has_time=True),
+    _st("input_number.alarmanlage_ausgangsverzogerung", 5.0, "Min.", min=0, max=30, step=1), _st("input_number.alarmanlage_eingangsverzogerung", 60.0, "s", min=0, max=300, step=10),
+    _st("input_number.alarmanlage_sirenendauer", 60.0, "s", min=10, max=180, step=10),
+):
+    STATES[_s["entity_id"]] = _s
+for _s, _area, _lab in (
+    (_st("binary_sensor.al_haustuer", "off", friendly_name="Haustür Window", device_class="window"), "gaste_bad", ["alarmanlage"]),
+    (_st("binary_sensor.al_terrasse", "on", friendly_name="Wohnzimmer Terrassentür", device_class="door"), "wohnzimmer", ["alarmanlage"]),
+    (_st("binary_sensor.al_dach", "off", friendly_name="Dachfenster", device_class="opening"), "wohnzimmer", ["alarmanlage"]),
+    (_st("binary_sensor.al_kueche_fenster", "unavailable", friendly_name="Küche Fenster links", device_class="window"), "kueche", ["alarmanlage"]),
+    (_st("binary_sensor.al_wz_bewegung", "off", friendly_name="Wohnzimmer Bewegungsmelder Motion", device_class="motion"), "wohnzimmer", ["alarmanlage"]),
+    (_st("binary_sensor.al_garage_bewegung", "on", friendly_name="Garage Bewegungsmelder", device_class="motion"), "garage", ["alarmanlage"]),
+    (_st("binary_sensor.al_garten_person", "off", friendly_name="Garten Person", device_class="motion"), "garage", ["alarmanlage", "alarmanlage_aussen"]),
+    (_st("lock.al_haustuer", "locked", friendly_name="Haustürschloss"), "gaste_bad", ["alarmanlage"]),
+    (_st("siren.al_garten", "unknown", friendly_name="Gartensirene"), "garage", ["alarmanlage"]),
+):
+    STATES[_s["entity_id"]] = _s
+    HOME_REG["entity_registry"].append({"entity_id": _s["entity_id"], "area_id": _area, "labels": _lab})
+for _p in ("person.anna", "person.jonas"):
+    HOME_REG["entity_registry"].append({"entity_id": _p, "labels": ["alarmanlage"]})
 HOME_REG["entity_registry"].append({"entity_id": "sensor.wz_feuchte", "area_id": "wohnzimmer", "labels": []})
 # Wie in Home Assistant: Zähler mit Langzeitstatistik als Summe, Messwerte als Mittel. Die Batterie im Gäste-Bad
 # bleibt ohne state_class, damit auch der Weg über den normalen Verlauf ausprobiert werden kann.

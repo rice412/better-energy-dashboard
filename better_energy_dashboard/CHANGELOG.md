@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.62.0
+
+- Neu: **Alarmanlage**. Auf der Startseite steht vorn in der Raumleiste ein Badge mit dem aktuellen Zustand: Anwesend, Wird scharf, Nacht, Abwesend oder Alarm. Bei Alarm blinkt es rot. Ein Tipp öffnet die Ansicht mit drei Reitern:
+  - **Anwesend:** wer zu Hause ist und welche Türen, Fenster und Schlösser offen sind.
+  - **Abwesend:** alle überwachten Melder mit ihrem Zustand, auch solche ohne Verbindung, und was bei Alarm passiert.
+  - **Steuerung:** Schalter für automatisches Scharfschalten nach Anwesenheit, Nachtmodus mit Uhrzeiten, Nachrichten, Sirenen und Licht, dazu die Verzögerungen beim Gehen und Heimkommen und eine Testnachricht.
+- In den Reitern Anwesend und Abwesend schaltest du mit einem Tipp zwischen Anwesend, Abwesend und Nacht um. Bei Alarm steht dort „Alarm quittieren“.
+- Was überwacht wird, bestimmt in Home Assistant das Label **Alarmanlage**: Neue Melder, Sirenen, Lampen und Kameras mit diesem Label erscheinen von selbst. Melder mit dem zusätzlichen Label **Alarmanlage Außen** schicken nur eine Nachricht.
+- Die Logik läuft in Automationen von Home Assistant. Fehlen die Helfer dort, erscheint das Badge nicht. Andere Entitäten trägst du in der `settings.yaml` unter `entities` ein (Schlüssel `alarm_…`).
+
 ## 0.61.1
 
 - Behoben: Das Ladeprotokoll fasste mehrere Ladungen zu einer zusammen, wenn der Sitzungszähler der Wallbox sehr kleine Werte meldete oder das Auto gleich nach dem Laden abgesteckt wurde. Summen und Kosten des Monats waren davon nicht betroffen.

@@ -3,6 +3,7 @@ import { esc, fmt } from './util.js';
 import { innerGrid } from './inner.js';
 import { hpState, zCls, zTitle } from './ziel.js';
 import { energyControls } from './esteuer.js';
+import { alarmControls } from './alarm.js';
 
 const isSwitch = (d) => d === 'switch' || d === 'input_boolean' || d === 'automation';
 const isNumber = (d) => d === 'number' || d === 'input_number';
@@ -78,6 +79,7 @@ export function valueText(c, v) {
 
 /** Rückfrage vor Änderungen mit Folgen für Komfort oder Stromkosten. */
 function confirmFor(c, value) {
+  if (c.role === 'al-sirenen' && value === true) return ['Sirenen einschalten?', 'Bei Alarm heulen dann alle Sirenen mit dem Label Alarmanlage, auch draußen.'];
   if (c.role === 'work_mode') return ['Betriebsart ändern?', `Von ${c.state} auf ${value}. Die Preis-Automation kann das wieder überschreiben.`];
   if (c.role === 'aktiv' && value === false) return ['Lastmanagement ausschalten?', 'Wallbox und Batterie werden dann nicht mehr gesteuert.'];
   if ((c.role === 'wallbox_auto' || c.role === 'arbitrage') && value === false) return [`${c.label} ausschalten?`, c.role === 'arbitrage' ? 'Betriebsart und Min SoC bleiben so stehen, wie sie gerade sind.' : 'Die Wallbox wird dann nicht mehr geregelt.'];
@@ -193,7 +195,7 @@ export function controlNote(U) {
 
 /** Verarbeitet einen Tipp auf einen Regler. send(id, value, text) schickt den Befehl ab. */
 export function controlAction(U, S, op, ds, send) {
-  const c = [...(S.hp?.controls || []), ...energyControls(S)].find((x) => x.id === ds.id);
+  const c = [...(S.hp?.controls || []), ...energyControls(S), ...alarmControls(S)].find((x) => x.id === ds.id);
   const ask = (value) => {
     const q = c && confirmFor(c, value);
     if (q) U.confirm = { id: c.id, value, title: q[0], text: q[1], note: describe(c, value) };

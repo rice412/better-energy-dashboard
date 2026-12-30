@@ -8,6 +8,7 @@ import { DEMO_HOME } from './homedemo.js';
 import { kalenderCard } from './kalender.js';
 import { fensterCard, hinweiseCard } from './planen.js';
 import { customPages } from './eigene.js';
+import { alarmBadge } from './alarm.js';
 
 // Startseite: Personen, Räume, Energiefluss, Preis, Status, Termine, Standorte.
 // Daten aus S.home (Server), solange es die noch nicht gibt, Beispieldaten (DEMO_HOME).
@@ -129,6 +130,8 @@ function uhr(D, ctx = {}) {
   return card('st-clock', `${zeit}${sprit}`);
 }
 
+const al0 = (all) => all.find((r) => r.id === 'e-alarm');
+
 /** Raumleiste: Badges im Stil des Hauptmenüs. cur = Slug des geöffneten Raums (oder null). */
 export function badgeItems(D) {
   const rooms = D.rooms.map((r) => ({ ...r, id: `r-${r.slug}`, href: `#/raum/${r.slug}` }));
@@ -139,14 +142,16 @@ export function badgeItems(D) {
   customPages().forEach((p) => extra.push({ id: `p-${p.slug}`, name: p.name, icon: p.icon, href: `#/seite/${p.slug}`, sp: true }));
   // Kameras erscheinen, sobald es mindestens eine gibt
   if ((D.cameras || []).length) extra.push({ id: 'e-kameras', name: 'Kameras', icon: 'camera', href: '#/kameras', sp: true });
-  const all = rooms.concat(extra);
+  // Die Alarmanlage steht vorn und zeigt ihren Zustand als Namen
+  const al = alarmBadge(D);
+  const all = (al ? [al] : []).concat(rooms, extra);
   setBadgeParts(all);
   return all;
 }
 
 export function roomBar(D, cur = null, ctx = null) {
   const all = badgeItems(D);
-  const badge = (r, fill = false) => `<a class="nav3d st-b${r.lights ? ' lit' : ''}${r.sp ? ' sp' : ''}" href="${r.href}" aria-current="${r.slug && r.slug === cur ? 'page' : 'false'}"${r.lights ? ` title="${r.lights} Licht${r.lights === 1 ? '' : 'er'} an"` : ''}${fill ? ' style="height:100%;width:100%;justify-content:center;min-width:0;padding:0 6px;box-sizing:border-box;font-size:15px;border-radius:14px"' : ''}><span class="st-bi">${ico(r.icon, fill ? 20 : 15)}</span>${esc(r.name)}</a>`;
+  const badge = (r, fill = false) => `<a class="nav3d st-b${r.lights ? ' lit' : ''}${r.sp ? ' sp' : ''}${r.cls ? ` ${r.cls}` : ''}" href="${r.href}" aria-current="${r.slug && r.slug === cur ? 'page' : 'false'}"${r.lights ? ` title="${r.lights} Licht${r.lights === 1 ? '' : 'er'} an"` : ''}${fill ? ' style="height:100%;width:100%;justify-content:center;min-width:0;padding:0 6px;box-sizing:border-box;font-size:15px;border-radius:14px"' : ''}><span class="st-bi">${ico(r.icon, fill ? 20 : 15)}</span>${esc(r.name)}</a>`;
   // Beim Anordnen der Badges (Bearbeiten → Inhalt) zeigt die Karte das Raster, damit sich Reihenfolge und Auswahl ändern lassen
   if (ctx && innerEditing('start.raeume')) return innerGrid('start.raeume', Object.fromEntries(all.map((r) => [r.id, badge(r, true)])), ctx);
   const phone = ctx ? ctx.phone : isPhone();
@@ -157,6 +162,7 @@ export function roomBar(D, cur = null, ctx = null) {
     const order = [...innerLayout('start.raeume')].sort((a, b) => a.y - b.y || a.x - b.x);
     list = order.map((c) => all.find((r) => r.id === c.id)).filter(Boolean);
     // Neue eigene Ansichten erscheinen auch, wenn die gespeicherte Anordnung sie noch nicht kennt
+    if (al0(all) && !order.some((c) => c.id === 'e-alarm')) list.unshift(al0(all));
     all.filter((r) => r.id.startsWith('p-') && !order.some((c) => c.id === r.id)).forEach((r) => list.push(r));
   }
   // Pfeile für Maus und Touchpad (nur bei Geräten mit Maus sichtbar, siehe start.css)

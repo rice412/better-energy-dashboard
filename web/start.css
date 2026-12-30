@@ -842,3 +842,28 @@ html.phone .ce-grid { grid-template-columns: 1fr; overflow-y: auto; }
 .bt-b b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bt-b .num { flex: none; font-size: 14px; white-space: nowrap; }
 .bt-note { flex: none; padding: 7px 12px; border-radius: 10px; background: rgba(245,183,59,.12); color: #F5B73B; font-size: 12px; line-height: 1.4; }
+
+/* Alarmanlage (web/alarm.js) */
+.st-b.al-b { --al: #3DD68C; }
+.st-b.al-abwesend { --al: #5AA9FF; }
+.st-b.al-nacht { --al: #8C9BFF; }
+.st-b.al-wirdscharf { --al: #F5B73B; }
+.st-b.al-alarm { --al: #EF5350; }
+.st-b.al-b .st-bi { color: var(--al); }
+.st-b.al-alarm { background: #C62828; color: #fff; animation: al-blink 1.2s ease-in-out infinite; }
+.st-b.al-alarm .st-bi { color: #fff; }
+.al-s { display: flex; flex-direction: column; gap: 12px; border-top: 3px solid var(--c); }
+.al-s.alarm { background: color-mix(in srgb, #EF5350 16%, var(--card)); }
+.al-h { display: flex; align-items: center; gap: 14px; }
+.al-i { flex: none; width: 54px; height: 54px; border-radius: 16px; display: flex; align-items: center; justify-content: center; color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); }
+.al-s.alarm .al-i { animation: al-blink 1.2s ease-in-out infinite; }
+.al-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.al-t b { font-size: 26px; line-height: 1.15; }
+.al-x { font-size: 14px; line-height: 1.5; color: var(--soft); }
+.al-ms { margin-top: auto; display: flex; gap: 8px; }
+.al-m { flex: 1 1 0; justify-content: center; height: 46px; padding: 0 8px; border-radius: 12px; font-size: 14px; }
+.al-q { background: #C62828; color: #fff; }
+.al-ok { flex: none; display: flex; align-items: center; gap: 10px; color: #3DD68C; font-size: 14px; font-weight: 600; }
+.al-g { grid-column: 1 / -1; padding-top: 4px; }
+@keyframes al-blink { 50% { opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .st-b.al-alarm, .al-s.alarm .al-i { animation: none; } }
