@@ -128,6 +128,15 @@ const COARSE_LAYOUT = {
       { id: 'fenster', x: 1, y: 1, w: 7, h: 8 },
       { id: 'hinweise', x: 8, y: 1, w: 5, h: 8 },
     ],
+    'e-batterie': [
+      { id: 'fahrplan', x: 1, y: 1, w: 12, h: 5 },
+      { id: 'ersparnis', x: 1, y: 6, w: 7, h: 3 },
+      { id: 'verbrauch', x: 8, y: 6, w: 5, h: 3 },
+    ],
+    'e-laden': [
+      { id: 'summe', x: 1, y: 1, w: 12, h: 2 },
+      { id: 'liste', x: 1, y: 3, w: 12, h: 6 },
+    ],
     'e-steuer': [
       { id: 'arbitrage', x: 1, y: 1, w: 4, h: 8 },
       { id: 'batterie', x: 5, y: 1, w: 4, h: 8 },
@@ -224,6 +233,15 @@ const COARSE_LAYOUT = {
     'e-plan': [
       { id: 'hinweise', x: 1, y: 1, w: 4, h: 4 },
       { id: 'fenster', x: 1, y: 5, w: 4, h: 6 },
+    ],
+    'e-batterie': [
+      { id: 'fahrplan', x: 1, y: 1, w: 4, h: 7 },
+      { id: 'ersparnis', x: 1, y: 8, w: 4, h: 4 },
+      { id: 'verbrauch', x: 1, y: 12, w: 4, h: 3 },
+    ],
+    'e-laden': [
+      { id: 'summe', x: 1, y: 1, w: 4, h: 4 },
+      { id: 'liste', x: 1, y: 5, w: 4, h: 6 },
     ],
     'e-steuer': [
       { id: 'arbitrage', x: 1, y: 1, w: 4, h: 1 },
@@ -406,6 +424,8 @@ export const LAYOUT_PAGES = [
   ['ruhe', 'Ruhemodus', { uhr: 'Uhrzeit', datum: 'Datum', preis: 'Strompreis', haus: 'Hausverbrauch', solar: 'Solarleistung', batterie: 'Hausbatterie', netz: 'Netz', kosten: 'Kosten heute', aussen: 'Außentemperatur', auto: 'Auto', termin: 'Nächster Termin', preisband: 'Strompreis nächste Stunden' }],
   ['e-plan', 'Energie · Planen', { fenster: 'Günstige Zeitfenster', hinweise: 'Hinweise' }],
   ['e-stat', 'Energie · Statistik', { jahr: 'Jahr', monate: 'Je Monat', tabelle: 'Monatstabelle', prognose: 'Hochrechnung' }],
+  ['e-batterie', 'Energie · Batterie', { fahrplan: 'Batterie-Fahrplan', ersparnis: 'Ersparnis', verbrauch: 'Hausverbrauch' }],
+  ['e-laden', 'Energie · Ladungen', { summe: 'Auto laden', liste: 'Ladeprotokoll' }],
   ['e-steuer', 'Energie · Steuerung', { arbitrage: 'Preis-Arbitrage', batterie: 'Batterie (FoxESS)', lastmanagement: 'Lastmanagement' }],
   ['auto', 'Auto', { fahrzeug: 'Fahrzeug', laden: 'Ladeeinstellungen', vorschau: 'Ladevorschau' }],
   ['wp-live', 'WP · Live', { status: 'Status', verlauf: 'Letzte 24 Stunden' }],
@@ -430,7 +450,7 @@ export function cardPx(profile, page, id) {
   return { w: Math.round(c.w * px - m.gap), h: Math.round(c.h * py - m.gap) };
 }
 
-const INNER_PAGES = (page) => String(page).startsWith('wp-') || ['einst-themes', 'uebersicht', 'e-plan', 'e-stat', 'e-steuer'].includes(page) || isRoomPage(page);
+const INNER_PAGES = (page) => String(page).startsWith('wp-') || ['einst-themes', 'uebersicht', 'e-plan', 'e-stat', 'e-steuer', 'e-batterie', 'e-laden'].includes(page) || isRoomPage(page);
 /** Maße des feinen Rasters einer Seite in echten px (Bühne 1280 breit, Handy 390): Zellbreite px, Zellhöhe py, Spalten, Zeilen. */
 export function fineGeom(profile, page) {
   if (profile === 'phone') {

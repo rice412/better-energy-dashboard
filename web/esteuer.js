@@ -59,6 +59,8 @@ function infoRow(c) {
 
 export function energyControlHtml(S, U, profile = 'tablet') {
   const list = energyControls(S);
+  // Lernt die App den Verbrauch, überschreibt sie den Wert alle 15 Minuten
+  if (S.battery_plan?.learn) list.forEach((c) => { if (c.role === 'verbrauch') c.hint = 'lernt die App, siehe Batterie'; });
   const enabled = S.control?.enabled !== false;
   const locked = !enabled || !U.wsOpen;
   const banner = !enabled

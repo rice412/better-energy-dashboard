@@ -68,6 +68,12 @@ DEFAULTS: dict[str, Any] = {
         "boost_temp": 55,      # Solltemperatur bei günstigem Strom in °C
         "hold_min": 20,        # frühestens nach so vielen Minuten wieder umschalten
     },
+    # Batterie-Fahrplan, Ersparnis und Ladeprotokoll (app/battery_plan.py, app/energy_log.py)
+    "battery_plan": {
+        "learn_load": False,     # true = die App führt den Helfer "Hausverbrauch" der Preis-Arbitrage nach
+        "feed_in_ct": 8.0,       # Einspeisevergütung in ct/kWh: so viel "kostet" selbst genutzter Sonnenstrom
+        "inverter_loss": 5.0,    # Verlust des Wechselrichters je Richtung in Prozent
+    },
     # Fahrzeug und Ladeziel für die Ladevorschau auf der Seite "Auto".
     "car": {
         "name": "Cupra Tavascan",
@@ -154,6 +160,7 @@ DEFAULTS: dict[str, Any] = {
         "car_soc": "sensor.lastmanagement_auto_akkustand",
         "car_range": "input_number.tavascan_reichweite",
         "car_charging": "input_boolean.tavascan_ladt",
+        "car_odometer": "",  # Kilometerstand, für die Stromkosten je 100 km
         # Wärmepumpe
         "heatpump_activity": "sensor.boiler_hpactivity",
         "heatpump_flow_temp": "sensor.boiler_curflowtemp",
@@ -278,6 +285,8 @@ LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
     "start": (8, ("personen", "vertretung", "uhr", "raeume", "fluss", "status", "preis", "kalender", "karte-1", "karte-2", "karte-3", "hinweise", "fenster")),
     "uebersicht": (8, ("kpi-netz", "kpi-haus", "kpi-pv", "kpi-kosten", "fluss", "preis")),
     "e-plan": (8, ("fenster", "hinweise")),
+    "e-batterie": (8, ("fahrplan", "ersparnis", "verbrauch")),
+    "e-laden": (8, ("summe", "liste")),
     "e-steuer": (8, ("arbitrage", "batterie", "lastmanagement")),
     "ruhe": (8, ("uhr", "datum", "preis", "haus", "solar", "batterie", "netz", "kosten", "aussen", "auto", "termin", "preisband")),
     "e-stat": (8, ("jahr", "monate", "tabelle", "prognose")),
@@ -905,6 +914,15 @@ def validate(patch: Any) -> dict:
                     clean[key] = int(_num(val, 35, 65, "boost_temp"))
                 elif key == "hold_min":
                     clean[key] = int(_num(val, 5, 180, "hold_min"))
+            elif section == "battery_plan":
+                if key == "learn_load":
+                    if not isinstance(val, bool):
+                        raise ValueError("battery_plan.learn_load: true oder false")
+                    clean[key] = val
+                elif key == "feed_in_ct":
+                    clean[key] = round(_num(val, 0, 100, "feed_in_ct"), 2)
+                elif key == "inverter_loss":
+                    clean[key] = round(_num(val, 0, 30, "inverter_loss"), 1)
             elif section == "car":
                 if key == "name":
                     if not isinstance(val, str) or not 1 <= len(val) <= 40:

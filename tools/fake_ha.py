@@ -194,6 +194,36 @@ def _month_stats(req: dict) -> dict:
     return out
 
 
+def _house_kw(t: datetime) -> dict:
+    """Erfundene, in sich stimmige Leistungen (kW): Batterie lädt nachts, entlädt abends, Auto lädt jede dritte Nacht."""
+    loc = t.astimezone()
+    h = loc.hour + loc.minute / 60
+    pv = max(0.0, math.sin((h - 8) / 8 * math.pi)) * 1.8 if 8 <= h <= 16 else 0.0
+    base = 0.7 + (0.9 if 17 <= h < 21 else 0.0) + (0.4 if loc.weekday() >= 5 and 9 <= h < 13 else 0.0)
+    wb = 10.8 if loc.toordinal() % 3 == 0 and 1 <= h < 4 else 0.0
+    chg = 3.2 if 2 <= h < 4 else 0.0
+    dis = min(base, 1.6) if 16 <= h < 20 else 0.0
+    net = base + wb + chg / 0.95 - pv - dis * 0.95
+    return {"pv_power": pv, "power_zuhause": max(0.0, net), "production": max(0.0, -net), "battery_charge": chg, "battery_discharge": dis, "ladeleistung": wb,
+            "strompreis": _prices()[int(h * 4)]["total"] * 100, "battery_soc": 15 + 75 * (h - 2) / 2 if 2 <= h < 4 else 90 if 4 <= h < 16 else 15 + 75 * max(0.0, 20 - h) / 4 if h >= 16 else 15,
+            "sitzungsenergie": 32.4 * min(1.0, max(0.0, (h - 1) / 3)) if loc.toordinal() % 3 == 0 else 32.4}
+
+
+def _power_stats(req: dict, start: datetime, end: datetime, step: timedelta) -> dict:
+    keys = {sid: next((k for k in ("production", "power_zuhause", "pv_power", "battery_charge", "battery_discharge", "ladeleistung", "strompreis", "battery_soc", "sitzungsenergie") if k in sid), None)
+            for sid in req["statistic_ids"]}
+    out: dict = {sid: [] for sid in keys}
+    t = start
+    while t < end:
+        now = _house_kw(t)
+        for sid, k in keys.items():
+            if k:
+                state = k in ("strompreis", "sitzungsenergie")   # Zähler und Preise liefern "state", Leistungen "mean"
+                out[sid].append({"start": int(t.timestamp() * 1000), "end": int((t + step).timestamp() * 1000), "mean": None if state else now[k], "state": now[k] if state else None})
+        t += step
+    return out
+
+
 def _statistics(req: dict) -> dict:
     """Erfundene Statistik: Stundenmittel bzw. Tageswerte."""
     if req.get("period") == "month" and "change" in (req.get("types") or []):
@@ -201,6 +231,8 @@ def _statistics(req: dict) -> dict:
     start = datetime.fromisoformat(req["start_time"])
     end = datetime.fromisoformat(req["end_time"])
     step = {"5minute": timedelta(minutes=5), "hour": timedelta(hours=1), "day": timedelta(days=1), "month": timedelta(days=30)}[req["period"]]
+    if any("ladeleistung" in s for s in req["statistic_ids"]) and any("power_zuhause" in s for s in req["statistic_ids"]):
+        return _power_stats(req, start, end, step)
     if req.get("types") and "change" not in req["types"] and req["period"] != "hour":
         req = {**req, "period": "hour"}   # Mittel in jeder Periode wie Stundenwerte berechnen
     out = {}
