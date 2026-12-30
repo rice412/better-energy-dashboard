@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.64.0
+
+- Neu: **Solarprognose mit Wetter und Schnee**. Die App rechnet den Ertrag für heute und morgen aus der stündlichen Wettervorhersage. Wie viel deine Anlage zu welcher Tageszeit je Einstrahlung bringt, lernt sie aus den letzten Wochen.
+- Fällt bei Frost Schnee, geht die Prognose fast auf null, bis es genug getaut hat. Ob wirklich Schnee liegt, prüft die App am Ertrag: Liefern die Module trotzdem Strom, gelten sie wieder als frei. Liegt Schnee oder ist welcher zu erwarten, steht das unter Energie → Planen in den Hinweisen und auf der Startseite.
+- Die neue Prognose gilt überall in der App, auch für den Batterie-Fahrplan und die günstigen Zeitfenster. Ein- und ausschalten kannst du sie unter Energie → Planen, unten in der Karte „Hinweise“.
+- Nötig sind drei Wettersensoren mit stündlicher Vorhersage im Attribut `data`, zum Beispiel von der Integration „Deutscher Wetterdienst“. Du trägst sie in der `settings.yaml` unter `entities` ein: `pv_irradiance`, `pv_temperature` und `pv_precipitation`. Ohne sie bleibt die bisherige Prognose.
+
 ## 0.63.0
 
 - **Alarmanlage vereinfacht:** Statt drei Reitern gibt es nur noch eine Ansicht. Links steht der Zustand mit dem Schalter „Automatisch“. Ist er aus, erscheint darunter der Schalter „Alarm“ für ein und aus. Rechts stehen alle Türen, Fenster und Melder, oben die, die offen sind oder keine Verbindung haben.

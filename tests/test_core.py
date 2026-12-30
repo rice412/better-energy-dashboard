@@ -2180,3 +2180,89 @@ def test_alte_alarm_anordnung_stoert_nicht():
     card = [{"id": "personen", "x": 1, "y": 1, "w": 4, "h": 4}]
     keep = [{"id": "melder", "x": 1, "y": 1, "w": 4, "h": 4}]
     assert _layout({"tablet": {"alarm-an": card, "alarm": keep}}) == {"tablet": {"alarm": keep}}
+
+
+# --- Solarprognose mit Wetter und Schnee ----------------------------------------------------------
+
+def _pv_wetter(days, frost=(), melt=None, dark=()):
+    """Stundenreihen ab dem 1. Januar: 1000 Wh/m² und 3 kWh je Tag; frost = Tage mit Schnee auf den Modulen."""
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo("Europe/Berlin")
+    pv, irr, temp, rain = {}, {}, {}, {}
+    for n in range(days):
+        for h in range(24):
+            t = int((datetime(2026, 1, 1, tzinfo=tz) + timedelta(days=n, hours=h)).timestamp())
+            sun = 1 / 8 if 8 <= h < 16 else 0.0
+            irr[t] = 1000 * sun
+            pv[t] = 0.0 if n in frost or n in dark else 3 * sun
+            temp[t] = -3.0 if n in frost else 4.0
+            rain[t] = 0.5 if frost and n == min(frost) and h < 6 else 0.0
+    return tz, pv, irr, temp, rain
+
+
+def test_pv_prognose_lernt_und_erkennt_schnee():
+    from datetime import datetime
+
+    from app import pv_forecast as P
+
+    tz, pv, irr, temp, rain = _pv_wetter(24, frost=(18, 19, 20, 21, 22))
+    now = datetime(2026, 1, 21, 12, tzinfo=tz).timestamp()          # mitten in den Schneetagen, Tauwetter erst am Tag 23
+    past = {t: v for t, v in pv.items() if t < now}
+    a = P.analyse(past, irr, temp, rain, tz, now)
+    assert abs(a["k"]["k"] * 1000 - 3) < 0.05                       # Schneetage verfälschen das Lernen nicht
+    r = P.build(past, a, tz, now, 10)
+    assert r["snow"] and r["tomorrow"] < 0.3 and r["plain_tomorrow"] == 3.0 and r["today"] < 0.2
+    assert datetime.fromtimestamp(r["snow_until"] / 1000, tz).day == 24
+    # zwei Tage vorher: noch frei, der Schnee ist angekündigt
+    now = datetime(2026, 1, 18, 12, tzinfo=tz).timestamp()
+    past = {t: v for t, v in pv.items() if t < now}
+    r = P.build(past, P.analyse(past, irr, temp, rain, tz, now), tz, now, 10)
+    assert not r["snow"] and r["snow_from"] and r["today"] == 3.0 and r["tomorrow"] < 0.3
+
+
+def test_pv_prognose_ertrag_schlaegt_schaetzung():
+    from datetime import datetime
+
+    from app import pv_forecast as P
+
+    # Schnee laut Wetter, aber die Module liefern: sie sind frei
+    tz, pv, irr, temp, rain = _pv_wetter(20, frost=(17, 18, 19))
+    for t in pv:
+        pv[t] = irr[t] * 0.003
+    now = datetime(2026, 1, 19, 18, tzinfo=tz).timestamp()
+    a = P.analyse({t: v for t, v in pv.items() if t < now}, irr, temp, rain, tz, now)
+    assert not a["snow"][int(now // 3600 * 3600)]
+    # kein Ertrag bei Wärme ist kein Schnee, sondern ein Ausfall
+    tz, pv, irr, temp, rain = _pv_wetter(20, dark=(17, 18))
+    a = P.analyse(pv, irr, temp, rain, tz, max(pv) + 3600)
+    assert not any(a["snow"].values())
+
+
+def test_pv_prognose_faellt_auf_bisherige_zurueck():
+    import copy
+    import time
+
+    from app import pv_forecast as P
+    from app.settings import DEFAULTS, validate
+
+    with pytest.raises(ValueError):
+        validate({"pv_forecast": {"adjust": "ja"}})
+
+    class FakeHA:
+        states: dict = {}
+
+    cfg = copy.deepcopy(DEFAULTS)
+    f = P.PvForecast(FakeHA(), None)
+    data = {"forecast": {"watts": [["a", 1]]}, "energy": {"pv_forecast_today": 5, "pv_forecast_tomorrow": 6}}
+    f.apply(data, cfg)
+    assert data["energy"]["pv_forecast_today"] == 5 and not data["pv_forecast"]["ready"] and not data["pv_forecast"]["active"]
+    f.result, f.at = {"watts": [], "today": 1.0, "tomorrow": 0.1, "plain_today": 2, "plain_tomorrow": 3, "snow": True, "snow_until": None, "snow_from": None, "days": 20}, time.time()
+    f.apply(data, cfg)
+    assert data["energy"]["pv_forecast_tomorrow"] == 0.1 and data["pv_forecast"]["snow"]
+    cfg["pv_forecast"]["adjust"] = False
+    assert f.current(cfg) is None
+    cfg["pv_forecast"]["adjust"], f.at = True, time.time() - 3 * 3600       # veraltet
+    assert f.current(cfg) is None
+    assert P.series({"attributes": {"data": [{"datetime": "2026-12-30T09:00:00.000Z", "value": 6.0}, {"value": 1}]}}) == {1798621200: 6.0}

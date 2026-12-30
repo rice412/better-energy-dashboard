@@ -13,6 +13,7 @@ import math
 import time
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from . import control, energy_log
 from .compute import _float, _ids, day_start_ms, flag, number, price_series, pv_forecast_watts, text
@@ -197,8 +198,9 @@ def blocks(rows: list[dict], h: float) -> list[dict]:
 # --- Lernen und Oberfläche --------------------------------------------------------------------
 
 class BatteryPlan:
-    def __init__(self, ha: HAClient, settings: Settings, state_dir: Path):
+    def __init__(self, ha: HAClient, settings: Settings, state_dir: Path, pv: Any = None):
         self.ha = ha
+        self.pv = pv          # Solarprognose mit Wetter und Schnee (app/pv_forecast.py)
         self.settings = settings
         self.file = Path(state_dir) / ".battery_plan.json"
         self.manual: float | None = self._read()     # Wert von Hand, bevor die App übernommen hat
@@ -232,7 +234,8 @@ class BatteryPlan:
         p = params(self.ha.states, cfg)
         prices = price_slots(self.ha.states, cfg, now)
         soc = number(self.ha.states, cfg["entities"]["battery_soc"])
-        curve = pv_curve(pv_forecast_watts(self.ha.states, cfg["entities"]["pv_forecast_series"]), tz)
+        own = self.pv.current(cfg) if self.pv else None
+        curve = pv_curve(own["watts"] if own else pv_forecast_watts(self.ha.states, cfg["entities"]["pv_forecast_series"]), tz)
         learn = bool(cfg["battery_plan"]["learn_load"]) and prof is not None
         load_of = lambda t: energy_log.load_at(prof, t, tz, p["kw"])  # noqa: E731
         pv_of = lambda t: pv_at(curve, t)  # noqa: E731

@@ -15,7 +15,7 @@ function kpis(S) {
   return [
     { label: 'Netzbezug heute', value: fmt(E.grid_import_today, 1), unit: 'kWh', sub: `Einspeisung ${fmt(E.grid_export_today, 1)} kWh`, color: '#5AA9FF' },
     { label: 'Hausverbrauch', value: fmt(E.house_today, 1), unit: 'kWh', sub: 'inkl. Wärmepumpe', color: '#A78BFA' },
-    { label: 'PV-Ertrag heute', value: fmt(E.pv_today, 1), unit: 'kWh', sub: `Prognose ${fmt(E.pv_forecast_today, 1)} · morgen ${fmt(E.pv_forecast_tomorrow, 1)}`, color: '#F5B73B' },
+    { label: 'PV-Ertrag heute', value: fmt(E.pv_today, 1), unit: 'kWh', sub: `${S.pv_forecast?.snow ? 'Schnee · ' : ''}Prognose ${fmt(E.pv_forecast_today, 1)} · morgen ${fmt(E.pv_forecast_tomorrow, 1)}`, color: '#F5B73B' },
     { label: 'Kosten heute', value: fmt(E.cost_today, 2), unit: '€', sub: E.avg_price_ct != null ? `Tibber, Ø ${fmt(E.avg_price_ct, 0)} ct/kWh` : 'Tibber', color: '#3DD68C' },
   ];
 }
@@ -58,7 +58,7 @@ const CARDS = {
 };
 
 export const E_TABS = [['jetzt', 'Jetzt'], ['planen', 'Planen'], ['batterie', 'Batterie'], ['laden', 'Ladungen'], ['statistik', 'Statistik'], ['steuerung', 'Steuerung']];
-const PLAN = { fenster: (S, U, ctx) => fensterCard(S, ctx), hinweise: (S, U, ctx) => hinweiseCard(S, ctx) };
+const PLAN = { fenster: (S, U, ctx) => fensterCard(S, ctx), hinweise: (S, U, ctx) => hinweiseCard(S, ctx, U) };
 const BAT = { fahrplan: fahrplanCard, ersparnis: ersparnisCard, verbrauch: verbrauchCard };
 const LADEN = { summe: ladeSummeCard, liste: ladeListeCard };
 const STAT = { jahr: (S, U, ctx) => jahrCard(U, ctx), monate: (S, U, ctx) => monateCard(U, ctx), tabelle: (S, U, ctx) => tabelleCard(U, ctx), prognose: (S, U, ctx) => prognoseCard(U, ctx) };

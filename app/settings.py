@@ -74,6 +74,8 @@ DEFAULTS: dict[str, Any] = {
         "feed_in_ct": 8.0,       # Einspeisevergütung in ct/kWh: so viel "kostet" selbst genutzter Sonnenstrom
         "inverter_loss": 5.0,    # Verlust des Wechselrichters je Richtung in Prozent
     },
+    # Solarprognose (app/pv_forecast.py): true = aus der Wettervorhersage rechnen, mit gelerntem Ertrag und Schnee
+    "pv_forecast": {"adjust": True},
     # Fahrzeug und Ladeziel für die Ladevorschau auf der Seite "Auto".
     "car": {
         "name": "Cupra Tavascan",
@@ -111,6 +113,11 @@ DEFAULTS: dict[str, Any] = {
         "pv_forecast_tomorrow": ["sensor.energy_production_tomorrow", "sensor.energy_production_tomorrow_2"],
         # Kurve der PV-Prognose: Attribut "watts" (Zeitstempel -> Watt), Ost und West werden addiert
         "pv_forecast_series": ["sensor.solar_forecast_ost_raw", "sensor.solar_forecast_west_raw"],
+        # Wetter für die Solarprognose: Sensoren mit stündlicher Vorhersage im Attribut "data" (Deutscher Wetterdienst).
+        # Alle drei nötig, sonst gilt die Prognose oben. Einstrahlung in W/m², Temperatur in °C, Niederschlag in mm/h.
+        "pv_irradiance": "",
+        "pv_temperature": "",
+        "pv_precipitation": "",
         # Preis
         "price_now": "sensor.tibber_price_aktueller_strompreis",
         "price_series": "sensor.tibber_prices",  # Attribute today / tomorrow
@@ -945,6 +952,11 @@ def validate(patch: Any) -> dict:
                     clean[key] = round(_num(val, 0, 100, "feed_in_ct"), 2)
                 elif key == "inverter_loss":
                     clean[key] = round(_num(val, 0, 30, "inverter_loss"), 1)
+            elif section == "pv_forecast":
+                if key == "adjust":
+                    if not isinstance(val, bool):
+                        raise ValueError("pv_forecast.adjust: true oder false")
+                    clean[key] = val
             elif section == "car":
                 if key == "name":
                     if not isinstance(val, str) or not 1 <= len(val) <= 40:
