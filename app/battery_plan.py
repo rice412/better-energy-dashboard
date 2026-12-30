@@ -115,11 +115,14 @@ def simulate(prices: list[tuple[float, float, float]], soc: float, p: dict, load
     cts = [c for _, _, c in prices]
     inv = 1 - p["loss"] / 100
     nets = [max(0.0, a - b) / inv for a, b in zip(loads, pvs)]
+    hand = p.get("hand", "")      # von Hand gewählt: "laden" gilt bis zum Ziel, "halten" bis auf Weiteres
     for i, (t, _, ct) in enumerate(prices):
         left = min(h, max(0.0, (t + h * 3600 - now) / 3600)) if i == 0 else h
         hor = cts[i:i + per_day]
         kw = needed_kw(hor, nets[i:i + per_day], soc, p, h) if learn else p["kw"]
-        mode = decide(hor, soc, p, kw, h) if p["active"] else "frei"
+        if hand == "laden" and soc >= p["target"] - 0.05:
+            hand = ""
+        mode = (hand or decide(hor, soc, p, kw, h)) if p["active"] else "frei"
         before, load, pv = soc, loads[i], pvs[i]
         room = max(0.0, (p["max"] - soc) / 100 * p["cap"])
         sun = max(0.0, pv - load)
@@ -151,16 +154,19 @@ def params(states: dict, cfg: dict) -> dict:
     auto = flag(states, _ids(e.get("ectl_arbitrage"))[:1])
     note = ""
     if auto is None:
-        note = "Automation „Preis-Arbitrage“ nicht gefunden: Vorschau ohne Netzladung und Halten"
+        note = "Batterie-Automatik nicht gefunden: Vorschau ohne Laden aus dem Netz und Halten"
     elif auto is False:
-        note = "Preis-Arbitrage ist ausgeschaltet: Vorschau ohne Netzladung und Halten"
+        note = "Batterie-Automatik ist ausgeschaltet: Vorschau ohne Laden aus dem Netz und Halten"
     elif on is False:
-        note = "Lastmanagement ist ausgeschaltet: Vorschau ohne Netzladung und Halten"
+        note = "Automatik für Batterie und Auto ist ausgeschaltet: Vorschau ohne Laden aus dem Netz und Halten"
     elif mode and mode not in AUTO_MODES:
-        note = f"Batterie steht von Hand auf „{mode}“: Die Automation greift nicht ein, die Vorschau gilt erst wieder in „Self Use“"
+        note = f"Batterie steht von Hand auf „{mode}“: Die Automation greift nicht ein, die Vorschau gilt erst wieder in „Eigenverbrauch“"
     active = auto is True and on is not False and (mode is None or mode in AUTO_MODES)
+    hand = {"Jetzt laden": "laden", "Nicht entladen": "halten"}.get(text(states, _ids(e.get("ectl_modus"))[:1]) or "", "") if active else ""
+    if hand:
+        note = "Von Hand auf „Jetzt laden“ gestellt, danach geht es automatisch weiter" if hand == "laden" else "Von Hand auf „Nicht entladen“ gestellt, bis du wieder „Automatisch“ wählst"
     return {
-        "active": active, "note": note,
+        "active": active, "note": note, "hand": hand,
         "cap": max(0.5, num("ectl_akku_kwh", 8.25)), "charge_kw": max(0.1, num("ectl_ladeleistung", 4.0)), "target": num("ectl_ziel_soc", 80.0),
         "min": num("ectl_min_soc_normal", 15.0), "max": num("battery_max_soc", 100.0), "spread": num("ectl_min_spread", 15.0), "kw": max(KW_MIN, num("ectl_verbrauch", 1.0)),
         "hold": flag(states, _ids(e.get("ectl_halten"))[:1]) is True, "loss": cfg["battery_plan"]["inverter_loss"],

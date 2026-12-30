@@ -1782,6 +1782,7 @@ import('./web/auto.js').then((m) => {
     a: slots(a), left: a.left, reached: a.reached, need: a.need, wait: slots(wait).length, waitComplete: wait.complete,
     rush: slots(rush).length, rows: rush.rows.length, done: slots(m.plan(S(80, true), h(22))).length, man: slots(m.plan(S(60, false), h(22))).length,
   }));
+  process.exit(0);   // Kamera-Modul hält sonst per setInterval den Prozess offen
 });"""
     r = json.loads(subprocess.run([node, "-e", js], cwd=Path(__file__).resolve().parent.parent, capture_output=True, text=True, check=True, env={**os.environ, "TZ": "Europe/Berlin"}).stdout)
     assert r["a"] == [2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75]           # 17,1 kWh = 7 Felder plus eins als Reserve
@@ -2266,3 +2267,34 @@ def test_pv_prognose_faellt_auf_bisherige_zurueck():
     cfg["pv_forecast"]["adjust"], f.at = True, time.time() - 3 * 3600       # veraltet
     assert f.current(cfg) is None
     assert P.series({"attributes": {"data": [{"datetime": "2026-12-30T09:00:00.000Z", "value": 6.0}, {"value": 1}]}}) == {1798621200: 6.0}
+
+
+def test_batterie_von_hand_im_fahrplan_und_freigabe():
+    import asyncio
+    import copy
+
+    from app import battery_plan as bp, control
+    from app.settings import DEFAULTS
+
+    p = {"active": True, "cap": 10.0, "charge_kw": 5.0, "target": 80.0, "min": 10.0, "max": 100.0, "spread": 15.0, "kw": 1.0, "hold": False, "loss": 0.0}
+    prices = [(i * 900.0, 0.25, 30.0) for i in range(40)]
+    run = lambda **k: bp.simulate(prices, 50.0, {**p, **k}, lambda t: 1.0, lambda t: 0.0, False, 0.0)  # noqa: E731
+    assert run()[0]["m"] == "entladen"
+    rows = run(hand="laden")
+    assert rows[0]["m"] == "laden" and max(r["soc"] for r in rows) == 80.0 and any(r["m"] == "entladen" for r in rows)   # nach dem Ziel wieder automatisch
+    assert all(r["soc"] == 50.0 for r in run(hand="halten"))
+
+    eid = "input_select.lastmanagement_batterie_modus"
+    calls = []
+
+    class FakeHA:
+        states = {eid: {"entity_id": eid, "state": "Automatisch", "attributes": {"options": ["Automatisch", "Jetzt laden", "Nicht entladen"]}}}
+
+        async def call_service(self, domain, service, data=None, **_):
+            calls.append((domain, service, data["option"]))
+
+    cfg = copy.deepcopy(DEFAULTS)
+    asyncio.run(control.apply(FakeHA(), cfg, eid, "Jetzt laden"))
+    assert calls == [("input_select", "select_option", "Jetzt laden")]
+    with pytest.raises(control.ControlError):
+        asyncio.run(control.apply(FakeHA(), cfg, eid, "Alles aus"))

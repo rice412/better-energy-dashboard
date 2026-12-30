@@ -106,7 +106,7 @@ async def run() -> None:
                 break
             await asyncio.sleep(0.25)
         await page_ok(pg, errs, "#/start", "[data-egrid='start'] [data-rowbar]", "Start")
-        for tab, sel in (("jetzt", "[data-egrid='uebersicht']"), ("planen", "[data-egrid='e-plan'] .pl-card"), ("batterie", "[data-card='fahrplan'] .bt-b"), ("laden", "[data-card='liste'] tbody tr"), ("statistik", "[data-egrid='e-stat']"), ("steuerung", "[data-card='batterie'] [data-act='ctl:pick']")):
+        for tab, sel in (("jetzt", "[data-egrid='uebersicht']"), ("planen", "[data-egrid='e-plan'] .pl-card"), ("batterie", "[data-card='fahrplan'] .bt-b"), ("laden", "[data-card='liste'] tbody tr"), ("statistik", "[data-egrid='e-stat']"), ("steuerung", "[data-card='schritte'] .bt-b")):
             await page_ok(pg, errs, "#/uebersicht", "[data-act='etab:jetzt']", f"Energie {tab}")
             await pg.click(f"[data-act='etab:{tab}']")
             await asyncio.sleep(1.2)
@@ -124,12 +124,39 @@ async def run() -> None:
         await pg.click("[data-act^='pvadj:']")
         await asyncio.sleep(3.5)
         check(await pg.locator("[data-act='pvadj:1']").count() == 1, "Solarprognose: ausgeschaltet")
+        # Einfache Steuerung und "Weitere Einstellungen"
+        await pg.click("[data-act='etab:steuerung']")
+        await pg.click(".ein-b[data-val='Nicht entladen']")
+        await asyncio.sleep(1.5)
+        check(await pg.locator(".ein-b[data-val='Nicht entladen'][aria-checked='true']").count() == 1, "Batterie: nicht entladen")
+        await pg.click(".ein-b[data-val='Jetzt laden']")
+        await pg.click("[data-act='ctl:confirm']")
+        await asyncio.sleep(1.5)
+        check(await pg.locator(".ein-b[data-val='Jetzt laden'][aria-checked='true']").count() == 1, "Batterie: jetzt laden nach Rückfrage")
+        await pg.click("[data-act='mehr:e']")
+        await asyncio.sleep(0.4)
+        check(await pg.locator("[data-card='lastmanagement'] [data-act='ctl:toggle']").count() == 1, "Energie: weitere Einstellungen")
+        await pg.click("[data-act='mehr:e']")
         await page_ok(pg, errs, "#/auto", "[data-egrid='auto']", "Auto")
+        for val in ("aus", "sofort", "auto"):
+            await pg.click(f"[data-act='wb:wahl'][data-val='{val}']")
+            await asyncio.sleep(3)
+            check(await pg.locator(f"[data-act='wb:wahl'][data-val='{val}'][aria-checked='true']").count() == 1, f"Auto laden: {val}")
+        await pg.click("[data-act='mehr:auto']")
+        await asyncio.sleep(0.4)
+        check(await pg.locator("[data-act='wb:step']").count() >= 8, "Auto: weitere Einstellungen")
+        await pg.click("[data-act='mehr:auto']")
         await page_ok(pg, errs, "#/waermepumpe", "[data-act^='wptab:']", "Wärmepumpe")
-        for tab in ("live", "stat", "ww", "modi", "ctl"):
-            await pg.click(f"[data-act='wptab:{tab}']")
+        for tab in ("live", "stat", "ww", "einfach"):
+            await pg.click(f"[data-act='wptab:{'ctl' if tab == 'einfach' else tab}']")
             await asyncio.sleep(0.6)
             check(await pg.locator(f"[data-egrid='wp-{tab}']").count() > 0, f"Wärmepumpe {tab}")
+        for tab, key, grid in (("ctl", "wp", "wp-ctl"), ("ww", "ww", "wp-modi")):
+            await pg.click(f"[data-act='wptab:{tab}']")
+            await pg.click(f"[data-act='mehr:{key}']")
+            await asyncio.sleep(0.4)
+            check(await pg.locator(f"[data-egrid='{grid}']").count() > 0, f"Wärmepumpe: weitere Einstellungen {tab}")
+            await pg.click(f"[data-act='mehr:{key}']")
         await page_ok(pg, errs, "#/einstellungen", "[data-act='settab:themes']", "Einstellungen")
         for tab, sel in (("geraet", "[data-devt='swipe']"), ("preis", "[data-po='colors']"), ("hinweise", "[data-rma='add']"), ("layout", "[data-bk='export']"), ("themes", "[data-act^='theme:']")):
             await pg.click(f"[data-act='settab:{tab}']")

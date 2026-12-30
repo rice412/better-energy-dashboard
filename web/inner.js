@@ -123,16 +123,16 @@ INNER['wp-modi.m0'] = listEntry('wp-modi', 'm0', 'Komfort', ['Ziel', 'Ausschaltt
 INNER['wp-modi.m1'] = listEntry('wp-modi', 'm1', 'ECO', ['Einschalttemperatur', 'Ausschalttemp.']);
 INNER['wp-modi.m2'] = listEntry('wp-modi', 'm2', 'ECO+', ['Ziel', 'Ausschalttemp.']);
 INNER['wp-modi.m3'] = listEntry('wp-modi', 'm3', 'Sonstiges', ['Maximale Temperatur', 'Einmalladung', 'Desinfektion']);
-INNER['wp-modi.m4'] = listEntry('wp-modi', 'm4', 'Hysterese', ['Einschalttemperaturdiff.', 'Ausschalttemperaturdiff.']);
-INNER['wp-ctl.g0'] = listEntry('wp-ctl', 'g0', 'Warmwasser', ['Warmwasserbereitung', 'Solltemperatur', 'Reduzierte Solltemperatur', 'Komfort-Modus', 'Einmalladung', 'Zirkulationsmodus', 'Zirkulationspumpe']);
-INNER['wp-ctl.g1'] = listEntry('wp-ctl', 'g1', 'Heizen', ['Heizbetrieb', 'Vorlauf-Solltemperatur', 'Max. Kompressorleistung']);
-INNER['wp-ctl.g2'] = listEntry('wp-ctl', 'g2', 'Silentmodus und Betrieb', ['Silentmodus', 'Silentmodus von', 'Silentmodus bis', 'Pumpenmodus']);
-INNER['wp-ctl.g3'] = listEntry('wp-ctl', 'g3', 'Zusatzheizer', ['Zusatzheizer gesperrt', 'Zusatzheizer-Modus', 'Heizstab-Limit Heizen', 'Heizstab-Limit mit Kompressor', 'Heizstab-Limit Warmwasser'], { weitere: 'Weitere Regler' });
+INNER['wp-modi.m4'] = listEntry('wp-modi', 'm4', 'Schaltabstand', ['Nachheizen ab', 'Aufhören bei']);
+INNER['wp-ctl.g0'] = listEntry('wp-ctl', 'g0', 'Warmwasser', ['Warmwasser bereiten', 'Einmal aufheizen', 'Zirkulation', 'Zirkulationspumpe']);
+INNER['wp-ctl.g1'] = listEntry('wp-ctl', 'g1', 'Heizen', ['Haus heizen', 'Heizwasser-Temperatur', 'Höchste Leistung']);
+INNER['wp-ctl.g2'] = listEntry('wp-ctl', 'g2', 'Leiser Betrieb', ['Leiser Betrieb', 'Leise von', 'Leise bis', 'Heizungspumpe']);
+INNER['wp-ctl.g3'] = listEntry('wp-ctl', 'g3', 'Heizstab', ['Heizstab erlaubt', 'Heizstab-Modus', 'Grenze beim Heizen', 'Grenze neben dem Kompressor', 'Grenze beim Warmwasser'], { weitere: 'Weitere Regler' });
 
 // Energie · Steuerung: Zeilen wie in web/esteuer.js (ENERGY_CARDS)
-INNER['e-steuer.arbitrage'] = listEntry('e-steuer', 'arbitrage', 'Preis-Arbitrage', ['Status', 'Automation', 'Batterie halten', 'Min. Preisspread', 'Ziel SoC', 'Ladeleistung', 'Batteriegröße', 'Min SoC normal', 'Hausverbrauch']);
-INNER['e-steuer.batterie'] = listEntry('e-steuer', 'batterie', 'Batterie (FoxESS)', ['Betriebsart', 'Min SoC am Netz', 'Zwangsladen', 'Zwangsentladen', 'Max. Ladestrom', 'Max. Entladestrom', 'Max SoC']);
-INNER['e-steuer.lastmanagement'] = listEntry('e-steuer', 'lastmanagement', 'Lastmanagement', ['Lastmanagement aktiv', 'Wallbox dynamisch laden', 'Sofortladen', 'Netz-Limit', 'Wallbox max. Strom', 'Max. Ladeleistung', 'Max. Ladepreis', 'Min. PV-Überschuss', 'Einschaltverzögerung', 'Ausschaltverzögerung', 'Günstige Stunden']);
+INNER['e-steuer.arbitrage'] = listEntry('e-steuer', 'arbitrage', 'Günstig laden, teuer nutzen', ['Meldung', 'Batterie-Automatik', 'Für teure Stunden aufheben', 'Mindest-Preisunterschied', 'Aus dem Netz laden bis', 'Ladeleistung', 'Größe der Batterie', 'Reserve', 'Geschätzter Hausverbrauch']);
+INNER['e-steuer.batterie'] = listEntry('e-steuer', 'batterie', 'Batterie · Technik', ['Betriebsart', 'Entladegrenze jetzt', 'Laden erzwingen mit', 'Entladen erzwingen mit', 'Höchster Ladestrom', 'Höchster Entladestrom', 'Höchster Ladestand']);
+INNER['e-steuer.lastmanagement'] = listEntry('e-steuer', 'lastmanagement', 'Haus und Automatik', ['Automatik für Batterie und Auto', 'Grenze des Hausanschlusses', 'Ladeleistung der Wallbox']);
 
 // --- Startseite: Karten mit mehreren Teilen. inset = Rand der Karte (Polster plus Linie) in px, pad = Abstand des Rasters ---
 const startEntry = (card, label, inset, parts, def) => { INNER[`start.${card}`] = { page: 'start', card, label, inset, pad: 4, parts, def }; };

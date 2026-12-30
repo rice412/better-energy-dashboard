@@ -1,4 +1,5 @@
-// Energie · Steuerung: Preis-Arbitrage, Batterie (FoxESS) und Lastmanagement der Wallbox.
+// Energie · Steuerung, weitere Einstellungen: Batterie-Automatik, Technik der Batterie, Hausanschluss.
+// Die einfache Ansicht steht in web/einfach.js, alles zur Wallbox auf der Seite Auto.
 // Welche Entität hinter einer Rolle steckt, steht in settings.yaml (entities.ectl_*, einfo_*, wallbox_ctl_*).
 import { layoutFor, gridHtml } from './layout.js';
 import { innerGrid } from './inner.js';
@@ -7,45 +8,39 @@ import { row } from './steuerung.js';
 
 // [Rolle, Beschriftung, Hinweis] je Karte, in Anzeigereihenfolge
 export const ENERGY_CARDS = [
-  ['arbitrage', 'Preis-Arbitrage', [
-    ['status', 'Status', ''],
-    ['arbitrage', 'Preis-Arbitrage', 'Automation'],
-    ['halten', 'Batterie halten', 'für teure Stunden aufheben'],
-    ['min_spread', 'Min. Preisspread', 'gilt fürs Laden'],
-    ['ziel_soc', 'Ziel SoC', 'Netzladung bis'],
-    ['ladeleistung', 'Ladeleistung', 'aus dem Netz'],
-    ['akku_kwh', 'Batterie', 'nutzbare Größe'],
-    ['min_soc_normal', 'Min SoC normal', 'außerhalb von „Halten“'],
-    ['verbrauch', 'Hausverbrauch', 'Schätzung für „Halten“'],
+  ['arbitrage', 'Günstig laden, teuer nutzen', [
+    ['status', 'Meldung der Automatik', ''],
+    ['arbitrage', 'Batterie-Automatik', 'plant Laden und Entladen nach Preis'],
+    ['halten', 'Für teure Stunden aufheben', 'hält die Ladung, solange Strom billig ist'],
+    ['min_spread', 'Mindest-Preisunterschied', 'darunter lädt sie nicht aus dem Netz'],
+    ['ziel_soc', 'Aus dem Netz laden bis', 'Ladestand'],
+    ['ladeleistung', 'Ladeleistung', 'beim Laden aus dem Netz'],
+    ['akku_kwh', 'Größe der Batterie', 'nutzbar, zum Rechnen'],
+    ['min_soc_normal', 'Reserve', 'bleibt immer in der Batterie'],
+    ['verbrauch', 'Geschätzter Hausverbrauch', 'bestimmt, wie viel aufgehoben wird'],
   ]],
-  ['batterie', 'Batterie (FoxESS)', [
-    ['work_mode', 'Betriebsart', ''],
-    ['min_soc_grid', 'Min SoC am Netz', '„Halten“, setzt sonst die Automation'],
-    ['force_charge', 'Zwangsladen', 'Leistung'],
-    ['force_discharge', 'Zwangsentladen', 'Leistung'],
-    ['max_charge_current', 'Max. Ladestrom', ''],
-    ['max_discharge_current', 'Max. Entladestrom', ''],
-    ['max_soc', 'Max SoC', 'Ladegrenze'],
+  ['batterie', 'Batterie · Technik', [
+    ['work_mode', 'Betriebsart', 'stellt sonst die Automatik ein'],
+    ['min_soc_grid', 'Entladegrenze jetzt', 'stellt sonst die Automatik ein'],
+    ['force_charge', 'Laden erzwingen mit', 'Leistung'],
+    ['force_discharge', 'Entladen erzwingen mit', 'Leistung'],
+    ['max_charge_current', 'Höchster Ladestrom', ''],
+    ['max_discharge_current', 'Höchster Entladestrom', ''],
+    ['max_soc', 'Höchster Ladestand', ''],
   ]],
-  ['lastmanagement', 'Lastmanagement', [
-    ['aktiv', 'Lastmanagement aktiv', 'Hauptschalter'],
-    ['wallbox_auto', 'Wallbox dynamisch laden', 'Automation'],
-    ['sofort', 'Sofortladen', ''],
-    ['netz_limit', 'Netz-Limit', 'Hausanschluss'],
-    ['max_strom', 'Wallbox max. Strom', ''],
-    ['max_leistung', 'Max. Ladeleistung', '3-phasig'],
-    ['max_preis', 'Max. Ladepreis', 'gilt im Modus Manuell'],
-    ['min_pv', 'Min. PV-Überschuss', ''],
-    ['ein', 'Einschaltverzögerung', 'PV'],
-    ['aus', 'Ausschaltverzögerung', ''],
-    ['automatik', 'Günstige Stunden', 'Automatik bis zur Abfahrt'],
+  ['lastmanagement', 'Haus und Automatik', [
+    ['aktiv', 'Automatik für Batterie und Auto', 'Hauptschalter'],
+    ['netz_limit', 'Grenze des Hausanschlusses', 'mehr zieht das Auto nie zusammen mit dem Haus'],
+    ['max_leistung', 'Ladeleistung der Wallbox', 'höchstens möglich'],
   ]],
 ];
+// Nur zum Schalten, ohne eigene Zeile hier: „modus“ steht in web/einfach.js, „wallbox_auto“ auf der Seite Auto
+const HIDDEN = [['modus', 'Hausbatterie', ''], ['wallbox_auto', 'Wallbox regeln', 'Automation in Home Assistant']];
 
 /** Alle vorhandenen Werte mit deutscher Beschriftung, für Anzeige und Bedienung. */
 export function energyControls(S) {
   const have = S.energy_ctl || {};
-  return ENERGY_CARDS.flatMap(([, , rows]) => rows.filter(([r]) => have[r]).map(([r, label, hint]) => ({ ...have[r], role: r, label, hint })));
+  return [...ENERGY_CARDS.map((c) => c[2]), HIDDEN].flatMap((rows) => rows.filter(([r]) => have[r]).map(([r, label, hint]) => ({ ...have[r], role: r, label, hint })));
 }
 
 /** Zeile ohne Bedienung: Status über die volle Breite, Messwerte rechts. */

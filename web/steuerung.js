@@ -11,10 +11,10 @@ const isNumber = (d) => d === 'number' || d === 'input_number';
 // Anordnung und deutsche Beschriftung der Regler. Welche Regler es überhaupt gibt,
 // bestimmt die Freigabeliste heatpump_controls in settings.yaml.
 const GROUPS = [
-  ['Warmwasser', ['switch.boiler_wwactivated', 'number.boiler_wwseltemp', 'number.boiler_wwseltemplow', 'select.boiler_wwcomfort1', 'switch.boiler_wwonetime', 'select.boiler_wwcircmode', 'switch.boiler_wwcirc']],
+  ['Warmwasser', ['switch.boiler_wwactivated', 'switch.boiler_wwonetime', 'select.boiler_wwcircmode', 'switch.boiler_wwcirc']],
   ['Heizen', ['switch.boiler_heatingactivated', 'number.boiler_selflowtemp', 'number.boiler_hpmaxpower']],
-  ['Silentmodus und Betrieb', ['select.boiler_silentmode', 'number.boiler_silentfrom', 'number.boiler_silentto', 'select.boiler_hppumpmode']],
-  ['Zusatzheizer (Heizstab)', ['switch.boiler_auxheateroff', 'select.boiler_auxheatrmode', 'select.boiler_maxheatheat', 'select.boiler_maxheatcomp', 'select.boiler_wwmaxheat']],
+  ['Leiser Betrieb', ['select.boiler_silentmode', 'number.boiler_silentfrom', 'number.boiler_silentto', 'select.boiler_hppumpmode']],
+  ['Heizstab', ['switch.boiler_auxheateroff', 'select.boiler_auxheatrmode', 'select.boiler_maxheatheat', 'select.boiler_maxheatcomp', 'select.boiler_wwmaxheat']],
 ];
 
 /** Warmwasser-Modi (eigener Reiter): Gruppe, dann [Entity, Beschriftung, Hinweis]. */
@@ -23,25 +23,26 @@ export const MODI = [
   ['ECO', [['number.boiler_wwseltemplow', 'Einschalttemperatur', 'Laden beginnt darunter'], ['number.boiler_wwecooff', 'Ausschalttemp.', 'Ladevorgang endet hier']]],
   ['ECO+', [['number.boiler_wwtempecoplus', 'Ziel', 'Solltemperatur'], ['number.boiler_wwecoplusoff', 'Ausschalttemp.', 'Ladevorgang endet hier']]],
   ['Sonstiges', [['number.boiler_wwmaxtemp', 'Maximale Temperatur', 'Obergrenze'], ['number.boiler_wwseltempsingle', 'Einmalladung', 'Temperatur beim Laden'], ['number.boiler_wwdisinfectiontemp', 'Desinfektion', 'Temperatur, mindestens 60 °C']]],
-  ['Hysterese', [['number.boiler_wwhyston', 'Einschalttemperaturdiff.', ''], ['number.boiler_wwhystoff', 'Ausschalttemperaturdiff.', '']]],
+  ['Schaltabstand', [['number.boiler_wwhyston', 'Nachheizen ab', 'so weit unter dem Ziel'], ['number.boiler_wwhystoff', 'Aufhören bei', 'Abstand zum Ziel']]],
 ];
-const MODI_IDS = MODI.flatMap(([, rows]) => rows.map((r) => r[0]));
+// Stehen unter Warmwasser, damit jeder Regler nur einmal vorkommt
+const MODI_IDS = [...MODI.flatMap(([, rows]) => rows.map((r) => r[0])), 'select.boiler_wwcomfort1'];
 
 const TEXT = {
-  'switch.boiler_wwactivated': ['Warmwasserbereitung', 'aus = kein Warmwasser'],
+  'switch.boiler_wwactivated': ['Warmwasser bereiten', 'aus = kein Warmwasser'],
   'number.boiler_wwseltemp': ['Solltemperatur', 'Normaler Betrieb'],
   'number.boiler_wwseltemplow': ['Reduzierte Solltemperatur', 'Eco und Absenkung'],
   'select.boiler_wwcomfort1': ['Komfort-Modus', ''],
-  'switch.boiler_wwonetime': ['Einmalladung', 'lädt den Speicher einmal auf'],
-  'select.boiler_wwcircmode': ['Zirkulationsmodus', 'Läufe je Stunde'],
+  'switch.boiler_wwonetime': ['Einmal aufheizen', 'heizt den Speicher einmal auf'],
+  'select.boiler_wwcircmode': ['Zirkulation', 'wie oft je Stunde warmes Wasser durch die Leitung läuft'],
   'switch.boiler_wwcirc': ['Zirkulationspumpe', 'an = läuft gerade'],
-  'switch.boiler_heatingactivated': ['Heizbetrieb', 'aus = keine Heizung'],
-  'number.boiler_selflowtemp': ['Vorlauf-Solltemperatur', 'gewählte Vorlauftemperatur'],
-  'number.boiler_hpmaxpower': ['Max. Kompressorleistung', 'Begrenzung der Leistung'],
-  'select.boiler_silentmode': ['Silentmodus', 'leiser Betrieb mit weniger Leistung'],
-  'number.boiler_silentfrom': ['Silentmodus von', 'Uhrzeit'],
-  'number.boiler_silentto': ['Silentmodus bis', 'Uhrzeit'],
-  'select.boiler_hppumpmode': ['Pumpenmodus', ''],
+  'switch.boiler_heatingactivated': ['Haus heizen', 'aus = keine Heizung'],
+  'number.boiler_selflowtemp': ['Heizwasser-Temperatur', 'gewählter Vorlauf'],
+  'number.boiler_hpmaxpower': ['Höchste Leistung', 'des Kompressors'],
+  'select.boiler_silentmode': ['Leiser Betrieb', 'weniger Leistung, dafür leiser'],
+  'number.boiler_silentfrom': ['Leise von', 'bei „automatisch“'],
+  'number.boiler_silentto': ['Leise bis', 'bei „automatisch“'],
+  'select.boiler_hppumpmode': ['Heizungspumpe', 'läuft nach Bedarf oder durchgehend'],
   'number.boiler_wwcomfoff': ['Komfort Ausschalttemp.', 'Ladevorgang endet hier'],
   'number.boiler_wwecooff': ['ECO Ausschalttemp.', 'Ladevorgang endet hier'],
   'number.boiler_wwtempecoplus': ['ECO+ Solltemperatur', ''],
@@ -51,12 +52,23 @@ const TEXT = {
   'number.boiler_wwdisinfectiontemp': ['Desinfektionstemperatur', 'mindestens 60 °C'],
   'number.boiler_wwhyston': ['Einschalttemperaturdifferenz', ''],
   'number.boiler_wwhystoff': ['Ausschalttemperaturdifferenz', ''],
-  'switch.boiler_auxheateroff': ['Zusatzheizer gesperrt', 'an = Heizstab ist gesperrt'],
-  'select.boiler_auxheatrmode': ['Zusatzheizer-Modus', ''],
-  'select.boiler_maxheatheat': ['Heizstab-Limit Heizen', 'maximale Leistung'],
-  'select.boiler_maxheatcomp': ['Heizstab-Limit mit Kompressor', 'maximale Leistung'],
-  'select.boiler_wwmaxheat': ['Heizstab-Limit Warmwasser', 'maximale Leistung'],
+  'switch.boiler_auxheateroff': ['Heizstab erlaubt', 'aus = nur der Kompressor heizt'],
+  'select.boiler_auxheatrmode': ['Heizstab-Modus', ''],
+  'select.boiler_maxheatheat': ['Grenze beim Heizen', 'höchste Leistung'],
+  'select.boiler_maxheatcomp': ['Grenze neben dem Kompressor', 'höchste Leistung'],
+  'select.boiler_wwmaxheat': ['Grenze beim Warmwasser', 'höchste Leistung'],
 };
+
+// Dieser Schalter heißt in der Wärmepumpe „gesperrt“. Angezeigt wird er andersherum: an = erlaubt.
+const INVERT = new Set(['switch.boiler_auxheateroff']);
+const shownOn = (c, on) => (INVERT.has(c.id) ? !on : on);
+
+// Auswahlwerte der Geräte in Alltagssprache; geschickt wird immer der Wert des Geräts
+const OPTION = {
+  'Self Use': 'Eigenverbrauch', 'Feed-in First': 'Erst einspeisen', 'Back-up': 'Für Stromausfall aufheben', 'Peak Shaving': 'Spitzen kappen',
+  'Force Charge': 'Laden erzwingen', 'Force Discharge': 'Entladen erzwingen', kontinuierlich: 'durchgehend', auto: 'automatisch',
+};
+export const optionText = (o) => OPTION[o] || o;
 
 const name = (c) => (TEXT[c.id] ? TEXT[c.id][0] : c.label);
 const hint = (c) => (TEXT[c.id] ? TEXT[c.id][1] : '');
@@ -80,25 +92,26 @@ export function valueText(c, v) {
 /** Rückfrage vor Änderungen mit Folgen für Komfort oder Stromkosten. */
 function confirmFor(c, value) {
   if (c.role === 'al-sirenen' && value === true) return ['Sirenen einschalten?', 'Bei Alarm heulen dann alle Sirenen mit dem Label Alarmanlage, auch draußen.'];
-  if (c.role === 'work_mode') return ['Betriebsart ändern?', `Von ${c.state} auf ${value}. Die Preis-Automation kann das wieder überschreiben.`];
-  if (c.role === 'aktiv' && value === false) return ['Lastmanagement ausschalten?', 'Wallbox und Batterie werden dann nicht mehr gesteuert.'];
-  if ((c.role === 'wallbox_auto' || c.role === 'arbitrage') && value === false) return [`${c.label} ausschalten?`, c.role === 'arbitrage' ? 'Betriebsart und Min SoC bleiben so stehen, wie sie gerade sind.' : 'Die Wallbox wird dann nicht mehr geregelt.'];
-  if (c.role === 'force_discharge') return ['Leistung fürs Zwangsentladen ändern?', `Auf ${valueText(c, value)}.`];
-  if (c.role === 'netz_limit') return ['Netz-Limit ändern?', `Auf ${valueText(c, value)}. Ein zu hoher Wert kann den Hausanschluss überlasten.`];
-  if (c.id === 'switch.boiler_heatingactivated' && value === false) return ['Heizbetrieb ausschalten?', 'Das Haus wird dann nicht mehr geheizt.'];
-  if (c.id === 'switch.boiler_wwactivated' && value === false) return ['Warmwasserbereitung ausschalten?', 'Es wird dann kein Warmwasser mehr bereitet.'];
-  if (c.id === 'switch.boiler_auxheateroff' && value === false) return ['Zusatzheizer freigeben?', 'Der Heizstab kann dann viel Strom verbrauchen.'];
+  if (c.role === 'modus' && value === 'Jetzt laden') return ['Jetzt aus dem Netz laden?', `Strom kostet gerade ${c.price == null ? 'den aktuellen Preis' : `${fmt(c.price, 1)} ct/kWh`}. Ist das Ladeziel erreicht, geht es automatisch weiter.`];
+  if (c.role === 'work_mode') return ['Betriebsart ändern?', `Von „${optionText(c.state)}“ auf „${optionText(value)}“. In den Betriebsarten „Eigenverbrauch“, „Für Stromausfall aufheben“ und „Laden erzwingen“ kann die Automatik das wieder ändern.`];
+  if (c.role === 'aktiv' && value === false) return ['Automatik ausschalten?', 'Batterie und Auto werden dann nicht mehr gesteuert.'];
+  if ((c.role === 'wallbox_auto' || c.role === 'arbitrage') && value === false) return [`${c.label} ausschalten?`, c.role === 'arbitrage' ? 'Betriebsart und Entladegrenze bleiben so stehen, wie sie gerade sind.' : 'Die Wallbox wird dann nicht mehr geregelt.'];
+  if (c.role === 'force_discharge') return ['Leistung für „Entladen erzwingen“ ändern?', `Auf ${valueText(c, value)}.`];
+  if (c.role === 'netz_limit') return ['Grenze des Hausanschlusses ändern?', `Auf ${valueText(c, value)}. Ein zu hoher Wert kann den Hausanschluss überlasten.`];
+  if (c.id === 'switch.boiler_heatingactivated' && value === false) return ['Heizung ausschalten?', 'Das Haus wird dann nicht mehr geheizt.'];
+  if (c.id === 'switch.boiler_wwactivated' && value === false) return ['Warmwasser ausschalten?', 'Es wird dann kein Warmwasser mehr bereitet.'];
+  if (c.id === 'switch.boiler_auxheateroff' && value === false) return ['Heizstab erlauben?', 'Der Heizstab kann dann viel Strom verbrauchen.'];
   if (/^select\.boiler_(maxheat|wwmaxheat)/.test(c.id)) {
     const num = (s) => parseFloat(String(s));
-    if (num(value) > num(c.state)) return ['Heizstab-Limit erhöhen?', `Von ${c.state} auf ${value}. Der Heizstab kann dann mehr Strom verbrauchen.`];
+    if (num(value) > num(c.state)) return ['Grenze des Heizstabs erhöhen?', `Von ${c.state} auf ${value}. Der Heizstab kann dann mehr Strom verbrauchen.`];
   }
   return null;
 }
 
 function describe(c, value) {
-  if (isSwitch(c.domain)) return `${name(c)}: ${value ? 'ein' : 'aus'}`;
+  if (isSwitch(c.domain)) return `${name(c)}: ${shownOn(c, value) ? 'ein' : 'aus'}`;
   if (isNumber(c.domain)) return `${name(c)}: ${valueText(c, value)}`;
-  return `${name(c)}: ${value}`;
+  return `${name(c)}: ${optionText(value)}`;
 }
 
 // --- Anzeige ----------------------------------------------------------------------------
@@ -120,7 +133,7 @@ export function row(c, U, locked, over = {}, H = {}) {
   const dis = locked || busy ? 'disabled' : '';
   let ctl = '';
   if (isSwitch(c.domain)) {
-    const on = c.state === 'on';
+    const on = shownOn(c, c.state === 'on');
     ctl = `<button type="button" data-act="ctl:toggle" data-id="${c.id}" ${dis} role="switch" aria-checked="${on}" aria-label="${esc(nm)}" style="flex:none;width:52px;height:30px;border-radius:15px;border:0;padding:3px;display:flex;align-items:center;justify-content:${on ? 'flex-end' : 'flex-start'};background:${on ? 'var(--accent)' : 'var(--track, rgba(255,255,255,.14))'}"><i style="width:24px;height:24px;border-radius:50%;background:#fff;display:block"></i></button>`;
   } else if (isNumber(c.domain)) {
     const cur = Number(c.state);
@@ -139,7 +152,7 @@ ${changed ? `<button type="button" class="nav3d" aria-pressed="true" data-act="c
   } else {
     const opts = (c.options || []).map((o) => {
       const on = o === c.state;
-      return `<button type="button" class="nav3d" data-act="ctl:pick" data-id="${c.id}" data-val="${esc(o)}" ${dis} aria-pressed="${on}" style="justify-content:center;border-radius:10px;height:34px;padding:0 12px;font-size:12px">${esc(o)}</button>`;
+      return `<button type="button" class="nav3d" data-act="ctl:pick" data-id="${c.id}" data-val="${esc(o)}" ${dis} aria-pressed="${on}" style="justify-content:center;border-radius:10px;height:34px;padding:0 12px;font-size:12px">${esc(optionText(o))}</button>`;
     }).join('');
     return `<div style="display:flex;flex-direction:column;gap:6px;padding:7px 0;border-top:1px solid var(--line);opacity:${busy ? 0.6 : 1}">
 <div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:13px;font-weight:600">${esc(nm)}</span><span class="k">${esc(hn)}</span></div>
@@ -196,6 +209,7 @@ export function controlNote(U) {
 /** Verarbeitet einen Tipp auf einen Regler. send(id, value, text) schickt den Befehl ab. */
 export function controlAction(U, S, op, ds, send) {
   const c = [...(S.hp?.controls || []), ...energyControls(S), ...alarmControls(S)].find((x) => x.id === ds.id);
+  if (c?.role === 'modus') c.price = S.price?.now;
   const ask = (value) => {
     const q = c && confirmFor(c, value);
     if (q) U.confirm = { id: c.id, value, title: q[0], text: q[1], note: describe(c, value) };

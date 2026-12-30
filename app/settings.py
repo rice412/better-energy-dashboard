@@ -138,6 +138,7 @@ DEFAULTS: dict[str, Any] = {
         "wallbox_ctl_aus": "input_number.lastmanagement_wallbox_aus_verzogerung",
         # Lademodus: an = Automatik (günstigste Stunden bis zur Abfahrt), aus = Preisgrenze von Hand
         "wallbox_ctl_automatik": "input_boolean.lastmanagement_wallbox_automatik",
+        "wallbox_ctl_pause": "input_boolean.lastmanagement_wallbox_pause",  # an = gar nicht laden
         "wallbox_plan_jetzt": "binary_sensor.lastmanagement_auto_guenstig_laden",  # Automatik will gerade laden
         # Fahrplan der Automatik. Gibt es diese Helfer nicht, gelten die Werte unter "car".
         "car_ctl_target_soc": "input_number.lastmanagement_auto_ladeziel",
@@ -147,6 +148,8 @@ DEFAULTS: dict[str, Any] = {
         "wallbox_freigabe": "input_boolean.lastmanagement_wallbox_freigabe",
         # Energie · Steuerung. ectl_* darf die App schalten, einfo_* wird nur angezeigt.
         "ectl_arbitrage": "automation.lastmanagement_batterie_preis_arbitrage",
+        # Auswahl "Automatisch / Jetzt laden / Nicht entladen", ausgewertet von der Preis-Arbitrage in Home Assistant
+        "ectl_modus": "input_select.lastmanagement_batterie_modus",
         "ectl_halten": "input_boolean.lastmanagement_batterie_halten",
         "ectl_min_spread": "input_number.lastmanagement_min_preisspread",
         "ectl_ziel_soc": "input_number.lastmanagement_netzladung_ziel_soc",
@@ -310,6 +313,7 @@ LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
     "e-plan": (8, ("fenster", "hinweise")),
     "e-batterie": (8, ("fahrplan", "ersparnis", "verbrauch")),
     "e-laden": (8, ("summe", "liste")),
+    "e-einfach": (8, ("batterie", "schritte")),
     "e-steuer": (8, ("arbitrage", "batterie", "lastmanagement")),
     "ruhe": (8, ("uhr", "datum", "preis", "haus", "solar", "batterie", "netz", "kosten", "aussen", "auto", "termin", "preisband")),
     "e-stat": (8, ("jahr", "monate", "tabelle", "prognose")),
@@ -318,6 +322,7 @@ LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
     "wp-stat": (12, ("k0", "k1", "k2", "k3", "k4", "k5", "tage", "strom")),
     "wp-ww": (12, ("tank", "einst", "vorschau")),
     "wp-modi": (12, ("modus", "m0", "m1", "m2", "m3", "m4")),
+    "wp-einfach": (12, ("wasser", "heizung", "leise")),
     "wp-ctl": (12, ("g0", "g1", "g2", "g3")),
     "einst-themes": (8, ("design",)),
     "raum": (8, ("klima", "lichter", "rollos", "kamin", "geraete", "tor", "automationen")),
@@ -473,12 +478,12 @@ INNER_PARTS: dict[str, tuple[str, ...]] = {
     "wp-modi.m2": ("kopf", "z0", "z1"),
     "wp-modi.m3": ("kopf", "z0", "z1", "z2"),
     "wp-modi.m4": ("kopf", "z0", "z1"),
-    "wp-ctl.g0": ("kopf", "z0", "z1", "z2", "z3", "z4", "z5", "z6"),
+    "wp-ctl.g0": ("kopf", "z0", "z1", "z2", "z3"),
     "wp-ctl.g1": ("kopf", "z0", "z1", "z2"),
     "wp-ctl.g2": ("kopf", "z0", "z1", "z2", "z3"),
     "e-steuer.arbitrage": ("kopf", *(f"z{i}" for i in range(9))),
     "e-steuer.batterie": ("kopf", *(f"z{i}" for i in range(7))),
-    "e-steuer.lastmanagement": ("kopf", *(f"z{i}" for i in range(11))),
+    "e-steuer.lastmanagement": ("kopf", *(f"z{i}" for i in range(3))),
     "start.personen": ("p0", "p1", "p2", "p3"),
     "start.status": ("s0", "s1", "s2", "s3"),
     "start.uhr": ("zeit", "sprit"),
