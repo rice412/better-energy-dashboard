@@ -2112,3 +2112,71 @@ def test_alarm_schalten_nur_erlaubte_zustaende():
         with pytest.raises(control.ControlError):
             asyncio.run(control.apply(ha, DEFAULTS, eid, value))
     assert len(ha.calls) == 3
+
+
+def test_alarm_pin(tmp_path):
+    from app.alarm_pin import AlarmPin
+    from app.control import ControlError
+    from app.settings import DEFAULTS
+
+    now = [0.0]
+    p, cfg = AlarmPin(tmp_path, clock=lambda: now[0]), DEFAULTS
+    z, sir, test = "input_select.alarmanlage_zustand", "input_boolean.alarmanlage_sirenen", "script.alarmanlage_testnachricht"
+    st = lambda s: {z: {"state": s}}  # noqa: E731
+
+    def refused(fn, *a, status=423):
+        with pytest.raises(ControlError) as e:
+            fn(*a)
+        assert e.value.status == status
+        return e.value.message
+
+    p.check_control(cfg, st("Alarm"), z, "Anwesend", None)       # ohne PIN-Steuerung bleibt alles frei
+    refused(p.change, "enable", "1234", status=409)
+    for bad in ("123", "12345", "12a4", 1234, None, "１２３４"):
+        refused(p.change, "set", None, bad, status=422)
+    assert p.change("set", None, "0042") == {"ok": True, "on": True, "set": True}
+    assert "0042" not in p.path.read_text() and p.path.stat().st_mode & 0o077 == 0
+
+    p.check_control(cfg, st("Anwesend"), z, "Wird scharf", None)      # scharf schalten ist frei
+    p.check_control(cfg, st("Alarm"), test, True, None)
+    p.check_control(cfg, st("Alarm"), "switch.anderes", False, None)
+    for s, v in (("Abwesend", "Anwesend"), ("Alarm", "Wird scharf"), ("Nacht", "Anwesend"), ("Wird scharf", "Anwesend")):
+        refused(p.check_control, cfg, st(s), z, v, None)
+        p.check_control(cfg, st(s), z, v, "0042")
+    refused(p.check_control, cfg, st("Anwesend"), sir, False, None)
+
+    # andere Wege in der App
+    refused(p.guard, cfg, ["automation.alarmanlage_melder"])
+    refused(p.guard, cfg, [sir])
+    p.guard(cfg, ["light.flur"])
+    refused(p.guard_labels, ["alarmanlage"], [], ("alarmanlage",))
+    p.guard_labels(["alarmanlage"], ["alarmanlage", "neu"], ("alarmanlage",))
+    refused(p.guard_settings, cfg, {"entities": {"alarm_zustand": "input_select.x"}})
+    p.guard_settings(cfg, {"entities": {"alarm_zustand": z}, "car": {}})
+
+    # ändern nur mit der alten PIN, übersteht einen Neustart
+    refused(p.change, "set", "1111", "9999")
+    p.change("set", "0042", "9999")
+    p = AlarmPin(tmp_path, clock=lambda: now[0])
+    assert p.status() == {"on": True, "set": True}
+
+    # Sperre nach fünf Fehlversuchen, danach gilt auch die richtige PIN erst nach der Pause
+    msgs = [refused(p.change, "disable", "0000") for _ in range(5)]
+    assert "60" in msgs[-1] and "warten" not in msgs[0]
+    refused(p.change, "disable", "9999")
+    now[0] = 61
+    assert "120" in refused(p.change, "disable", "0000")
+    now[0] = 200
+    assert p.change("disable", "9999")["on"] is False
+    p.check_control(cfg, st("Alarm"), z, "Anwesend", None)
+    p.change("set", None, "5555")       # Schutz aus: neue PIN ohne die alte
+    p.path.unlink()                      # vergessen
+    assert p.status() == {"on": False, "set": False}
+
+
+def test_alte_alarm_anordnung_stoert_nicht():
+    from app.settings import _layout
+
+    card = [{"id": "personen", "x": 1, "y": 1, "w": 4, "h": 4}]
+    keep = [{"id": "melder", "x": 1, "y": 1, "w": 4, "h": 4}]
+    assert _layout({"tablet": {"alarm-an": card, "alarm": keep}}) == {"tablet": {"alarm": keep}}

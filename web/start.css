@@ -860,10 +860,20 @@ html.phone .ce-grid { grid-template-columns: 1fr; overflow-y: auto; }
 .al-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .al-t b { font-size: 26px; line-height: 1.15; }
 .al-x { font-size: 14px; line-height: 1.5; color: var(--soft); }
-.al-ms { margin-top: auto; display: flex; gap: 8px; }
-.al-m { flex: 1 1 0; justify-content: center; height: 46px; padding: 0 8px; border-radius: 12px; font-size: 14px; }
+.al-sw { display: flex; flex-direction: column; }
+.al-in { margin-top: auto; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: baseline; font-size: 13px; }
+.al-m { justify-content: center; margin-top: 10px; height: 46px; padding: 0 8px; border-radius: 12px; font-size: 14px; }
 .al-q { background: #C62828; color: #fff; }
 .al-ok { flex: none; display: flex; align-items: center; gap: 10px; color: #3DD68C; font-size: 14px; font-weight: 600; }
 .al-g { grid-column: 1 / -1; padding-top: 4px; }
+/* PIN-Feld */
+.al-pin { position: fixed; inset: 0; z-index: 21; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; }
+.al-pin > .card { width: 300px; max-width: 90%; box-sizing: border-box; padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.al-d { display: flex; gap: 16px; padding: 10px 0 2px; }
+.al-d i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--mute); box-sizing: border-box; }
+.al-d i.on { background: var(--accent); border-color: var(--accent); }
+.al-e { min-height: 20px; font-size: 13px; color: #EF5350; }
+.al-ks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; }
+.al-k { justify-content: center; height: 56px; padding: 0; border-radius: 14px; font-size: 22px; color: var(--text); }
 @keyframes al-blink { 50% { opacity: .6; } }
 @media (prefers-reduced-motion: reduce) { .st-b.al-alarm, .al-s.alarm .al-i { animation: none; } }

@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.63.0
+
+- **Alarmanlage vereinfacht:** Statt drei Reitern gibt es nur noch eine Ansicht. Links steht der Zustand mit dem Schalter „Automatisch“. Ist er aus, erscheint darunter der Schalter „Alarm“ für ein und aus. Rechts stehen alle Türen, Fenster und Melder, oben die, die offen sind oder keine Verbindung haben.
+- Zeiten, Nachtmodus, Nachricht, Sirenen, Licht und PIN stellst du einmal unter „Einstellungen“ (Zahnrad) oben rechts ein.
+- Neu: **PIN-Steuerung für die Alarmanlage**, ebenfalls unter „Einstellungen“. Beim Einschalten wählst du selbst eine 4-stellige PIN. Ändern und ausschalten geht dort mit der bisherigen PIN.
+- Ist sie eingeschaltet, fragt die App die PIN ab, wenn du die Anlage ausschaltest, einen Alarm quittierst oder eine Alarm-Einstellung änderst. Einschalten geht ohne PIN. Für mehrere Einstellungen nacheinander reicht eine Eingabe pro Minute.
+- Nach fünf falschen Eingaben musst du warten, zuerst eine Minute, später bis zu fünf Minuten.
+- Die PIN gilt nur in dieser App. In Home Assistant selbst und über die Knöpfe in der Nachricht auf dem Handy wird sie nicht abgefragt. Hast du sie vergessen, lösche die Datei `alarm_pin.json` im Konfigurationsordner der App, dann ist die PIN-Steuerung aus.
+
 ## 0.62.0
 
 - Neu: **Alarmanlage**. Auf der Startseite steht vorn in der Raumleiste ein Badge mit dem aktuellen Zustand: Anwesend, Wird scharf, Nacht, Abwesend oder Alarm. Bei Alarm blinkt es rot. Ein Tipp öffnet die Ansicht mit drei Reitern:
