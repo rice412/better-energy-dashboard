@@ -894,3 +894,14 @@ html.phone .ce-grid { grid-template-columns: 1fr; overflow-y: auto; }
 .ein-n > span { flex: 1; }
 .ein-g { justify-content: center; height: 52px; border-radius: 14px; font-size: 15px; width: 100%; flex: none; }
 .ein-z { display: grid; grid-template-columns: 1fr auto; gap: 10px 14px; align-items: baseline; font-size: 15px; padding-top: 6px; }
+.ein-l { flex: none; margin: 0; font-size: 14px; line-height: 1.45; color: var(--text); }
+
+/* Hilfe zum Antippen (web/hilfe.js): kleiner Kreis, die Tippfläche reicht über den Rand hinaus */
+.hlp { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin: -3px 0 -3px 6px; padding: 0; border-radius: 9px; border: 1px solid var(--mute); background: transparent; color: var(--soft); font: 700 11px/1 inherit; font-family: inherit; vertical-align: middle; cursor: pointer; }
+.hlp::after { content: ''; position: absolute; inset: -9px; }
+span + .hlp { margin-left: 0; }
+.hlp-d { width: 440px; max-width: calc(100% - 32px); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 20px; }
+.hlp-d > b { font-size: 17px; }
+.hlp-d p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--soft); }
+.hlp-u { display: flex; align-items: baseline; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--tile); font-size: 14px; }
+.hlp-d .nav3d { align-self: flex-end; justify-content: center; height: 40px; padding: 0 18px; border-radius: 10px; }

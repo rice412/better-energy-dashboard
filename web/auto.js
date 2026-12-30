@@ -8,6 +8,8 @@ import { wbState, zMin, zCls, zNum } from './ziel.js';
 import { choice, moreBtn, notice } from './einfach.js';
 import { energyControls } from './esteuer.js';
 import { controlModal } from './steuerung.js';
+import { helpBtn, helpLabel } from './hilfe.js';
+import { lageAuto, lageHtml } from './lage.js';
 
 // Seite "Auto": Fahrzeug und Wallbox, Ladeeinstellungen, Ladevorschau bis zur Abfahrt.
 
@@ -22,7 +24,7 @@ const AUTO_KW = 0.67, LOSS = 0.9, SOC_GUESS = 30;
 // Einstellungen der Lastmanagement-Automation (Helfer in Home Assistant): Schlüssel, Titel, Hinweis, Schrittweite, Anzeige.
 const WB_FIELDS = [
   ['max_preis', 'Preisgrenze', 'lädt mit voller Leistung bis', 1, (v) => `${fmt(v, 1)} ct`],
-  ['min_pv', 'Mit Sonne laden ab', 'Überschuss vom Dach', 250, (v) => (v > 0 ? `${fmt(v / 1000, 2)} kW` : 'aus')],
+  ['min_pv', 'Mit Sonne laden ab', 'Überschuss vom Dach', 250, (v) => `${fmt(v / 1000, v > 0 ? 2 : 0)} kW`],
   ['max_strom', 'Höchster Ladestrom', 'höchstens 16 A = 11 kW', 1, (v) => `${fmt(v, 0)} A`],
   ['ein', 'Einschalten nach', 'so lange genug Sonne', 1, (v) => `${fmt(v, 0)} min`],
   ['aus', 'Ausschalten nach', 'so lange zu wenig Sonne', 1, (v) => `${fmt(v, 0)} min`],
@@ -243,14 +245,14 @@ function switchHtml(act, on, label, locked) {
 /** Umschalter Manuell / Automatik. */
 function modeHtml(auto, locked) {
   const b = (val, label, title) => `<button type="button" role="radio" class="nav3d" data-act="wb:mode" data-key="automatik" data-val="${val}" aria-checked="${auto === (val === 'on')}" aria-pressed="${auto === (val === 'on')}" ${locked ? 'disabled' : ''} title="${title}" style="justify-content:center;border-radius:10px;height:34px;padding:0 14px;font-size:13px">${label}</button>`;
-  return `<div role="radiogroup" aria-label="Wie die Automatik lädt" style="display:flex;gap:6px;flex-wrap:wrap"><span class="k" style="align-self:center">Automatisch lädt</span>${b('on', 'in den günstigsten Stunden', 'so viele, wie bis zur Abfahrt nötig sind')}${b('off', 'bis zur Preisgrenze', 'immer, wenn der Strom höchstens so viel kostet')}</div>`;
+  return `<div role="radiogroup" aria-label="Wie die Automatik lädt" style="display:flex;gap:6px;flex-wrap:wrap"><span class="k" style="align-self:center">Automatisch lädt</span>${b('on', 'in den günstigsten Stunden', 'so viele, wie bis zur Abfahrt nötig sind')}${b('off', 'bis zur Preisgrenze', 'immer, wenn der Strom höchstens so viel kostet')}${helpBtn('wb-automatik', 'Automatisch lädt')}</div>`;
 }
 
 const stepBtn = (act, ds, label, sign, dis) => `<button type="button" data-act="${act}" ${ds} ${dis} aria-label="${label}" class="nav3d" style="justify-content:center;padding:0;border-radius:10px;width:34px;height:34px;font-size:19px;color:var(--text)">${sign}</button>`;
 
 function stepTile(kind, key, title, hint, value, dis, z = null) {
   return `<div class="${zCls(z, true)}" style="display:flex;flex-direction:column;gap:4px;min-width:0;padding:8px 10px;border-radius:12px;background:var(--tile)">
-<span style="font-size:12px;font-weight:600">${title}</span>
+<span style="font-size:12px;font-weight:600">${helpLabel(`${kind}-${key}`, title)}</span>
 <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">${stepBtn(`${kind}:step`, `data-key="${key}" data-dir="-1"`, `${title} weniger`, '−', dis)}<span ${zNum(z)} style="font-size:16px;text-align:center">${value}</span>${stepBtn(`${kind}:step`, `data-key="${key}" data-dir="1"`, `${title} mehr`, '+', dis)}</div>
 <span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${hint}</span></div>`;
 }
@@ -282,12 +284,13 @@ function simpleCard(S, U, ctx = {}) {
   const warn = ctl.aktiv && !on('aktiv') ? notice('Die Automatik für Batterie und Auto ist ausgeschaltet.', btn('data-act="wb:toggle" data-key="aktiv"', 'Einschalten'))
     : wbAuto?.state === 'off' ? notice('Die Wallbox wird gerade nicht geregelt.', btn(`data-act="ctl:toggle" data-id="${esc(wbAuto.id)}"`, 'Einschalten')) : '';
   const field = (key) => { const f = CAR_FIELDS.find((x) => x[0] === key); return stepTile('car', key, f[1], f[2], f[6](carValue(U, S, key)), dis); };
+  const P = plan({ ...S, car: C });
   const known = C.soc > 0;
   const tiles = [field('target_soc'), field('ready_by'), C.ctl?.soc ? stepTile('car', 'soc', 'Akkustand jetzt', known ? 'zählt beim Laden mit' : 'bitte eintragen', known ? `${fmt(C.soc, 0)} %` : '?', dis, known ? null : false) : ''].filter(Boolean);
   const err = U.ctlErr && Date.now() - U.ctlErr.at < 15000 ? `<span style="font-size:12px;color:#EF5350">Nicht gespeichert: ${esc(U.ctlErr.text)}</span>` : '';
   return `<section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px;overflow-y:auto">
-<div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Auto laden</span>${err}${ctx.phone ? '' : moreBtn(U, 'auto')}</div>
-${warn}<div class="${ctx.phone ? '' : 'ein-row'}">${choice('Auto laden', list, cur, 'data-act="wb:wahl"', warn ? ' disabled' : dis)}</div>
+<div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Auto laden</span>${helpBtn('auto-wahl', 'Auto laden')}${err}${ctx.phone ? '' : moreBtn(U, 'auto')}</div>
+${lageHtml(warn ? '' : lageAuto(S, P, windows(P)))}${warn}<div class="${ctx.phone ? '' : 'ein-row'}">${choice('Auto laden', list, cur, 'data-act="wb:wahl"', warn ? ' disabled' : dis)}</div>
 <div style="display:grid;grid-template-columns:repeat(${ctx.phone ? 2 : tiles.length},minmax(0,1fr));gap:8px">${tiles.join('')}</div>${ctx.phone ? moreBtn(U, 'auto', true) : ''}
 </section>`;
 }
@@ -322,14 +325,14 @@ function settingsCard(S, U, ctx = {}) {
   }
   const tileList = [wbTiles[0], wbTiles[1], wbTiles[2], carTiles[0], wbTiles[3], wbTiles[4], carTiles[1], carTiles[2]];
   const tiles = tileList.filter(Boolean).join('');
-  const sw = (k, title, hint) => ctl[k] ? `<div style="display:flex;align-items:center;gap:12px">${switchHtml(`wb:toggle`, on(k), title, locked).replace('data-act="wb:toggle"', `data-act="wb:toggle" data-key="${k}"`)}<div style="display:flex;flex-direction:column;min-width:0"><b style="font-size:14px">${title}</b><span class="k">${hint}</span></div></div>` : '';
+  const sw = (k, title, hint) => ctl[k] ? `<div style="display:flex;align-items:center;gap:12px">${switchHtml(`wb:toggle`, on(k), title, locked).replace('data-act="wb:toggle"', `data-act="wb:toggle" data-key="${k}"`)}<div style="display:flex;flex-direction:column;min-width:0"><b style="font-size:14px">${helpLabel(k, title)}</b><span class="k">${hint}</span></div></div>` : '';
   const wbAuto = energyControls(S).find((c) => c.role === 'wallbox_auto');
   const err = U.ctlErr && Date.now() - U.ctlErr.at < 15000 ? `<span style="font-size:12px;color:#EF5350">Nicht gespeichert: ${esc(U.ctlErr.text)}</span>` : '';
   const status = autoOn === false ? '<span class="pill" style="background:rgba(239,83,80,.14);color:#EF5350">Automation ausgeschaltet</span>' : '<span class="pill" style="background:rgba(61,214,140,.14);color:#3DD68C">Automation läuft</span>';
   const parts = {
     kopf: `<div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Laden · weitere Einstellungen</span>${status}${err}${moreBtn(U, 'auto')}</div>${ctl.automatik ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${modeHtml(auto, locked)}</div>` : ''}`,
     'sw-aktiv': sw('aktiv', 'Automatik für Batterie und Auto', 'Hauptschalter'),
-    'sw-sofort': wbAuto ? `<div style="display:flex;align-items:center;gap:12px">${switchHtml(`ctl:toggle" data-id="${esc(wbAuto.id)}`, wbAuto.state === 'on', 'Wallbox regeln', locked)}<div style="display:flex;flex-direction:column;min-width:0"><b style="font-size:14px">Wallbox regeln</b><span class="k">Automation in Home Assistant</span></div></div>` : '',
+    'sw-sofort': wbAuto ? `<div style="display:flex;align-items:center;gap:12px">${switchHtml(`ctl:toggle" data-id="${esc(wbAuto.id)}`, wbAuto.state === 'on', 'Wallbox regeln', locked)}<div style="display:flex;flex-direction:column;min-width:0"><b style="font-size:14px">Wallbox regeln${helpBtn('wallbox_auto', 'Wallbox regeln')}</b><span class="k">Automation in Home Assistant</span></div></div>` : '',
   };
   tileList.forEach((t, i) => { parts[`t${i}`] = t; });
   const own = innerGrid('auto.laden', parts, ctx);

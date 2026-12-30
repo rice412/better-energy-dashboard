@@ -4,6 +4,7 @@ import { innerGrid } from './inner.js';
 import { hpState, zCls, zTitle } from './ziel.js';
 import { energyControls } from './esteuer.js';
 import { alarmControls } from './alarm.js';
+import { helpBtn, helpLabel } from './hilfe.js';
 
 const isSwitch = (d) => d === 'switch' || d === 'input_boolean' || d === 'automation';
 const isNumber = (d) => d === 'number' || d === 'input_number';
@@ -155,11 +156,11 @@ ${changed ? `<button type="button" class="nav3d" aria-pressed="true" data-act="c
       return `<button type="button" class="nav3d" data-act="ctl:pick" data-id="${c.id}" data-val="${esc(o)}" ${dis} aria-pressed="${on}" style="justify-content:center;border-radius:10px;height:34px;padding:0 12px;font-size:12px">${esc(optionText(o))}</button>`;
     }).join('');
     return `<div style="display:flex;flex-direction:column;gap:6px;padding:7px 0;border-top:1px solid var(--line);opacity:${busy ? 0.6 : 1}">
-<div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:13px;font-weight:600">${esc(nm)}</span><span class="k">${esc(hn)}</span></div>
+<div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:13px;font-weight:600">${esc(nm)}</span>${helpBtn(c.role || c.id, nm)}<span class="k">${esc(hn)}</span></div>
 <div style="display:flex;flex-wrap:wrap;gap:5px">${opts}</div></div>`;
   }
   return `<div style="display:flex;align-items:center;gap:10px;min-height:48px;padding:5px 0;border-top:1px solid var(--line);opacity:${busy ? 0.6 : 1}">
-<div style="display:flex;flex-direction:column;min-width:0;flex:1"><span style="font-size:13px;font-weight:600">${esc(nm)}</span><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(hn)}</span></div>${ctl}</div>`;
+<div style="display:flex;flex-direction:column;min-width:0;flex:1"><span style="font-size:13px;font-weight:600">${helpLabel(c.role || c.id, nm)}</span><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(hn)}</span></div>${ctl}</div>`;
 }
 
 export function controlHtml(S, U, profile = 'tablet') {

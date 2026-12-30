@@ -2298,3 +2298,52 @@ def test_batterie_von_hand_im_fahrplan_und_freigabe():
     assert calls == [("input_select", "select_option", "Jetzt laden")]
     with pytest.raises(control.ControlError):
         asyncio.run(control.apply(FakeHA(), cfg, eid, "Alles aus"))
+
+
+def _node(js):
+    import json, shutil, subprocess
+    from pathlib import Path
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node fehlt")
+    pre = "globalThis.window = { addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) }; globalThis.document = { addEventListener() {}, documentElement: {} };"
+    out = subprocess.run([node, "--input-type=module", "-e", pre + js + "\nprocess.exit(0);"], cwd=Path(__file__).resolve().parent.parent, capture_output=True, text=True, check=True, timeout=30)
+    return json.loads(out.stdout)
+
+
+def test_hilfe_gibt_es_zu_jeder_einstellung():
+    """web/hilfe.js: jeder Regler mit Beschriftung hat auch eine Erklärung."""
+    from app.settings import DEFAULTS
+    ids = DEFAULTS["entities"]["heatpump_controls"]
+    r = _node("const { HELP } = await import('./web/hilfe.js'); const { ENERGY_CARDS } = await import('./web/esteuer.js');"
+              "console.log(JSON.stringify({ help: HELP, roles: ENERGY_CARDS.flatMap((c) => c[2].map((x) => x[0])) }));")
+    assert [i for i in ids if i not in r["help"]] == []
+    assert [x for x in r["roles"] if x not in r["help"] and x not in ("status", "max_leistung")] == []   # reine Anzeigen
+    assert all(t[0].endswith(".") and len(t) == 2 for t in r["help"].values())
+
+
+def test_satz_zur_lage():
+    """web/lage.js: Beschreibung und Grund passen zu Messwerten und Fahrplan."""
+    r = _node("""
+const L = await import('./web/lage.js');
+const now = new Date(2026, 0, 10, 12).getTime(), h = 3600e3;
+const bat = (w, modus, blocks = [], p = {}) => L.lageBatterie({ power: { battery: w, pv: 0, grid_import: 5000, ...p }, battery: { soc: 60 }, price: { now: 20 }, energy_ctl: { modus: { state: modus } } }, { blocks }, now);
+const dear = { m: 'entladen', start: now + 5 * h, end: now + 8 * h, ct: 40 };
+const S = (W, ctl = {}) => ({ power: { wallbox: 11000, pv: 0, house: 11500 }, price: { now: 20 }, car: { ready_by: '08:00' }, wallbox: { ...W, ctl: { max_preis: { state: 25 }, min_pv: { state: 4000 }, ...ctl } } });
+const P = (o) => ({ pause: false, sofort: false, auto: true, known: true, soc: 50, target: 80, complete: true, ...o });
+const wp = (hp, ...on) => ({ hp: { ww_temp: 44, ww_setpoint: 50, controls: [['switch.boiler_wwactivated', 'on'], ['switch.boiler_wwonetime', 'off'], ['switch.boiler_heatingactivated', on[0] || 'on']].map(([id, state]) => ({ id, state })), ...hp } });
+console.log(JSON.stringify({
+  netz: bat(4000, 'Automatisch', [{ m: 'laden', start: now, end: now + h, ct: 20 }, dear]), sonne: bat(2000, 'Automatisch', [], { pv: 3000, grid_import: 0 }),
+  halten: bat(0, 'Automatisch', [{ m: 'halten', start: now, end: now + 5 * h, ct: 20 }, dear]), hand: bat(0, 'Nicht entladen'), ohne: bat(0, 'Automatisch'), fehlt: bat(null, 'Automatisch'),
+  leer: L.lageAuto(S({ plugged: false }), P({})), grenze: L.lageAuto(S({ plugged: false }), P({ auto: false })), sofort: L.lageAuto(S({ plugged: true, charging: true }), P({ sofort: true })),
+  aus: L.lageAuto(S({ plugged: true }), P({ pause: true })), wartet: L.lageAuto(S({ plugged: true }), P({}), ['01:00–03:00']), voll: L.lageAuto(S({ plugged: true }), P({ soc: 80 })),
+  wasser: L.lageWasser(wp({ ww_charging: true, ww_target: 55 })), pause: L.lageHeizung(wp({ ww_charging: true })), kalt: L.lageHeizung(wp({}, 'off')),
+}));""")
+    assert r["netz"] == "Die Batterie lädt mit 4,0 kW aus dem Netz, weil Strom jetzt nur 20 ct kostet und ab 17:00 Uhr im Schnitt 40 ct."
+    assert "Sonne" in r["sonne"] and "Netz" not in r["sonne"]
+    assert r["halten"] == "Die Batterie hebt ihre Ladung auf: Strom kostet jetzt 20 ct, ab 17:00 Uhr im Schnitt 40 ct."
+    assert "Nicht entladen" in r["hand"] and "60 %" in r["ohne"] and r["fehlt"] == ""
+    assert r["leer"].endswith("lädt es in den günstigsten Stunden bis 08:00 Uhr.") and r["grenze"].endswith("lädt es, sobald Strom höchstens 25 ct kostet.")
+    assert "Sofort laden" in r["sofort"] and "Nicht laden" in r["aus"] and "01:00–03:00" in r["wartet"] and "80 %" in r["voll"]
+    assert r["wasser"] == "Das Wasser wird gerade geheizt bis 55 °C, weil es kühler ist als die gewünschten 50 °C."
+    assert "Pause" in r["pause"] and "ausgeschaltet" in r["kalt"]

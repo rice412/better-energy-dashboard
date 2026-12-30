@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.66.0
+
+- Neu: **Ein Satz zur Lage.** In der Steuerung von Batterie, Auto, Warmwasser und Heizung steht jetzt, was gerade passiert und warum, zum Beispiel: „Die Batterie hebt ihre Ladung auf: Strom kostet jetzt 28 ct, ab 17:00 Uhr im Schnitt 35 ct.“
+- Neu: **Hilfe zum Antippen.** Neben den Einstellungen von Batterie, Auto, Wärmepumpe, Warmwasser und Alarmanlage ist ein kleines „?“. Es erklärt in ein bis drei Sätzen, was die Einstellung bewirkt, und nennt meist einen üblichen Wert.
+- „Mit Sonne laden ab“ zeigt bei 0 jetzt „0 kW“ statt „aus“. Die Automatik lädt dann nämlich schon beim kleinsten Überschuss.
+
 ## 0.65.0
 
 - **Die Steuerung ist einfacher geworden.** Bei Batterie, Auto und Wärmepumpe siehst du zuerst nur noch das Wichtigste. Alles andere steht unverändert hinter „Weitere Einstellungen“; die App merkt sich je Gerät, welche Ansicht du zuletzt offen hattest.

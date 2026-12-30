@@ -6,6 +6,7 @@ import { esc, snAttr } from './util.js';
 import { layoutFor, gridHtml } from './layout.js';
 import { controlModal, controlNote, row } from './steuerung.js';
 import { homeData, ico } from './start.js';
+import { helpLabel } from './hilfe.js';
 
 // Zustand in Home Assistant: [Farbe, Symbol, Erklärung]
 const STATES = {
@@ -119,7 +120,7 @@ function melderCard(A) {
 function timeRow(c, U, locked) {
   const v = U.alTime?.[c.id] ?? String(c.state).slice(0, 5);
   const btn = (dir, label, sign) => `<button type="button" class="nav3d" data-act="al:time" data-id="${esc(c.id)}" data-dir="${dir}" aria-label="${esc(c.label)} ${label}"${locked ? ' disabled' : ''} style="justify-content:center;padding:0;border-radius:10px;width:36px;height:36px;font-size:20px;color:var(--text)">${sign}</button>`;
-  return `<div style="display:flex;align-items:center;gap:10px;min-height:48px;padding:5px 0;border-top:1px solid var(--line)"><div style="display:flex;flex-direction:column;min-width:0;flex:1"><span style="font-size:13px;font-weight:600">${esc(c.label)}</span><span class="k">${esc(c.hint)}</span></div><div style="display:flex;align-items:center;gap:6px;flex:none">${btn(-1, 'früher', '−')}<span class="num" style="min-width:64px;text-align:center;font-size:16px">${esc(v)}</span>${btn(1, 'später', '+')}</div></div>`;
+  return `<div style="display:flex;align-items:center;gap:10px;min-height:48px;padding:5px 0;border-top:1px solid var(--line)"><div style="display:flex;flex-direction:column;min-width:0;flex:1"><span style="font-size:13px;font-weight:600">${helpLabel(c.role, c.label)}</span><span class="k">${esc(c.hint)}</span></div><div style="display:flex;align-items:center;gap:6px;flex:none">${btn(-1, 'früher', '−')}<span class="num" style="min-width:64px;text-align:center;font-size:16px">${esc(v)}</span>${btn(1, 'später', '+')}</div></div>`;
 }
 
 function ctlCard(S, U, A, id, phone) {

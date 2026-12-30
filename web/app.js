@@ -25,6 +25,7 @@ import { setCustomLayout } from './layout.js';
 import { setCustomInner } from './inner.js';
 import { setCustomFlow } from './flow.js';
 import { autoHtml, wbAction, carAction } from './auto.js';
+import { helpAction, helpHtml } from './hilfe.js';
 import { raumHtml, fireplaceAction, autoRun } from './raum.js';
 import { sonneAction } from './sonne.js';
 import { deviceAction } from './geraete.js';
@@ -175,7 +176,7 @@ function draw() {
     // Vollbildkarte: ohne Kopf- und Fußleiste
     render($top, cur === 'karte' ? '' : phone ? topPhoneHtml(cur) : topHtml(cur));
     render($bottom, phone && cur !== 'karte' ? bottomHtml(cur) : '');
-    render($view, viewHtml(cur));
+    render($view, viewHtml(cur) + helpHtml(ui));
     if (ui.S) syncMaps(homeData(ui.S));
     syncRollo();
     syncCams();
@@ -310,6 +311,7 @@ const FLOW_KEYS = {
   bat: [['battery_soc', 'battery_charge_power', 'battery_discharge_power'], 'Batterie'], wp: [['heatpump_power'], 'Wärmepumpe'],
   auto: [['wallbox_power', 'car_soc'], 'Wallbox'], haus: [['house_power'], 'Haus'],
 };
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.help) { ui.help = null; draw(); } });
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.fpPop) { ui.fpPop = false; draw(); } });
 window.addEventListener('keydown', (e) => { if (ui.pin && pinKey(ui, e.key, draw)) { e.preventDefault(); draw(); } });
 $view.addEventListener('keydown', (e) => {
@@ -331,6 +333,7 @@ $view.addEventListener('click', (e) => {
     try { localStorage.setItem('bed.series', JSON.stringify(ui.series)); } catch { /* egal */ }
   }
   if (kind === 'al') { alarmAction(ui, ui.S, id, a.dataset, sendCtl, draw); draw(); return; }
+  if (kind === 'hilfe') { const was = ui.help; helpAction(ui, id, a, e.target); draw(); if (!was && ui.help) requestAnimationFrame(() => $view.querySelector("[data-act='hilfe:zu']")?.focus({ preventScroll: true })); return; }
   if (kind === 'ctl') { controlAction(ui, ui.S, id, a.dataset, sendCtl); draw(); return; }
   if (kind === 'wb') { wbAction(ui, ui.S, id, a.dataset, sendWb); draw(); return; }
   if (kind === 'car') { carAction(ui, ui.S, id, a.dataset, sendCar); draw(); return; }
@@ -435,7 +438,7 @@ $view.addEventListener('input', (e) => { const r = e.target.closest('.ec-range')
 // Leere eigene Ansicht: Knopf „Karte hinzufügen“
 $view.addEventListener('click', (e) => { const b = e.target.closest('[data-ep]'); if (b) startEditNewCard(b.dataset.ep); });
 window.addEventListener('resize', () => { fit(); draw(); });
-window.addEventListener('hashchange', () => { ui.fpPop = false; ui.pin = null; ui.pinMem = null; ui.alSet = false; if (!location.hash.startsWith('#/einstellungen')) leavePriceSettings(); draw(); });
+window.addEventListener('hashchange', () => { ui.help = null; ui.fpPop = false; ui.pin = null; ui.pinMem = null; ui.alSet = false; if (!location.hash.startsWith('#/einstellungen')) leavePriceSettings(); draw(); });
 fit();
 
 /** Aktion an einer Entität über den Server (prüft Freigabe, Dienst und Wert). Fehler als kurze Meldung. */

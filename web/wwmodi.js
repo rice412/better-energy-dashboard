@@ -3,6 +3,7 @@ import { innerGrid } from './inner.js';
 import { esc, fmt } from './util.js';
 import { MODI, row } from './steuerung.js';
 import { zMin, zNum } from './ziel.js';
+import { helpBtn } from './hilfe.js';
 
 // Reiter "WW-Modi": Temperaturen für Komfort, ECO und ECO+, dazu Sonstiges und Hysterese.
 
@@ -52,7 +53,7 @@ export function modiHtml(S, U, profile = 'tablet') {
   const banner = !enabled ? '<div style="padding:10px 14px;border-radius:12px;background:rgba(245,183,59,.12);color:#F5B73B;font-size:13px">Die Steuerung ist ausgeschaltet. Die Werte werden nur angezeigt.</div>' : '';
   const note = '<span class="k" style="padding:0 4px">Ob gerade Komfort, ECO oder ECO+ läuft, meldet die Wärmepumpe nicht als eigenen Wert. „Aktuelles Ziel“ zeigt, bis wohin der laufende Ladevorgang heizt.</span>';
   const sp = {
-    komfort: `<div style="display:flex;flex-direction:column;gap:6px;padding:9px 12px;border-radius:12px;background:var(--tile)"><span class="k">Komfort-Modus (Einstellung der Wärmepumpe)</span><div style="display:flex;gap:6px;flex-wrap:wrap">${mode || '<span class="k">nicht freigegeben</span>'}</div><span class="k">${comfort && comfort.upd ? `Wert von HA seit ${stamp(comfort.upd)}` : ''}</span></div>`,
+    komfort: `<div style="display:flex;flex-direction:column;gap:6px;padding:9px 12px;border-radius:12px;background:var(--tile)"><span class="k">Komfort-Modus (Einstellung der Wärmepumpe)${comfort ? helpBtn(comfort.id, 'Komfort-Modus') : ''}</span><div style="display:flex;gap:6px;flex-wrap:wrap">${mode || '<span class="k">nicht freigegeben</span>'}</div><span class="k">${comfort && comfort.upd ? `Wert von HA seit ${stamp(comfort.upd)}` : ''}</span></div>`,
     ziel: tile('Aktuelles Ziel', target, esc(targetHint(H, byId))),
     speicher: tile('Speicher', H.ww_temp == null ? '–' : `${fmt(H.ww_temp, 1)} °C`, H.ww_charging ? 'lädt gerade' : 'lädt nicht', zMin(H.ww_temp, H.ww_target || H.ww_setpoint)),
     regler: tile('Betriebsart Regler', esc(H.ww_program || '–'), 'Warmwasser-Programm am Regler'),

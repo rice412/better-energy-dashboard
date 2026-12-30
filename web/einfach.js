@@ -6,6 +6,8 @@ import { row } from './steuerung.js';
 import { energyControls } from './esteuer.js';
 import { nextSteps } from './batterie.js';
 import { ico } from './start.js';
+import { helpBtn } from './hilfe.js';
+import { lageBatterie, lageHeizung, lageHtml, lageWasser } from './lage.js';
 
 /** Knopf zum Umschalten zwischen einfacher und vollständiger Ansicht. U.mehr[id] merkt den Stand. */
 export function moreBtn(U, id, phone = false) {
@@ -54,7 +56,7 @@ function batterieCard(S, U) {
   const opts = BAT.map((b) => (b[0] === 'Jetzt laden' ? [b[0], b[1], full ? `nicht nötig, das Ziel ${fmt(z, 0)} % ist erreicht` : `aus dem Netz${Number.isFinite(z) ? ` bis ${fmt(z, 0)} %` : ''}, danach wieder automatisch`, b[3]] : b));
   const body = mode ? choice('Batterie', opts, mode.state, `data-act="ctl:pick" data-id="${mode.id}"`, warn || busy || locked ? ' disabled' : '')
     : auto ? row(auto, U, locked, { label: 'Automatisch', hint: 'lädt billig, nutzt den Strom, wenn er teuer ist' }) : '<span class="k">Keine Batterie-Automatik in Home Assistant gefunden.</span>';
-  return card('Hausbatterie', `${head}${offNote(S)}${warn}${body}${ziel ? row(ziel, U, locked, { label: 'Aus dem Netz laden bis', hint: 'gilt für „Automatisch“ und „Jetzt laden“' }) : ''}`);
+  return card('Hausbatterie', `${head}${lageHtml(warn ? '' : lageBatterie(S, U.bat?.data?.plan))}${offNote(S)}${warn}${body}${ziel ? row(ziel, U, locked, { label: 'Aus dem Netz laden bis', hint: 'gilt für „Automatisch“ und „Jetzt laden“' }) : ''}`, mode ? helpBtn('modus', 'Batterie') : '');
 }
 
 function schritteCard(S, U) {
@@ -80,14 +82,14 @@ function wasserCard(S, U) {
     ? notice(`Die Temperatur richtet sich gerade nach dem Strompreis: ${fmt(S.ww_auto.base_temp, 0)} °C, bei günstigem Strom ${fmt(S.ww_auto.boost_temp, 0)} °C.`, small('data-act="wptab:ww"', 'Ändern', ''))
     : row(soll, U, locked, { label: 'Gewünschte Temperatur', hint: 'üblich sind 48 bis 52 °C' }, H);
   const btn = einmal ? `<button type="button" class="nav3d ein-g" data-act="ctl:toggle" data-id="${einmal.id}" aria-pressed="${once}"${locked || U.ctlBusy === einmal.id || an?.state === 'off' ? ' disabled' : ''}>${ico('drop', 20)}${once ? 'Heizt auf · antippen zum Abbrechen' : 'Jetzt einmal aufheizen'}</button>` : '';
-  return card('Warmwasser', `${big(H.ww_temp == null ? '–' : fmt(H.ww_temp, 0), '°C', H.ww_charging ? 'wird gerade geheizt' : 'im Speicher')}${offNote(S)}${warn}${temp}${btn}`);
+  return card('Warmwasser', `${big(H.ww_temp == null ? '–' : fmt(H.ww_temp, 0), '°C', 'im Speicher')}${lageHtml(warn ? '' : lageWasser(S))}${offNote(S)}${warn}${temp}${btn}`, einmal ? helpBtn(einmal.id, 'Einmal aufheizen') : '');
 }
 
 function heizungCard(S, U) {
   const H = S.hp || {}, locked = isLocked(S, U);
   const an = ctlOf(S, 'switch.boiler_heatingactivated');
   const on = an?.state === 'on';
-  return card('Heizung', `${big(!an ? '–' : on ? 'An' : 'Aus', '', H.heating_active ? 'heizt gerade' : on ? 'gerade keine Wärme nötig' : 'das Haus wird nicht geheizt', on ? '#3DD68C' : 'var(--text)')}
+  return card('Heizung', `${big(!an ? '–' : on ? 'An' : 'Aus', '', '', on ? '#3DD68C' : 'var(--text)')}${lageHtml(lageHeizung(S))}
 ${an ? row(an, U, locked, { label: 'Haus heizen', hint: 'im Sommer kannst du ausschalten' }) : '<span class="k">Kein Schalter für die Heizung freigegeben.</span>'}
 <div class="ein-z"><span class="k">Draußen</span><b class="num">${S.heatpump?.outdoor_temp == null ? '–' : `${fmt(S.heatpump.outdoor_temp, 0)} °C`}</b><span class="k">Heizwasser</span><b class="num">${H.flow_temp == null ? '–' : `${fmt(H.flow_temp, 0)} °C`}</b><span class="k">Verbrauch jetzt</span><b class="num">${H.power == null ? '–' : `${fmt(H.power / 1000, 1)} kW`}</b></div>`);
 }
@@ -101,7 +103,7 @@ function leiseCard(S, U) {
   const all = { aus: ['Normal', 'volle Leistung zu jeder Zeit', 'sun'], auto: ['Nachts leise', `von ${t(von)} bis ${t(bis)} Uhr`, 'moon'], an: ['Immer leise', 'weniger Leistung, auch am Tag', 'vol'] };
   const map = { off: 'aus', on: 'an' };
   const list = (c.options || []).map((o) => [o, ...(all[map[o] || o] || [esc(o), '', 'gauge'])]);
-  return card('Lautstärke außen', choice('Leiser Betrieb', list, c.state, `data-act="ctl:pick" data-id="${c.id}"`, locked || U.ctlBusy === c.id ? ' disabled' : ''));
+  return card('Lautstärke außen', choice('Leiser Betrieb', list, c.state, `data-act="ctl:pick" data-id="${c.id}"`, locked || U.ctlBusy === c.id ? ' disabled' : ''), helpBtn(c.id, 'Leiser Betrieb'));
 }
 
 export function waermepumpeHtml(S, U, profile) {
