@@ -14,6 +14,8 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import agenda, compute, config, control, energy_log, energy_stats, entity, history, home, hp_history, sensor_history, tiles
+from .alarm import LABEL, LABEL_OUT
+from .alarm_pin import AlarmPin
 from .battery_plan import BatteryPlan
 from .guard import IngressOnly
 from .ha import HAClient
@@ -30,6 +32,7 @@ ha = HAClient(config.HA_WS_URL, config.HA_REST_URL, config.HA_TOKEN)
 ww = WwAuto(ha, settings, config.CONFIG_DIR)
 battery = BatteryPlan(ha, settings, config.CONFIG_DIR)
 wb_limit = WbLimit(config.CONFIG_DIR)
+alarm_pin = AlarmPin(config.CONFIG_DIR)
 registry = home.Registry()
 sunblinds = SunBlinds(ha, settings, registry, config.CONFIG_DIR)
 plan = agenda.Agenda()
@@ -49,6 +52,8 @@ def snapshot() -> dict:
     data["custom"] = entity.custom_states(ha.states, registry, cfg) if registry.ready else {}
     if data["home"] is not None:
         data["home"]["sun_blinds"] = {**cfg["sun_blinds"], **sunblinds.status()}
+        if data["home"].get("alarm"):
+            data["home"]["alarm"]["pin"] = alarm_pin.status()
     return data
 
 
@@ -148,7 +153,20 @@ async def post_control(payload: dict = Body(...)) -> dict:
     if not ha.connected:
         raise HTTPException(503, "Home Assistant nicht verbunden")
     try:
-        result = await control.apply(ha, settings.get(), str(payload.get("entity_id", "")), payload.get("value"))
+        cfg, eid, value = settings.get(), str(payload.get("entity_id", "")), payload.get("value")
+        alarm_pin.check_control(cfg, ha.states, eid, value, payload.get("pin"))
+        result = await control.apply(ha, cfg, eid, value)
+    except control.ControlError as exc:
+        raise HTTPException(exc.status, exc.message) from exc
+    ha.changed.set()
+    return result
+
+
+@app.post("/api/alarm/pin")
+async def post_alarm_pin(payload: dict = Body(...)) -> dict:
+    """PIN der Alarmanlage festlegen, ein- und ausschalten oder prüfen."""
+    try:
+        result = alarm_pin.change(payload.get("op"), payload.get("pin"), payload.get("new"))
     except control.ControlError as exc:
         raise HTTPException(exc.status, exc.message) from exc
     ha.changed.set()
@@ -160,8 +178,9 @@ async def post_home_action(payload: dict = Body(...)) -> dict:
     if not ha.connected:
         raise HTTPException(503, "Home Assistant nicht verbunden")
     try:
+        alarm_pin.guard(settings.get(), payload.get("ids"))
         result = await home.act(ha, registry, settings.get(), str(payload.get("do", "")), payload.get("ids"), payload.get("value"))
-    except home.HomeError as exc:
+    except (home.HomeError, control.ControlError) as exc:
         raise HTTPException(exc.status, exc.message) from exc
     ha.changed.set()
     return result
@@ -339,8 +358,9 @@ async def post_entity_action(payload: dict) -> dict:
     if not ha.connected:
         raise HTTPException(503, "Home Assistant nicht verbunden")
     try:
+        alarm_pin.guard(settings.get(), [payload.get("id")])
         return await entity.action(ha, registry, settings.get(), payload.get("id"), payload.get("service"), payload.get("value"))
-    except home.HomeError as exc:
+    except (home.HomeError, control.ControlError) as exc:
         raise HTTPException(exc.status, exc.message) from exc
     except Exception as exc:  # noqa: BLE001
         log.warning("Aktion nicht ausgeführt: %s", exc)
@@ -360,8 +380,10 @@ async def put_labels(payload: dict) -> dict:
     if not ha.connected:
         raise HTTPException(503, "Home Assistant nicht verbunden")
     try:
+        now = home.entity_labels(ha.states, registry, payload.get("id"))["selected"]
+        alarm_pin.guard_labels(now, payload.get("labels"), (LABEL, LABEL_OUT))
         return await home.set_entity_labels(ha, registry, payload.get("id"), payload.get("labels"))
-    except home.HomeError as exc:
+    except (home.HomeError, control.ControlError) as exc:
         raise HTTPException(exc.status, exc.message) from exc
     except Exception as exc:  # noqa: BLE001
         log.warning("Labels nicht gespeichert: %s", exc)
@@ -486,7 +508,10 @@ async def get_settings() -> dict:
 @app.put("/api/settings")
 async def put_settings(patch: dict = Body(...)) -> dict:
     try:
+        alarm_pin.guard_settings(settings.get(), patch)
         new = settings.update(patch)
+    except control.ControlError as exc:
+        raise HTTPException(exc.status, exc.message) from exc
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     ww.poke()

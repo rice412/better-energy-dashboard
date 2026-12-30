@@ -137,6 +137,25 @@ async def run() -> None:
         await pg.click("[data-act='al:set'][data-val='Wird scharf']")
         await asyncio.sleep(1.8)
         check("Wird scharf" in await pg.inner_text("[data-card='status']"), "Alarm: scharf schalten")
+
+        async def pin(code: str) -> None:
+            for d in code:
+                await pg.click(f"[data-act='al:key'][data-val='{d}']")
+            await asyncio.sleep(0.6)
+
+        await pg.click("[data-act='al:tab'][data-val='st']")
+        await pg.click("[data-act='al:pin'][data-val='toggle']")
+        await pin("1357")
+        await pin("1357")
+        await asyncio.sleep(1.2)
+        check(await pg.locator("[data-act='al:pin'][aria-checked='true']").count() == 1, "Alarm-PIN: festgelegt und an")
+        await pg.click("[data-act='al:tab'][data-val='an']")
+        await pg.click("[data-act='al:set'][data-val='Anwesend']")
+        await pin("0000")
+        check("Falsche PIN" in await pg.inner_text(".al-pin"), "Alarm-PIN: falsche Eingabe abgelehnt")
+        await pin("1357")
+        await asyncio.sleep(1.5)
+        check(await pg.locator(".al-pin").count() == 0 and await pg.locator("[data-act='al:set'][data-val='Anwesend'][aria-pressed='true']").count() == 1, "Alarm-PIN: unscharf mit PIN")
         room = await pg.evaluate("(() => { const a = document.querySelector('a[href^=\"#/raum/\"]'); return a ? a.getAttribute('href') : '#/raum/kueche'; })()")
         await page_ok(pg, errs, room, "[data-egrid^='raum-']", "Raumseite")
         await page_ok(pg, errs, "#/liste/lichter", "[data-egrid='liste-lichter']", "Liste Lichter")

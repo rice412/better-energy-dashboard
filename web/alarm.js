@@ -72,11 +72,12 @@ function statusCard(S, U, A) {
   const armed = A.state === 'Abwesend' || A.state === 'Wird scharf';
   const b = (set, label, on) => `<button type="button" class="nav3d al-m" data-act="al:set" data-val="${set}" aria-pressed="${on}"${dis}>${label}</button>`;
   const mode = A.ctl.automatik ? (A.ctl.automatik.state === 'on' ? 'Automatisch nach Anwesenheit' : 'Von Hand geschaltet') : '';
+  const lock = A.pin?.on ? 'PIN aktiv' : '';
   const sub = alarm ? `Ausgelöst: ${esc(A.trigger || 'unbekannt')}` : A.state === 'Wird scharf' && A.ctl.ausgang ? `Scharf nach ${Number(A.ctl.ausgang.state)} Min.` : text;
   const btns = alarm
     ? `<button type="button" class="nav3d al-m al-q" data-act="al:quit"${dis}>Alarm quittieren</button>`
     : `${b('Anwesend', 'Anwesend', A.state === 'Anwesend')}${b('Wird scharf', 'Abwesend', armed)}${b('Nacht', 'Nacht', A.state === 'Nacht')}`;
-  return `<section class="card al-s${alarm ? ' alarm' : ''}" style="flex:1 1 0;min-width:0;--c:${color}"><div class="al-h"><span class="al-i">${ico(icon, 26)}</span><span class="al-t"><b>${esc(A.state)}</b><span class="k">${[since(A.since), mode].filter(Boolean).join(' · ')}</span></span></div>
+  return `<section class="card al-s${alarm ? ' alarm' : ''}" style="flex:1 1 0;min-width:0;--c:${color}"><div class="al-h"><span class="al-i">${ico(icon, 26)}</span><span class="al-t"><b>${esc(A.state)}</b><span class="k">${[since(A.since), mode, lock].filter(Boolean).join(' · ')}</span></span></div>
 <span class="al-x">${sub}</span><div class="al-ms">${btns}</div></section>`;
 }
 
@@ -150,6 +151,97 @@ function ctlCard(S, U, A, id, phone) {
   return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;min-height:0;overflow-y:${phone ? 'visible' : 'auto'}"><span class="lbl" style="margin-bottom:4px">${title}</span>${off}${html || '<span class="k" style="padding:12px 0">In Home Assistant nicht gefunden.</span>'}${test}${foot ? `<span class="k" style="line-height:1.5;padding-top:8px">${foot}</span>` : ''}</section>`;
 }
 
+// --- PIN --------------------------------------------------------------------------------------
+// Geprüft wird im Backend (app/alarm_pin.py). Hier steht nur, wann gefragt wird.
+
+const PIN_MEM_MS = 60000;   // so lange gilt die Eingabe für weitere Einstellungen, damit nicht jeder Tipp fragt
+
+/** null = keine PIN nötig, true = fragen, sonst die gerade eben eingegebene PIN. */
+export function pinNeed(U, id, value) {
+  const A = U.S?.home?.alarm;
+  if (!A?.pin?.on) return null;
+  if (id === A.id) return A.state === 'Anwesend' || A.state === value ? null : true;
+  if (id === A.ctl.test?.id || !Object.values(A.ctl).some((c) => c.id === id)) return null;
+  return U.pinMem && Date.now() - U.pinMem.at < PIN_MEM_MS ? U.pinMem.pin : true;
+}
+
+/** Eingabefeld öffnen. run(pin) gibt null zurück oder die Meldung, warum es nicht ging. */
+export function askPin(U, title, run, draw, err = '') { U.pin = { title, hint: 'PIN eingeben', run, digits: '', err, busy: false, keep: true }; }
+
+async function pinCall(U, op, pin, neu) {
+  try {
+    const r = await fetch(U.api('api/alarm/pin'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op, pin, new: neu }) });
+    return r.ok ? null : (await r.json().catch(() => ({}))).detail || `Fehler ${r.status}`;
+  } catch { return 'Keine Verbindung'; }
+}
+
+const done = (U, text) => { const d = new Date(); U.pinMem = null; U.lastCtl = { text: `${text} · ${pad(d.getHours())}:${pad(d.getMinutes())}`, at: Date.now() }; return null; };
+
+/** Neue PIN zweimal eingeben lassen. old = bisherige PIN, falls der Schutz an ist. */
+function newPin(U, old) {
+  const first = (err = '') => ({ title: 'Neue PIN', hint: '4 Ziffern wählen', digits: '', err, busy: false, run: (a) => {
+    U.pin = { title: 'Neue PIN', hint: 'Zur Sicherheit wiederholen', digits: '', err: '', busy: false, run: async (b) => {
+      if (a !== b) { U.pin = first('Die Eingaben waren verschieden'); return null; }
+      return (await pinCall(U, 'set', old, a)) || done(U, 'PIN');
+    } };
+    return null;
+  } });
+  U.pin = first();
+}
+
+function pinSetup(U, A, what) {
+  const pin = A.pin || {};
+  if (what === 'toggle' && pin.set) {
+    const op = pin.on ? 'disable' : 'enable';
+    U.pin = { title: `PIN-Steuerung ${pin.on ? 'ausschalten' : 'einschalten'}`, hint: 'PIN eingeben', digits: '', err: '', busy: false, run: async (p) => (await pinCall(U, op, p)) || done(U, `PIN-Steuerung ${pin.on ? 'aus' : 'ein'}`) };
+  } else if (pin.on) {
+    U.pin = { title: 'PIN ändern', hint: 'Bisherige PIN eingeben', digits: '', err: '', busy: false, run: async (p) => { const e = await pinCall(U, 'check', p); if (!e) newPin(U, p); return e; } };
+  } else newPin(U);
+}
+
+/** Taste auf dem Feld oder der Tastatur. Gibt true zurück, wenn sie zum Feld gehört. */
+export function pinKey(U, key, draw) {
+  const P = U.pin;
+  if (!P) return false;
+  if (key === 'Escape') { U.pin = null; return true; }
+  if (P.busy) return /^\d$|^Backspace$/.test(key);
+  if (key === 'Backspace') { P.digits = P.digits.slice(0, -1); return true; }
+  if (!/^\d$/.test(key)) return false;
+  P.digits += key; P.err = '';
+  if (P.digits.length === 4) {
+    const pin = P.digits;
+    P.busy = true;
+    Promise.resolve(P.run(pin)).then((err) => {
+      if (err) { P.err = err; P.digits = ''; P.busy = false; U.pinMem = null; }
+      else {
+        if (P.keep) U.pinMem = { pin, at: Date.now() };
+        if (U.pin === P) U.pin = null;    // sonst folgt schon der nächste Schritt
+      }
+      draw();
+    });
+  }
+  return true;
+}
+
+function pinPad(U) {
+  const P = U.pin;
+  if (!P) return '';
+  const key = (k, label, text) => `<button type="button" class="nav3d al-k" data-act="al:key" data-val="${k}" aria-label="${label}"${P.busy && k !== 'Escape' ? ' disabled' : ''}>${text}</button>`;
+  const keys = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => key(n, n, n)).join('');
+  const dots = [0, 1, 2, 3].map((i) => `<i class="${i < P.digits.length ? 'on' : ''}"></i>`).join('');
+  return `<div class="al-pin"><div role="dialog" aria-modal="true" aria-label="${esc(P.title)}" class="card"><b style="font-size:17px">${esc(P.title)}</b><span class="k" style="font-size:13px">${esc(P.hint)}</span>
+<div class="al-d" role="img" aria-label="${P.digits.length} von 4 Ziffern eingegeben">${dots}</div><span class="al-e" role="alert">${esc(P.err)}</span>
+<div class="al-ks">${keys}${key('Escape', 'Abbrechen', '×')}${key(0, 0, 0)}${key('Backspace', 'Letzte Ziffer löschen', '←')}</div></div></div>`;
+}
+
+function pinCard(U, A, phone) {
+  const on = !!A.pin?.on, dis = U.wsOpen ? '' : ' disabled';
+  const sw = `<button type="button" data-act="al:pin" data-val="toggle"${dis} role="switch" aria-checked="${on}" aria-label="PIN-Steuerung" style="flex:none;width:52px;height:30px;border-radius:15px;border:0;padding:3px;display:flex;align-items:center;justify-content:${on ? 'flex-end' : 'flex-start'};background:${on ? 'var(--accent)' : 'var(--track, rgba(255,255,255,.14))'}"><i style="width:24px;height:24px;border-radius:50%;background:#fff;display:block"></i></button>`;
+  const change = A.pin?.set ? `<button type="button" class="nav3d" data-act="al:pin" data-val="change"${dis} style="justify-content:center;height:36px;padding:0 14px;border-radius:10px;font-size:13px;flex:none">Ändern</button>` : '';
+  const line = (label, hint, ctl) => `<div style="display:flex;align-items:center;gap:10px;min-height:48px;padding:5px 0;border-top:1px solid var(--line)"><div style="display:flex;flex-direction:column;min-width:0;flex:1"><span style="font-size:13px;font-weight:600">${label}</span><span class="k">${hint}</span></div>${ctl}</div>`;
+  return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;min-height:0;overflow-y:${phone ? 'visible' : 'auto'}"><span class="lbl" style="margin-bottom:4px">PIN-Steuerung</span>${line('PIN abfragen', 'beim Ausschalten und Ändern', sw)}${change ? line('PIN', '4 Ziffern', change) : ''}<span class="k" style="line-height:1.5;padding-top:8px">${on ? 'Abwesend schalten geht aus „Anwesend“ ohne PIN.' : A.pin?.set ? 'PIN vergessen? Mit „Ändern“ eine neue wählen.' : 'Beim Einschalten wählst du deine PIN.'}</span></section>`;
+}
+
 // --- Seite ------------------------------------------------------------------------------------
 
 export function alarmHtml(S, U, profile = 'tablet') {
@@ -161,10 +253,10 @@ export function alarmHtml(S, U, profile = 'tablet') {
   const bar = `<div style="flex:0 0 ${phone ? 'auto' : '50px'};display:flex;align-items:center;gap:${phone ? 8 : 12}px">${back}<div role="tablist" aria-label="Alarmanlage" style="display:flex;gap:8px;padding:5px 7px 8px;border-radius:16px;background:var(--tile);${phone ? 'overflow-x:auto;min-width:0' : ''}">${tabs}</div>${phone ? '' : controlNote(U)}</div>`;
   const cards = {
     status: () => statusCard(S, U, A), personen: () => personenCard(D, A), offen: () => offenCard(A), melder: () => melderCard(A), folgen: () => folgenCard(A),
-    scharf: () => ctlCard(S, U, A, 'scharf', phone), nacht: () => ctlCard(S, U, A, 'nacht', phone), reaktion: () => ctlCard(S, U, A, 'reaktion', phone),
+    scharf: () => ctlCard(S, U, A, 'scharf', phone), nacht: () => ctlCard(S, U, A, 'nacht', phone), reaktion: () => ctlCard(S, U, A, 'reaktion', phone), pin: () => pinCard(U, A, phone),
   };
   const grid = gridHtml(profile, layoutFor(profile, `alarm-${tab}`), (id) => cards[id]?.() || '', { inner: true });
-  return `<main style="position:relative;flex:${phone ? '0 0 auto' : '1 1 0'};min-height:0;display:flex;flex-direction:column;gap:${phone ? 10 : 14}px;padding:${phone ? 12 : 14}px;box-sizing:border-box">${bar}${phone && U.ctlErr ? controlNote(U) : ''}${grid}${controlModal(U)}</main>`;
+  return `<main style="position:relative;flex:${phone ? '0 0 auto' : '1 1 0'};min-height:0;display:flex;flex-direction:column;gap:${phone ? 10 : 14}px;padding:${phone ? 12 : 14}px;box-sizing:border-box">${bar}${phone && U.ctlErr ? controlNote(U) : ''}${grid}${controlModal(U)}${pinPad(U)}</main>`;
 }
 
 const timers = {};
@@ -172,10 +264,12 @@ const timers = {};
 export function alarmAction(U, S, op, ds, send, draw) {
   const D = homeData(S), A = D.alarm;
   if (op === 'tab') { U.alTab = ds.val; return; }
+  if (op === 'key') { pinKey(U, ds.val, draw); return; }
   if (!A) return;
   if (op === 'set') { if (ds.val !== A.state && !(ds.val === 'Wird scharf' && A.state === 'Abwesend')) send(A.id, ds.val, ds.val); }
   // Ist niemand da, geht es nach dem Quittieren gleich wieder scharf
   else if (op === 'quit') { const home = D.persons.some((p) => A.persons.includes(p.entity_id) && p.home); send(A.id, home ? 'Anwesend' : 'Wird scharf', 'Alarm quittiert'); }
+  else if (op === 'pin') pinSetup(U, A, ds.val, draw);
   else if (op === 'test') send(A.ctl.test.id, true, 'Testnachricht');
   else if (op === 'time') {
     const c = Object.values(A.ctl).find((x) => x.id === ds.id);

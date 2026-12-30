@@ -197,7 +197,7 @@ const COARSE_LAYOUT = {
     kalender: [{ id: 'monat', x: 1, y: 1, w: 8, h: 8 }, { id: 'tag', x: 9, y: 1, w: 4, h: 8 }],
     'alarm-an': [{ id: 'status', x: 1, y: 1, w: 4, h: 4 }, { id: 'personen', x: 1, y: 5, w: 4, h: 4 }, { id: 'offen', x: 5, y: 1, w: 8, h: 8 }],
     'alarm-ab': [{ id: 'status', x: 1, y: 1, w: 4, h: 4 }, { id: 'folgen', x: 1, y: 5, w: 4, h: 4 }, { id: 'melder', x: 5, y: 1, w: 8, h: 8 }],
-    'alarm-st': [{ id: 'scharf', x: 1, y: 1, w: 4, h: 8 }, { id: 'nacht', x: 5, y: 1, w: 4, h: 8 }, { id: 'reaktion', x: 9, y: 1, w: 4, h: 8 }],
+    'alarm-st': [{ id: 'scharf', x: 1, y: 1, w: 4, h: 4 }, { id: 'pin', x: 1, y: 5, w: 4, h: 4 }, { id: 'nacht', x: 5, y: 1, w: 4, h: 8 }, { id: 'reaktion', x: 9, y: 1, w: 4, h: 8 }],
     auto: [
       { id: 'fahrzeug', x: 1, y: 1, w: 5, h: 4 },
       { id: 'laden', x: 6, y: 1, w: 7, h: 4 },
@@ -207,7 +207,7 @@ const COARSE_LAYOUT = {
   phone: {
     'alarm-an': [{ id: 'status', x: 1, y: 1, w: 4, h: 3 }, { id: 'personen', x: 1, y: 4, w: 4, h: 2 }, { id: 'offen', x: 1, y: 6, w: 4, h: 3 }],
     'alarm-ab': [{ id: 'status', x: 1, y: 1, w: 4, h: 3 }, { id: 'melder', x: 1, y: 4, w: 4, h: 4 }, { id: 'folgen', x: 1, y: 8, w: 4, h: 3 }],
-    'alarm-st': [{ id: 'scharf', x: 1, y: 1, w: 4, h: 3 }, { id: 'nacht', x: 1, y: 4, w: 4, h: 2 }, { id: 'reaktion', x: 1, y: 6, w: 4, h: 3 }],
+    'alarm-st': [{ id: 'scharf', x: 1, y: 1, w: 4, h: 3 }, { id: 'nacht', x: 1, y: 4, w: 4, h: 2 }, { id: 'reaktion', x: 1, y: 6, w: 4, h: 3 }, { id: 'pin', x: 1, y: 9, w: 4, h: 2 }],
     start: [
       { id: 'personen', x: 1, y: 1, w: 4, h: 1 },
       { id: 'raeume', x: 1, y: 2, w: 4, h: 3 },
@@ -447,7 +447,7 @@ export const LAYOUT_PAGES = [
   ['kalender', 'Kalender', { monat: 'Monatsansicht', tag: 'Termine des Tages' }],
   ['alarm-an', 'Alarm · Anwesend', { status: 'Status', personen: 'Personen', offen: 'Offen oder entriegelt' }],
   ['alarm-ab', 'Alarm · Abwesend', { status: 'Status', folgen: 'Bei Alarm', melder: 'Überwachte Melder' }],
-  ['alarm-st', 'Alarm · Steuerung', { scharf: 'Scharf schalten', nacht: 'Nachtmodus', reaktion: 'Bei Alarm' }],
+  ['alarm-st', 'Alarm · Steuerung', { scharf: 'Scharf schalten', pin: 'PIN-Steuerung', nacht: 'Nachtmodus', reaktion: 'Bei Alarm' }],
 ];
 
 /** Größe einer Karte in px (Tablet oder Handy) laut Layout. Für den Editor der Energiefluss-Elemente. */

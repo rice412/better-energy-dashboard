@@ -175,6 +175,8 @@ DEFAULTS: dict[str, Any] = {
         "alarm_eingang": "input_number.alarmanlage_eingangsverzogerung",
         "alarm_sirenendauer": "input_number.alarmanlage_sirenendauer",
         "alarm_test": "script.alarmanlage_testnachricht",
+        # Automationen mit der Alarm-Logik: lassen sich in der App nicht abschalten, solange die PIN-Steuerung an ist
+        "alarm_automationen": ["automation.alarmanlage_zustand", "automation.alarmanlage_melder", "automation.alarmanlage_alarm"],
         # Wärmepumpe
         "heatpump_activity": "sensor.boiler_hpactivity",
         "heatpump_flow_temp": "sensor.boiler_curflowtemp",
@@ -319,7 +321,7 @@ LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
     "kalender": (8, ("monat", "tag")),
     "alarm-an": (8, ("status", "personen", "offen")),
     "alarm-ab": (8, ("status", "folgen", "melder")),
-    "alarm-st": (8, ("scharf", "nacht", "reaktion")),
+    "alarm-st": (8, ("scharf", "pin", "nacht", "reaktion")),
 }
 ROOM_PAGE_RE = re.compile(r"^raum-[a-z0-9-]{1,40}$")
 # Eigene Karten und Ansichten. Muss zu web/eigene.js passen.

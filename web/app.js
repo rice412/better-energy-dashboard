@@ -4,7 +4,7 @@ import { overviewHtml } from './overview.js';
 import { isPhone } from './layout.js';
 import { wpHtml } from './wp.js';
 import { controlAction } from './steuerung.js';
-import { alarmAction, alarmHtml } from './alarm.js';
+import { alarmAction, alarmHtml, askPin, pinKey, pinNeed } from './alarm.js';
 import { autoAction } from './wwauto.js';
 import { settingsHtml } from './einstellungen.js';
 import { layoutAction, layoutPointer } from './layouteditor.js';
@@ -186,18 +186,27 @@ function draw() {
 }
 
 // --- Wärmepumpe steuern ---------------------------------------------------------
-async function sendCtl(id, value, text) {
+async function sendCtl(id, value, text, given) {
+  // Alarmanlage mit PIN: erst abfragen, dann mit der Eingabe noch einmal hierher
+  const pin = given ?? pinNeed(ui, id, value);
+  if (pin === true) { askPin(ui, text, (p) => sendCtl(id, value, text, p), draw); draw(); return null; }
+  let refused = null;
   ui.ctlBusy = id; ui.ctlErr = null; draw();
   try {
-    const r = await fetch(api('api/control'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entity_id: id, value }) });
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Fehler ${r.status}`);
+    const r = await fetch(api('api/control'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pin ? { entity_id: id, value, pin } : { entity_id: id, value }) });
+    if (r.status === 423) refused = (await r.json().catch(() => ({}))).detail || 'Falsche PIN';
+    else if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Fehler ${r.status}`);
     const d = new Date();
-    ui.lastCtl = { text: `${text} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, at: Date.now() };
-    delete ui.drafts[id];
+    if (!refused) ui.lastCtl = { text: `${text} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, at: Date.now() };
+    if (!refused) delete ui.drafts[id];
   } catch (e) {
     ui.ctlErr = { text: String(e.message || e), at: Date.now() };
   }
-  ui.ctlBusy = null; draw();
+  ui.ctlBusy = null;
+  // Abgelehnt ohne Eingabefeld (z. B. gemerkte PIN gilt nicht mehr): Feld mit der Meldung öffnen
+  if (refused && given == null) askPin(ui, text, (p) => sendCtl(id, value, text, p), draw, refused);
+  draw();
+  return refused;
 }
 
 // --- Warmwasser-Automatik (Einstellungen ww_auto) ---------------------------------
@@ -299,6 +308,7 @@ const FLOW_KEYS = {
   auto: [['wallbox_power', 'car_soc'], 'Wallbox'], haus: [['house_power'], 'Haus'],
 };
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.fpPop) { ui.fpPop = false; draw(); } });
+window.addEventListener('keydown', (e) => { if (ui.pin && pinKey(ui, e.key, draw)) { e.preventDefault(); draw(); } });
 $view.addEventListener('keydown', (e) => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-act][role="button"]')) { e.preventDefault(); e.target.click(); }
 });
@@ -417,7 +427,7 @@ $view.addEventListener('input', (e) => { const r = e.target.closest('.ec-range')
 // Leere eigene Ansicht: Knopf „Karte hinzufügen“
 $view.addEventListener('click', (e) => { const b = e.target.closest('[data-ep]'); if (b) startEditNewCard(b.dataset.ep); });
 window.addEventListener('resize', () => { fit(); draw(); });
-window.addEventListener('hashchange', () => { ui.fpPop = false; if (!location.hash.startsWith('#/einstellungen')) leavePriceSettings(); draw(); });
+window.addEventListener('hashchange', () => { ui.fpPop = false; ui.pin = null; ui.pinMem = null; if (!location.hash.startsWith('#/einstellungen')) leavePriceSettings(); draw(); });
 fit();
 
 /** Aktion an einer Entität über den Server (prüft Freigabe, Dienst und Wert). Fehler als kurze Meldung. */
