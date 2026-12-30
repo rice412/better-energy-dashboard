@@ -6,6 +6,7 @@ import { AX, axisOf, gridHtml, chip, tipHtml, tipRow } from './charts.js';
 import { controlHtml, controlNote, controlModal } from './steuerung.js';
 import { wwHtml } from './wwauto.js';
 import { modiHtml } from './wwmodi.js';
+import { moreBtn, waermepumpeHtml } from './einfach.js';
 import { zMin, zNum } from './ziel.js';
 
 const HEAT = '#FF7A59', WARM = '#5AA9FF', AUX = '#F5B73B', COP = '#3DD68C', FLOW = '#FFB300', OUT = '#64B5F6', RET = '#C084FC';
@@ -15,7 +16,8 @@ const ddmm = (ms) => { const d = new Date(ms); return `${pad(d.getDate())}.${pad
 const kwh = (v, d = 0) => (v == null ? '–' : `${fmt(v, d)} kWh`);
 const deg = (v, d = 1) => (v == null ? '–' : `${fmt(v, d)} °C`);
 
-export const WP_TABS = [['live', 'Live'], ['stat', 'Statistik'], ['ww', 'Warmwasser'], ['modi', 'WW-Modi'], ['ctl', 'Steuerung']];
+export const WP_TABS = [['live', 'Jetzt'], ['ctl', 'Steuerung'], ['ww', 'Warmwasser'], ['stat', 'Statistik']];
+const MORE = { ctl: 'wp', ww: 'ww' };   // Reiter mit „Weitere Einstellungen“ und ihr Merker
 
 // --- Zeichnung des Außengeräts (neutral, technisch) ---------------------------------
 
@@ -295,11 +297,13 @@ export function wpHtml(S, U, profile = 'tablet') {
     const on = U.wpTab === id;
     return `<button type="button" role="tab" class="nav3d" aria-selected="${on}" data-act="wptab:${id}" style="justify-content:center;flex:none;height:38px;padding:0 ${phone ? 14 : 20}px;border-radius:11px">${label}</button>`;
   }).join('');
-  const body = U.wpTab === 'stat' ? statTab(S, U, profile) : U.wpTab === 'ww' ? wwTab(S, U, profile) : U.wpTab === 'modi' ? modiHtml(S, U, profile) : U.wpTab === 'ctl' ? controlHtml(S, U, profile) : liveTab(S, U, profile);
+  const mk = MORE[U.wpTab], more = !!(mk && U.mehr?.[mk]);
+  let body = U.wpTab === 'stat' ? statTab(S, U, profile) : U.wpTab === 'ww' ? (more ? modiHtml(S, U, profile) : wwTab(S, U, profile)) : U.wpTab === 'ctl' ? (more ? controlHtml(S, U, profile) : waermepumpeHtml(S, U, profile)) : liveTab(S, U, profile);
+  if (phone && mk) body = more ? moreBtn(U, mk, true) + body : body + moreBtn(U, mk, true);
   const note = controlNote(U) || pill(H);
   const bar = phone
     ? `<div role="tablist" aria-label="Bereich" style="display:flex;gap:8px;padding:5px 7px 8px;border-radius:16px;background:var(--tile);overflow-x:auto;flex:none">${tabs}</div>${note.replace('margin-left:auto;', 'align-self:flex-start;')}`
-    : `<div style="flex:0 0 50px;display:flex;align-items:center;gap:12px"><div role="tablist" aria-label="Bereich" style="display:flex;gap:8px;padding:5px 7px 8px;border-radius:16px;background:var(--tile)">${tabs}</div>${note}</div>`;
+    : `<div style="flex:0 0 50px;display:flex;align-items:center;gap:12px"><div role="tablist" aria-label="Bereich" style="display:flex;gap:8px;padding:5px 7px 8px;border-radius:16px;background:var(--tile)">${tabs}</div><div style="margin-left:auto;display:flex;align-items:center;gap:12px">${note}${mk ? moreBtn(U, mk) : ''}</div></div>`;
   const modal = controlModal(U);
   return `<main style="position:relative;flex:${phone ? '0 0 auto' : '1 1 0'};min-height:0;display:flex;flex-direction:column;gap:${phone ? 10 : 14}px;padding:${phone ? 12 : 14}px;box-sizing:border-box">
 ${bar}

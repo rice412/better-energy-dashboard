@@ -190,7 +190,7 @@ LIMITS: dict[str, tuple[float, float]] = {
 }
 
 # Ladeeinstellungen der Wallbox: Schlüssel in settings.yaml (entities.wallbox_ctl_*) -> Name in der Oberfläche.
-WALLBOX_CTL = ("aktiv", "sofort", "max_strom", "max_preis", "min_pv", "ein", "aus", "automatik")
+WALLBOX_CTL = ("aktiv", "sofort", "max_strom", "max_preis", "min_pv", "ein", "aus", "automatik", "pause")
 # Fahrplan der Lade-Automatik: Feld unter "car" -> Helfer in Home Assistant (entities.car_ctl_*)
 CAR_CTL = ("target_soc", "ready_by", "battery_kwh", "soc")
 
@@ -225,7 +225,7 @@ def _car_block(states: dict, cfg: dict) -> dict:
 # Seite Energie · Steuerung: Rolle in der Oberfläche -> Schlüssel in settings.yaml
 ENERGY_CTL: dict[str, str] = {
     **{r: f"ectl_{r}" for r in ("arbitrage", "halten", "min_spread", "ziel_soc", "ladeleistung", "akku_kwh", "min_soc_normal", "verbrauch",
-                                "work_mode", "force_charge", "force_discharge", "max_charge_current", "max_discharge_current", "max_soc", "netz_limit", "min_soc_grid")},
+                                "work_mode", "force_charge", "force_discharge", "max_charge_current", "max_discharge_current", "max_soc", "netz_limit", "min_soc_grid", "modus")},
     **{r: f"wallbox_ctl_{r}" for r in WALLBOX_CTL},
     "wallbox_auto": "wallbox_automation",
 }

@@ -137,6 +137,8 @@ const COARSE_LAYOUT = {
       { id: 'summe', x: 1, y: 1, w: 12, h: 2 },
       { id: 'liste', x: 1, y: 3, w: 12, h: 6 },
     ],
+    'e-einfach': [{ id: 'batterie', x: 1, y: 1, w: 7, h: 8 }, { id: 'schritte', x: 8, y: 1, w: 5, h: 8 }],
+    'wp-einfach': [{ id: 'wasser', x: 1, y: 1, w: 4, h: 12 }, { id: 'heizung', x: 5, y: 1, w: 4, h: 12 }, { id: 'leise', x: 9, y: 1, w: 4, h: 12 }],
     'e-steuer': [
       { id: 'arbitrage', x: 1, y: 1, w: 4, h: 8 },
       { id: 'batterie', x: 5, y: 1, w: 4, h: 8 },
@@ -247,6 +249,8 @@ const COARSE_LAYOUT = {
       { id: 'summe', x: 1, y: 1, w: 4, h: 4 },
       { id: 'liste', x: 1, y: 5, w: 4, h: 6 },
     ],
+    'e-einfach': [{ id: 'batterie', x: 1, y: 1, w: 4, h: 4 }, { id: 'schritte', x: 1, y: 5, w: 4, h: 3 }],
+    'wp-einfach': [{ id: 'wasser', x: 1, y: 1, w: 4, h: 3 }, { id: 'heizung', x: 1, y: 4, w: 4, h: 2 }, { id: 'leise', x: 1, y: 6, w: 4, h: 3 }],
     'e-steuer': [
       { id: 'arbitrage', x: 1, y: 1, w: 4, h: 1 },
       { id: 'batterie', x: 1, y: 2, w: 4, h: 1 },
@@ -430,13 +434,15 @@ export const LAYOUT_PAGES = [
   ['e-stat', 'Energie · Statistik', { jahr: 'Jahr', monate: 'Je Monat', tabelle: 'Monatstabelle', prognose: 'Hochrechnung' }],
   ['e-batterie', 'Energie · Batterie', { fahrplan: 'Batterie-Fahrplan', ersparnis: 'Ersparnis', verbrauch: 'Hausverbrauch' }],
   ['e-laden', 'Energie · Ladungen', { summe: 'Auto laden', liste: 'Ladeprotokoll' }],
-  ['e-steuer', 'Energie · Steuerung', { arbitrage: 'Preis-Arbitrage', batterie: 'Batterie (FoxESS)', lastmanagement: 'Lastmanagement' }],
+  ['e-einfach', 'Energie · Steuerung', { batterie: 'Hausbatterie', schritte: 'Nächste Schritte' }],
+  ['e-steuer', 'Energie · Steuerung, weitere', { arbitrage: 'Günstig laden, teuer nutzen', batterie: 'Batterie · Technik', lastmanagement: 'Haus und Automatik' }],
   ['auto', 'Auto', { fahrzeug: 'Fahrzeug', laden: 'Ladeeinstellungen', vorschau: 'Ladevorschau' }],
   ['wp-live', 'WP · Live', { status: 'Status', verlauf: 'Letzte 24 Stunden' }],
   ['wp-stat', 'WP · Statistik', { k0: 'Strom gesamt', k1: 'Wärme gesamt', k2: 'Arbeitszahl', k3: 'Kompressorstarts', k4: 'Betriebsstunden', k5: 'Zusatzheizer', tage: 'Tagesverbrauch', strom: 'Wofür der Strom geht' }],
   ['wp-ww', 'WP · Warmwasser', { tank: 'Speicher', einst: 'Einstellungen', vorschau: 'Vorschau' }],
-  ['wp-modi', 'WP · WW-Modi', { modus: 'Status', m0: 'Komfort', m1: 'Eco', m2: 'Eco+', m3: 'Sonstiges', m4: 'Hysterese' }],
-  ['wp-ctl', 'WP · Steuerung', { g0: 'Warmwasser', g1: 'Heizen', g2: 'Silentmodus', g3: 'Zusatzheizer' }],
+  ['wp-modi', 'WP · Warmwasser, weitere', { modus: 'Status', m0: 'Komfort', m1: 'Eco', m2: 'Eco+', m3: 'Sonstiges', m4: 'Schaltabstand' }],
+  ['wp-einfach', 'WP · Steuerung', { wasser: 'Warmwasser', heizung: 'Heizung', leise: 'Lautstärke außen' }],
+  ['wp-ctl', 'WP · Steuerung, weitere', { g0: 'Warmwasser', g1: 'Heizen', g2: 'Leiser Betrieb', g3: 'Heizstab' }],
   ['einst-themes', 'Einstellungen · Themes', { design: 'Design' }],
   ['liste-lichter', 'Liste · Lichter', { an: 'Lichter an', aus: 'Lichter aus' }],
   ['liste-rollos', 'Liste · Rollos', { gruppen: 'Gruppen (z. B. Alle Rollläden)', offen: 'Offen', zu: 'Geschlossen', steuerung: 'Sonnenautomatik' }],
@@ -456,7 +462,7 @@ export function cardPx(profile, page, id) {
   return { w: Math.round(c.w * px - m.gap), h: Math.round(c.h * py - m.gap) };
 }
 
-const INNER_PAGES = (page) => String(page).startsWith('wp-') || ['einst-themes', 'uebersicht', 'e-plan', 'e-stat', 'e-steuer', 'e-batterie', 'e-laden', 'alarm', 'alarm-st'].includes(page) || isRoomPage(page);
+const INNER_PAGES = (page) => String(page).startsWith('wp-') || ['einst-themes', 'uebersicht', 'e-plan', 'e-stat', 'e-einfach', 'e-steuer', 'e-batterie', 'e-laden', 'alarm', 'alarm-st'].includes(page) || isRoomPage(page);
 /** Maße des feinen Rasters einer Seite in echten px (Bühne 1280 breit, Handy 390): Zellbreite px, Zellhöhe py, Spalten, Zeilen. */
 export function fineGeom(profile, page) {
   if (profile === 'phone') {

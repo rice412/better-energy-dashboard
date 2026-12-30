@@ -16,9 +16,9 @@ const FIELDS = [
   ['plan_hours', 'Günstigste Stunden', 'je Tag zusätzlich heizen', 0.5, 0, 12, (v) => (v > 0 ? `${fmt(v, 1)} h` : 'aus')],
   ['limit_ct', 'Preisgrenze', 'immer heizen bis', 0.5, -5, 80, (v) => `${fmt(v, 1)} ct`],
   ['pv_surplus_w', 'PV-Überschuss', 'auch bei Einspeisung ab', 250, 0, 10000, (v) => (v > 0 ? `${fmt(v / 1000, 2)} kW` : 'aus')],
-  ['base_temp', 'Normal', 'Solltemperatur sonst', 1, 35, 60, (v) => `${fmt(v, 0)} °C`],
-  ['boost_temp', 'Boost', 'Solltemperatur beim Heizen', 1, 40, 65, (v) => `${fmt(v, 0)} °C`],
-  ['hold_min', 'Umschaltsperre', 'frühestens nach Minuten wechseln', 5, 5, 180, (v) => `${fmt(v, 0)} min`],
+  ['base_temp', 'Sonst', 'heizt bis', 1, 35, 60, (v) => `${fmt(v, 0)} °C`],
+  ['boost_temp', 'Bei günstigem Strom', 'heizt dann bis', 1, 40, 65, (v) => `${fmt(v, 0)} °C`],
+  ['hold_min', 'Pause beim Wechseln', 'mindestens so lange', 5, 5, 180, (v) => `${fmt(v, 0)} min`],
 ];
 
 /** Preisfelder von heute und morgen mit Plan-Code: 2 = günstigste Stunden, 1 = unter der Preisgrenze, 0 = nichts. */
@@ -179,13 +179,13 @@ function settingsCard(S, U, ctx = {}) {
   const err = A.error ? `<span style="font-size:12px;color:#EF5350">Nicht gesetzt: ${esc(A.error)}</span>` : '';
   const ctlErr = U.wwErr && Date.now() - U.wwErr.at < 15000 ? `<span style="font-size:12px;color:#EF5350">Nicht gespeichert: ${esc(U.wwErr.text)}</span>` : '';
   const reason = on && A.reason ? esc(A.reason) + (A.hold_left ? ` · Umschalten frühestens in ${A.hold_left} min` : '') : 'Aus: die Solltemperatur bleibt, wie sie ist';
-  const parts = { kopf: `<div style="display:flex;align-items:center;gap:12px"><span class="lbl">Warmwasser-Einstellungen</span>${pill}${err}${ctlErr}<span class="k" style="margin-left:auto">Gelten sofort</span></div>`, schalter: `<div style="display:flex;align-items:center;gap:12px">${sw}<div style="display:flex;flex-direction:column;min-width:0"><b style="font-size:14px">Warmwasser nach Strompreis</b><span class="k">${reason}</span></div></div>` };
+  const parts = { kopf: `<div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Warmwasser nach Strompreis</span>${pill}${err}${ctlErr}<span class="k" style="margin-left:auto">Gelten sofort</span></div>`, schalter: `<div style="display:flex;align-items:center;gap:12px">${sw}<div style="display:flex;flex-direction:column;min-width:0"><b style="font-size:14px">Warmwasser nach Strompreis</b><span class="k">${reason}</span></div></div>` };
   tileList.forEach((t, i) => { parts[`t${i}`] = t; });
   const own = innerGrid('wp-ww.einst', parts, ctx);
   return `<section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px">
 ${own || `${parts.kopf}
 ${parts.schalter}
-<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${tileList.join('')}</div>`}
+<div style="display:grid;grid-template-columns:repeat(${ctx.phone ? 2 : 3},minmax(0,1fr));gap:8px">${tileList.join('')}</div>`}
 </section>`;
 }
 

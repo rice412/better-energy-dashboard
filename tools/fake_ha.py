@@ -70,6 +70,8 @@ STATES = {s["entity_id"]: s for s in [
     _st("automation.lastmanagement_wallbox_dynamischer_ladestrom", "off"),
     _st("input_boolean.lastmanagement_aktiv", "on", friendly_name="Lastmanagement Aktiv"),
     _st("input_boolean.lastmanagement_wallbox_sofortladen", "off", friendly_name="Lastmanagement Wallbox Sofortladen"),
+    _st("input_boolean.lastmanagement_wallbox_pause", "off", friendly_name="Lastmanagement Wallbox Pause"),
+    _st("input_select.lastmanagement_batterie_modus", "Automatisch", friendly_name="Lastmanagement Batterie Modus", options=["Automatisch", "Jetzt laden", "Nicht entladen"]),
     _st("input_boolean.lastmanagement_wallbox_freigabe", "off", friendly_name="Lastmanagement Wallbox Freigabe"),
     _st("input_number.lastmanagement_wallbox_max_strom", 16.0, min=1, max=32, step=1, friendly_name="Lastmanagement Wallbox Max Strom"),
     _st("input_number.lastmanagement_wallbox_max_ladepreis", 35.0, min=0, max=100, step=0.5, friendly_name="Lastmanagement Wallbox Max Ladepreis"),

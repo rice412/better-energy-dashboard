@@ -1,3 +1,4 @@
+import { batterieHtml, moreBtn } from './einfach.js';
 import { fmt, snAttr } from './util.js';
 import { sensorKeys } from './sensor.js';
 import { flowGridHtml, flowListHtml, flowNodes, priceLevel } from './flow.js';
@@ -68,13 +69,17 @@ export function overviewHtml(S, H, U, profile = 'tablet') {
   const phone = profile === 'phone';
   const tab = E_TABS.some((t) => t[0] === U.eTab) ? U.eTab : 'jetzt';
   const tabs = E_TABS.map(([id, label]) => `<button type="button" role="tab" class="nav3d" aria-selected="${tab === id}" data-act="etab:${id}" style="justify-content:center;flex:none;height:38px;padding:0 ${phone ? 14 : 20}px;border-radius:11px">${label}</button>`).join('');
-  const bar = `<div style="flex:0 0 ${phone ? 'auto' : '50px'};display:flex;align-items:center;gap:12px"><div role="tablist" aria-label="Bereich" style="display:flex;gap:8px;padding:5px 7px 8px;border-radius:16px;background:var(--tile);${phone ? 'overflow-x:auto' : ''}">${tabs}</div>${tab === 'steuerung' && !phone ? controlNote(U) : ''}</div>`;
+  const bar = `<div style="flex:0 0 ${phone ? 'auto' : '50px'};display:flex;align-items:center;gap:12px"><div role="tablist" aria-label="Bereich" style="display:flex;gap:8px;padding:5px 7px 8px;border-radius:16px;background:var(--tile);${phone ? 'overflow-x:auto' : ''}">${tabs}</div>${tab === 'steuerung' && !phone ? `<div style="margin-left:auto;display:flex;align-items:center;gap:12px">${controlNote(U)}${moreBtn(U, 'e')}</div>` : ''}</div>`;
   let body;
   if (tab === 'planen') body = gridHtml(profile, layoutFor(profile, 'e-plan'), (id, ctx) => PLAN[id]?.(S, U, ctx) || '', { inner: true });
   else if (tab === 'batterie') body = gridHtml(profile, layoutFor(profile, 'e-batterie'), (id, ctx) => BAT[id]?.(S, U, ctx) || '', { inner: true });
   else if (tab === 'laden') body = gridHtml(profile, layoutFor(profile, 'e-laden'), (id, ctx) => LADEN[id]?.(S, U, ctx) || '', { inner: true });
   else if (tab === 'statistik') body = gridHtml(profile, layoutFor(profile, 'e-stat'), (id, ctx) => STAT[id]?.(S, U, ctx) || '', { inner: true });
-  else if (tab === 'steuerung') body = energyControlHtml(S, U, profile);
+  else if (tab === 'steuerung') {
+    const more = !!U.mehr?.e;
+    body = more ? energyControlHtml(S, U, profile) : batterieHtml(S, U, profile);
+    if (phone) body = `${controlNote(U)}${more ? moreBtn(U, 'e', true) + body : body + moreBtn(U, 'e', true)}`;
+  }
   else {
     body = gridHtml(profile, layoutFor(profile, 'uebersicht'), (id, ctx) => {
       const f = CARDS[id];

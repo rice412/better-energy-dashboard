@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.65.0
+
+- **Die Steuerung ist einfacher geworden.** Bei Batterie, Auto und Wärmepumpe siehst du zuerst nur noch das Wichtigste. Alles andere steht unverändert hinter „Weitere Einstellungen“; die App merkt sich je Gerät, welche Ansicht du zuletzt offen hattest.
+- **Batterie:** Du wählst zwischen „Automatisch“, „Jetzt laden“ und „Nicht entladen“. Daneben stehen die nächsten Schritte der Batterie. „Jetzt laden“ fragt vorher nach und nennt den aktuellen Strompreis; danach geht es von allein automatisch weiter.
+- **Auto:** Du wählst zwischen „Automatisch“, „Sofort laden“ und „Nicht laden“ und stellst Ladeziel und Abfahrt ein. Ist die Automatik ausgeschaltet, steht das dort mit einem Knopf zum Einschalten.
+- **Wärmepumpe:** Warmwasser-Temperatur, „Jetzt einmal aufheizen“, Heizung an oder aus und die Lautstärke außen stehen auf einer Seite.
+- Jede Einstellung gibt es nur noch an einer Stelle: Die Wallbox steht unter „Auto“, und der Reiter „WW-Modi“ ist in „Warmwasser“ aufgegangen.
+- Viele Bezeichnungen sind verständlicher, zum Beispiel „Günstig laden, teuer nutzen“ statt „Arbitrage“ und „Eigenverbrauch“ statt „Self Use“. „Heizstab erlaubt“ ist jetzt an, wenn er heizen darf.
+- Am Handy ist die Seite „Layout“ in den Einstellungen nicht mehr abgeschnitten, und die Regler für Warmwasser haben mehr Platz.
+- Für „Jetzt laden“, „Nicht entladen“ und „Nicht laden“ braucht Home Assistant die Helfer `input_select.lastmanagement_batterie_modus` und `input_boolean.lastmanagement_wallbox_pause` sowie Automationen, die sie auswerten. Ohne sie fehlen nur diese Auswahlmöglichkeiten.
+
 ## 0.64.0
 
 - Neu: **Solarprognose mit Wetter und Schnee**. Die App rechnet den Ertrag für heute und morgen aus der stündlichen Wettervorhersage. Wie viel deine Anlage zu welcher Tageszeit je Einstrahlung bringt, lernt sie aus den letzten Wochen.

@@ -30,7 +30,7 @@ export function wbState(S, val, P) {
   const pvOk = minPv > 0 ? zMin(sur, minPv) : null;
   const auto = val('automatik') === 'on';   // Automatik: die Preisgrenze zählt nicht, geladen wird nach Plan
   const priceOk = auto ? null : zMax(S.price?.now, val('max_preis'));
-  const full = priceOk === true || (auto && W.plan_now === true) || W.ctl?.sofort?.state === 'on';
+  const full = priceOk === true || (auto && W.plan_now === true) || (W.ctl?.sofort?.state === 'on' && W.ctl?.pause?.state !== 'on');
   const amps = W.charging && n(S.power?.wallbox) != null ? S.power.wallbox / 690 : null;
   return {
     max_preis: priceOk,

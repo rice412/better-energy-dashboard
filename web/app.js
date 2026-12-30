@@ -72,6 +72,8 @@ try {
   Object.assign(ui.hpSeries, JSON.parse(localStorage.getItem('bed.hpseries') || '{}'));
   Object.assign(ui.ovs, JSON.parse(localStorage.getItem('bed.ovs') || '{}'));
   ui.wpTab = localStorage.getItem('bed.wptab') || 'live';
+  if (ui.wpTab === 'modi') ui.wpTab = 'ww';   // früherer Reiter „WW-Modi“
+  ui.mehr = JSON.parse(localStorage.getItem('bed.mehr') || '{}');
   ui.setTab = localStorage.getItem('bed.settab') || 'themes';
   ui.eTab = localStorage.getItem('bed.etab') || 'jetzt';
 } catch { /* ohne Speicher weiter */ }
@@ -181,7 +183,7 @@ function draw() {
     syncLicht();
     syncEditMode();
     if (cur === 'uebersicht' && ui.eTab === 'statistik') loadStats(ui, draw);
-    if (cur === 'uebersicht' && ui.eTab === 'batterie') loadBattery(ui, draw, 'bat');
+    if (cur === 'uebersicht' && (ui.eTab === 'batterie' || ui.eTab === 'steuerung')) loadBattery(ui, draw, 'bat');
     if (cur === 'uebersicht' && ui.eTab === 'laden') loadBattery(ui, draw, 'chg');
   });
 }
@@ -381,6 +383,10 @@ $view.addEventListener('click', (e) => {
   if (kind === 'hpser') {
     ui.hpSeries[id] = !ui.hpSeries[id];
     try { localStorage.setItem('bed.hpseries', JSON.stringify(ui.hpSeries)); } catch { /* egal */ }
+  }
+  if (kind === 'mehr') {
+    ui.mehr = { ...(ui.mehr || {}), [id]: !ui.mehr?.[id] };
+    try { localStorage.setItem('bed.mehr', JSON.stringify(ui.mehr)); } catch { /* egal */ }
   }
   if (kind === 'wptab') {
     ui.wpTab = id;

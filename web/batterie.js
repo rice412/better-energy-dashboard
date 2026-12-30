@@ -87,6 +87,15 @@ function blockRow(b, i) {
   return `<div class="bt-b"><i style="background:${color}"></i><div><b>${i === 0 ? 'Jetzt: ' : ''}${name}</b><span class="k">${when} · Ø ${fmt(b.ct, 1)} ct</span></div><span class="num">${soc}</span></div>`;
 }
 
+/** Die nächsten Abschnitte des Fahrplans als Liste, für die einfache Steuerung. */
+export function nextSteps(U, n = 6) {
+  const P = U.bat?.data?.plan;
+  if (!P) return wait(U.bat);
+  if (!P.rows.length) return `<div class="sn-msg">${esc(P.missing || 'Keine Werte')}</div>`;
+  const list = P.blocks.filter((b, i) => i === 0 || b.end - b.start >= 30 * 60e3 || b.m === 'laden').slice(0, n);
+  return `${P.note ? `<div class="bt-note">${esc(P.note)}</div>` : ''}<div class="bt-list">${list.map(blockRow).join('')}</div>`;
+}
+
 export function fahrplanCard(S, U, ctx = {}) {
   const P = U.bat?.data?.plan;
   const head = title('Batterie-Fahrplan', `<span class="k" style="margin-left:auto">${P?.rows?.length ? 'Ladestand, Zustand und Strompreis' : ''}</span>`);

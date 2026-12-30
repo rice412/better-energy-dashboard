@@ -54,7 +54,7 @@ async def apply(ha: HAClient, cfg: dict, entity_id: str, value: Any) -> dict:
         if value is not True:
             raise ControlError(422, "Skripte lassen sich nur starten")
         service, data = "turn_on", {"entity_id": entity_id}
-    elif domain == "select":
+    elif domain in ("select", "input_select"):
         if value not in spec["options"]:
             raise ControlError(422, "Unbekannte Auswahl")
         service, data = "select_option", {"entity_id": entity_id, "option": value}
