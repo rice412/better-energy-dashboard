@@ -208,7 +208,7 @@ export function calendarHints(D, now = Date.now()) {
 const WALLBOX_OFF_MIN = 5;   // so lange darf die Wallbox schweigen, bevor ein Hinweis kommt
 
 // Vorgaben, solange der Server nichts schickt (Beispielmodus). Muss zu home.hints in app/settings.py passen.
-const HINT_DEF = { wallbox: true, window: true, battery: true, price: true, snow: true, car: true, fishing: true, riding: true, window_min: 10, price_h: 2, ride_temp: 10 };
+const HINT_DEF = { wallbox: true, window: true, battery: true, price: true, snow: true, car: true, fishing: true, riding: true, window_min: 10, price_h: 2, ride_temp: 10, idle_max: 3 };
 export const hintCfg = (S) => ({ ...HINT_DEF, ...(homeData(S)?.hints || {}) });
 
 /** Liste der Hinweise: {level: 'warn'|'info'|'good', icon, text, sub, href}. */
@@ -303,6 +303,8 @@ export async function pvAdjust(ui, on, draw) {
   setTimeout(() => { delete ui.pvDraft; draw(); }, 2000);
   draw();
 }
+
+export const hintIcon = (h, size) => svg(I[h.icon] || I.bolt, size);
 
 export function hinweiseCard(S, ctx = {}, U = null) {
   const list = hints(S);

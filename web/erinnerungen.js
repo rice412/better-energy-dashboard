@@ -29,8 +29,11 @@ function autoHtml(ui) {
 ${val ? `<select class="dv-sel" data-hn="${val}" aria-label="${esc(name)}: Schwelle"${C[key] ? '' : ' disabled'}>${list.map((v) => `<option value="${v}"${v === C[val] ? ' selected' : ''}>${esc(label(v))}</option>`).join('')}</select>` : ''}
 <button type="button" class="st-sw${C[key] ? ' on' : ''}" role="switch" aria-checked="${!!C[key]}" aria-label="${esc(name)}" data-hns="${key}"></button></div></div>`;
   }).join('');
+  const n = C.idle_max;
+  const idle = `<div class="dv-row"><div class="dv-t"><b>Anzahl im Ruhemodus${helpBtn('hn-idle', 'Anzahl im Ruhemodus')}</b><span class="k">Wichtiges zuerst</span></div><div class="dv-c">
+<select class="dv-sel" data-hn="idle_max" aria-label="Anzahl der Hinweise im Ruhemodus">${[1, 2, 3, 4, 5, 6, 7, 8].map((v) => `<option value="${v}"${v === n ? ' selected' : ''}>bis zu ${v}</option>`).join('')}</select></div></div>`;
   return `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="lbl">Automatische Hinweise</span>${hnErr ? `<span class="em-msg">${esc(hnErr)}</span>` : ''}<span class="k" style="margin-left:auto">Gilt sofort, für alle Displays</span></div>
-<div class="hn-grid">${rows}</div>`;
+<div class="hn-grid">${rows}${idle}</div>`;
 }
 
 async function saveHint(ui, key, value, draw) {

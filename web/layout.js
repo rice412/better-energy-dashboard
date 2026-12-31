@@ -428,7 +428,7 @@ export const LAYOUT_PAGES = [
   ['wetter', 'Wetter', { jetzt: 'Jetzt', tage: 'Nächste Tage', stunden: 'Stunden', druck: 'Luftdruck', quellen: 'Quellen und Genauigkeit' }],
   ['uebersicht', 'Energie', { 'kpi-netz': 'Netz', 'kpi-haus': 'Haus', 'kpi-pv': 'Solar', 'kpi-kosten': 'Kosten', fluss: 'Energiefluss', preis: 'Strompreis' }],
   // Muss zu web/ruhe.js (RUHE_ITEMS) passen
-  ['ruhe', 'Ruhemodus', { uhr: 'Uhrzeit', datum: 'Datum', preis: 'Strompreis', haus: 'Hausverbrauch', solar: 'Solarleistung', batterie: 'Hausbatterie', netz: 'Netz', kosten: 'Kosten heute', aussen: 'Außentemperatur', auto: 'Auto', termin: 'Nächster Termin', preisband: 'Strompreis nächste Stunden' }],
+  ['ruhe', 'Ruhemodus', { uhr: 'Uhrzeit', datum: 'Datum', preis: 'Strompreis', haus: 'Hausverbrauch', solar: 'Solarleistung', batterie: 'Hausbatterie', netz: 'Netz', kosten: 'Kosten heute', aussen: 'Außentemperatur', auto: 'Auto', termin: 'Nächster Termin', preisband: 'Strompreis nächste Stunden', hinweise: 'Hinweise' }],
   ['e-plan', 'Energie · Planen', { fenster: 'Günstige Zeitfenster', hinweise: 'Hinweise' }],
   ['e-stat', 'Energie · Statistik', { jahr: 'Jahr', monate: 'Je Monat', tabelle: 'Monatstabelle', prognose: 'Hochrechnung' }],
   ['e-batterie', 'Energie · Batterie', { fahrplan: 'Batterie-Fahrplan', ersparnis: 'Ersparnis', verbrauch: 'Hausverbrauch' }],

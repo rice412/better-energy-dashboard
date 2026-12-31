@@ -2,9 +2,9 @@
 // Seite anordnen (Bearbeiten), die Liste aller Elemente steht im Fach „+ Karte“. Die Seite #/ruhe zeigt eine Vorschau.
 import { esc, fmt } from './util.js';
 import { gridHtml, layoutFor } from './layout.js';
-import { priceLevel } from './flow.js';
+import { batColor, icon, priceLevel } from './flow.js';
 import { homeData } from './start.js';
-import { priceSlots } from './planen.js';
+import { hintCfg, hintIcon, hints, priceSlots } from './planen.js';
 import { axisOf } from './charts.js';
 import { PO, priceColorer, nowColor } from './preisopts.js';
 
@@ -12,7 +12,7 @@ import { PO, priceColorer, nowColor } from './preisopts.js';
 export const RUHE_ITEMS = {
   uhr: 'Uhrzeit', datum: 'Datum', preis: 'Strompreis', haus: 'Hausverbrauch', solar: 'Solarleistung',
   batterie: 'Hausbatterie', netz: 'Netz', kosten: 'Kosten heute', aussen: 'Außentemperatur', auto: 'Auto',
-  termin: 'Nächster Termin', preisband: 'Strompreis-Diagramm',
+  termin: 'Nächster Termin', preisband: 'Strompreis-Diagramm', hinweise: 'Hinweise',
 };
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -20,13 +20,22 @@ const hm = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(
 /** Schriftgröße, die in die Fläche passt: höchstens 55 % der Höhe, und der Text (chars Zeichen) muss in die Breite passen. */
 const fit = (ctx, chars, hShare = 0.55) => Math.max(14, Math.min((ctx.h || 100) * hShare, ((ctx.w || 200) / Math.max(1, chars)) * 1.75));
 
-/** Kennzahl: Beschriftung, Wert mit Einheit, Zusatz. */
-function value(ctx, label, v, unit, color = '', sub = '') {
-  const txt = `${v}${unit ? ` ${unit}` : ''}`;
-  const f = fit(ctx, txt.length, 0.42);
-  return `<div class="rh-v"><span class="rh-l">${esc(label)}</span><b class="num" style="font-size:${f.toFixed(0)}px${color ? `;color:${color}` : ''}">${esc(v)}${unit ? `<small> ${esc(unit)}</small>` : ''}</b>${sub ? `<span class="rh-s">${sub}</span>` : ''}</div>`;
+// Symbole, die der Energiefluss nicht hat, in derselben Strichstärke
+const line = (d, color) => (h) => `<svg width="${h}" height="${h}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="${d}"/></svg>`;
+const TAG = 'M3 12.5V4h8.5L21 13.5 13.5 21zM7.5 8.5h.01';
+const EURO = 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.8a4.5 4.5 0 1 0 0 6.4M7 11h6M7 13h5';
+const THERMO = 'M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0zM12 9v8.5';
+const CAL = 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4';
+
+/** Kennzahl: Symbol, Beschriftung, Wert mit Einheit, Zusatz. ic(Höhe) liefert das Symbol, wide sein Verhältnis Breite zu Höhe. */
+function value(ctx, ic, wide, label, v, unit, color = '', sub = '') {
+  // Breite in Schriftgrößen: Symbol und Abstand, Ziffern, kleine Einheit
+  const em = wide * 0.95 + 0.28 + v.length * 0.6 + (unit ? (unit.length + 1) * 0.24 : 0);
+  const f = Math.max(14, Math.min((ctx.h || 100) * 0.42, ((ctx.w || 200) - 12) / em));
+  return `<div class="rh-v"><span class="rh-l">${esc(label)}</span><span class="rh-n" style="gap:${(f * 0.28).toFixed(0)}px">${ic(Math.round(f * 0.95))}<b class="num" style="font-size:${f.toFixed(0)}px${color ? `;color:${color}` : ''}">${esc(v)}${unit ? `<small> ${esc(unit)}</small>` : ''}</b></span>${sub ? `<span class="rh-s">${sub}</span>` : ''}</div>`;
 }
 
+const flow = (name) => (h) => icon(name, h);
 const kw = (w) => (w == null ? '–' : fmt(w / 1000, 2));
 
 export function ruheCard(id, S, ctx) {
@@ -37,33 +46,44 @@ export function ruheCard(id, S, ctx) {
     case 'datum': return `<div class="rh-c"><span class="rh-date" style="font-size:${Math.min(fit(ctx, 26, 0.5), 30).toFixed(0)}px">${esc(d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }))}</span></div>`;
     case 'preis': {
       const l = priceLevel(S);
-      return value(ctx, 'Strompreis', S.price?.now == null ? '–' : fmt(S.price.now, 1), 'ct/kWh', l.color, l.text ? `<span class="rh-pill" style="color:${l.color};background:${l.bg}">${esc(l.text)}</span>` : '');
+      return value(ctx, line(TAG, l.color || '#fff'), 1, 'Strompreis', S.price?.now == null ? '–' : fmt(S.price.now, 1), 'ct/kWh', l.color, l.text ? `<span class="rh-pill" style="color:${l.color};background:${l.bg}">${esc(l.text)}</span>` : '');
     }
-    case 'haus': return value(ctx, 'Haus', kw(P.house), 'kW');
-    case 'solar': return value(ctx, 'Solar', kw(P.pv), 'kW', '#F5B73B', S.energy?.pv_today != null ? `heute ${fmt(S.energy.pv_today, 1)} kWh` : '');
+    case 'haus': return value(ctx, flow('house'), 1, 'Haus', kw(P.house), 'kW');
+    case 'solar': return value(ctx, flow('pv'), 1, 'Solar', kw(P.pv), 'kW', '#F5B73B', S.energy?.pv_today != null ? `heute ${fmt(S.energy.pv_today, 1)} kWh` : '');
     case 'batterie': {
       const soc = S.battery?.soc;
       const st = (P.battery_charge || 0) > 50 ? 'lädt' : (P.battery_discharge || 0) > 50 ? 'entlädt' : 'bereit';
-      return value(ctx, 'Speicher', soc == null ? '–' : fmt(soc, 0), '%', '#3DD68C', st);
+      return value(ctx, flow(`bat:${soc ?? ''}:${st === 'lädt' ? 1 : 0}`), 1.5, 'Speicher', soc == null ? '–' : fmt(soc, 0), '%', batColor(soc), st);
     }
     case 'netz': {
       const imp = P.grid_import || 0, exp = P.grid_export || 0;
-      return value(ctx, exp > imp ? 'Einspeisung' : 'Netzbezug', kw(exp > imp ? exp : imp), 'kW', exp > imp ? '#3DD68C' : '#5AA9FF');
+      return value(ctx, flow('grid'), 1, exp > imp ? 'Einspeisung' : 'Netzbezug', kw(exp > imp ? exp : imp), 'kW', exp > imp ? '#3DD68C' : '#5AA9FF');
     }
-    case 'kosten': return value(ctx, 'Kosten heute', S.energy?.cost_today == null ? '–' : fmt(S.energy.cost_today, 2), '€');
-    case 'aussen': return value(ctx, 'Außen', S.heatpump?.outdoor_temp == null ? '–' : fmt(S.heatpump.outdoor_temp, 1), '°C');
+    case 'kosten': return value(ctx, line(EURO, '#F5B73B'), 1, 'Kosten heute', S.energy?.cost_today == null ? '–' : fmt(S.energy.cost_today, 2), '€');
+    case 'aussen': return value(ctx, line(THERMO, '#7CC4FF'), 1, 'Außen', S.heatpump?.outdoor_temp == null ? '–' : fmt(S.heatpump.outdoor_temp, 1), '°C');
     case 'auto': {
       const c = S.car || {};
       const sub = [c.range_km != null ? `${fmt(c.range_km, 0)} km` : '', S.wallbox?.charging ? 'lädt' : S.wallbox?.plugged ? 'eingesteckt' : ''].filter(Boolean).join(' · ');
-      return value(ctx, c.name || 'Auto', c.soc == null ? '–' : fmt(c.soc, 0), '%', '#5AA9FF', esc(sub));
+      return value(ctx, flow('car'), 1.28, c.name || 'Auto', c.soc == null ? '–' : fmt(c.soc, 0), '%', '#2DD4BF', esc(sub));
     }
     case 'termin': {
       const now = Date.now();
       const ev = (homeData(S)?.calendar || []).map((e) => ({ ...e, t: Date.parse(e.start) })).filter((e) => e.t && (Date.parse(e.end) || e.t) > now).sort((a, b) => a.t - b.t)[0];
       if (!ev) return `<div class="rh-v"><span class="rh-l">Nächster Termin</span><span class="rh-s">keiner in Sicht</span></div>`;
       const day = new Date(ev.t).toDateString() === d.toDateString() ? 'heute' : new Date(ev.t).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
-      const f = Math.min(fit(ctx, (ev.title || '').length + 2, 0.36), 40);
-      return `<div class="rh-v"><span class="rh-l">Nächster Termin</span><b style="font-size:${f.toFixed(0)}px;font-weight:500">${esc(ev.title || 'Termin')}</b><span class="rh-s">${esc(day)}${ev.all_day ? '' : ` · ${hm(ev.t)}`}</span></div>`;
+      const f = Math.min(fit(ctx, (ev.title || '').length + 5, 0.36), 40);
+      return `<div class="rh-v"><span class="rh-l">Nächster Termin</span><span class="rh-n" style="gap:${(f * 0.35).toFixed(0)}px">${line(CAL, '#A9B8FF')(Math.round(f))}<b style="font-size:${f.toFixed(0)}px;font-weight:500">${esc(ev.title || 'Termin')}</b></span><span class="rh-s">${esc(day)}${ev.all_day ? '' : ` · ${hm(ev.t)}`}</span></div>`;
+    }
+    case 'hinweise': {
+      // Warnungen zuerst, sonst fällt bei wenigen Zeilen gerade das Wichtige weg
+      const all = hints(S).sort((a, b) => (b.level === 'warn') - (a.level === 'warn'));
+      if (!all.length) return '<div class="rh-v"><span class="rh-l">Hinweise</span><span class="rh-s">nichts zu tun</span></div>';
+      const room = Math.max(24, (ctx.h || 120) - 34), MINH = 24;
+      const n = Math.max(1, Math.min(hintCfg(S).idle_max, all.length, Math.floor(room / MINH)));
+      const rowH = Math.min(room / n, 60), two = rowH >= 42, f = Math.min(two ? rowH * 0.4 : rowH * 0.62, 21);
+      const color = { warn: '#F5B73B', info: '#5AA9FF', good: '#3DD68C' };
+      const more = all.length - n;
+      return `<div class="rh-v"><span class="rh-l">Hinweise${more ? ` · ${more} weitere${more === 1 ? 'r' : ''}` : ''}</span><div class="rh-hs">${all.slice(0, n).map((h) => `<div class="rh-h" style="height:${rowH.toFixed(0)}px"><span style="color:${color[h.level]};display:flex">${hintIcon(h, Math.round(f * (two ? 1.5 : 1.15)))}</span><span class="rh-ht"><b style="font-size:${f.toFixed(1)}px">${esc(h.text)}</b>${two && h.sub ? `<span class="rh-s">${esc(h.sub)}</span>` : ''}</span></div>`).join('')}</div></div>`;
     }
     case 'preisband': {
       // Stundenbalken ab der aktuellen Stunde, Preise je nach Einstellung über den Balken und/oder an einer Achse

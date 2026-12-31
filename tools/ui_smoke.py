@@ -261,6 +261,7 @@ async def run() -> None:
         await asyncio.sleep(3)
         check(await pg.input_value("[data-wxsensor]") == "sensor.garten_temperatur", "Wetter: Außensensor gewählt")
         await page_ok(pg, errs, "#/ruhe", ".rh-page [data-egrid='ruhe']", "Ruhemodus-Vorschau")
+        check(await pg.locator(".rh-n > svg").count() >= 3, "Ruhemodus: Symbole vor den Werten")
 
         # Bearbeiten: Startseite, Inhalt der Raum-Badges anordnen und speichern (war schon einmal kaputt)
         await page_ok(pg, errs, "#/start", "[data-card='uhr']", "Start für Bearbeiten")

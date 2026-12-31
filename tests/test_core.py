@@ -2477,9 +2477,9 @@ def test_wetter_luftdruck():
 
 
 def test_hinweise_einstellungen():
-    ok = validate({"home": {"hints": {"price": False, "ride_temp": 5}}})
-    assert ok["home"]["hints"] == {"price": False, "ride_temp": 5}
-    for bad in ({"quatsch": True}, {"price": 1}, {"ride_temp": 99}, [True]):
+    ok = validate({"home": {"hints": {"price": False, "ride_temp": 5, "idle_max": 4}}})
+    assert ok["home"]["hints"] == {"price": False, "ride_temp": 5, "idle_max": 4}
+    for bad in ({"quatsch": True}, {"price": 1}, {"ride_temp": 99}, {"idle_max": 0}, [True]):
         with pytest.raises(ValueError):
             validate({"home": {"hints": bad}})
 
