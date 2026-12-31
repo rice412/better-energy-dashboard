@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.75.0
+
+- **Mehr Platz auf der Startseite.** Das Hauptmenü oben entfällt, die Karten bekommen den Platz dazu. Die Seiten öffnest du jetzt über den **Energiefluss**: Wärmepumpe, Auto und Batterie führen zu ihrer Seite, Solar, Netz und Haus zur Seite Energie.
+- Einstellungen und der Pfeil zurück zu Home Assistant stehen rechts und links neben den Räumen. Auf allen anderen Seiten bringt dich „Start“ oben links zurück.
+- Ist eine Verbindung gestört, steht das neben dem Zahnrad.
+- Den Verlauf der Messwerte öffnest du weiterhin mit einem Tipp in den Energiefluss auf der Seite Energie.
+- Behoben: Im Energiefluss hat ein großes Batteriesymbol den Wert daneben abgeschnitten.
+- Wer das Menü behalten will, schaltet es unter Einstellungen → Dieses Gerät → Hauptmenü oben wieder ein. Es bleibt auch, wenn auf der Startseite der Energiefluss oder die Räume ausgeblendet sind.
+
 ## 0.74.0
 
 - Neu: **Echte Daten vom Auto.** Ist das Auto über Tibber oder den Hersteller mit Home Assistant verbunden, zeigt die App Akkustand, Reichweite und Ladestatus aus dem Fahrzeug. Damit rechnen auch Ladevorschau, Zeitfenster, Hinweise und Ruhemodus.

@@ -478,15 +478,17 @@ function nodeBox(r, info, id) {
   const rowMode = r.w >= r.h * 1.5;
   const val = clamp(Math.min(r.h * (rowMode ? 0.36 : 0.26), r.w * 0.17), 13, 30);
   const lab = clamp(val * 0.42, 9, 13);
-  const icSize = clamp(rowMode ? r.h * 0.55 : r.h * 0.34, 16, 50);
-  const showSub = r.h >= 46;
   const tight = r.w < 150; // schmales Element: Beschriftung ohne Großschreibung und Sperrung, damit sie nicht abgeschnitten wird
+  // Batterie und Auto sind breiter als hoch und dürfen dem Wert nebenan keinen Platz wegnehmen
+  const wide = info.ic.startsWith('bat') ? 1.5 : info.ic === 'car' ? 1.28 : 1;
+  const icSize = clamp(rowMode ? Math.min(r.h * 0.55, (r.w * (tight ? 0.27 : 0.3)) / wide) : r.h * 0.34, 16, 50);
+  const showSub = r.h >= 46;
   const text = `<span style="line-height:1.2;min-width:0;${rowMode ? '' : 'text-align:center;'}display:flex;flex-direction:column;${rowMode ? '' : 'align-items:center;'}">`
     + `<span style="font-size:${lab.toFixed(1)}px;font-weight:600;letter-spacing:${tight ? '0' : '.05em'};text-transform:${tight ? 'none' : 'uppercase'};color:var(--mute2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">${esc(info.label)}</span>`
-    + `<span><b class="num" style="font-size:${val.toFixed(1)}px">${kw(info.w)}</b> <span style="font-size:${lab.toFixed(1)}px;color:var(--mute2)">kW</span></span>`
+    + `<span style="white-space:nowrap"><b class="num" style="font-size:${val.toFixed(1)}px">${kw(info.w)}</b> <span style="font-size:${lab.toFixed(1)}px;color:var(--mute2)">kW</span></span>`
     + (showSub ? `<span style="font-size:${(lab * 0.92).toFixed(1)}px;color:var(--mute2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">${info.sub}</span>` : '')
     + '</span>';
-  return `<div data-fn="${id}" style="position:absolute;left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;box-sizing:border-box;padding:4px ${tight ? 6 : 10}px;display:flex;flex-direction:${rowMode ? 'row' : 'column'};align-items:center;justify-content:center;gap:${rowMode ? (tight ? 6 : 10) : 2}px;border-radius:${clamp(r.h * 0.16, 8, 18).toFixed(0)}px;background:linear-gradient(135deg,rgba(${info.rgb},.16),rgba(255,255,255,.03));border:1px solid rgba(${info.rgb},.42);overflow:hidden">${icon(info.ic, icSize)}${text}</div>`;
+  return `<div data-fn="${id}" role="button" tabindex="0" aria-label="${esc(info.label)}" style="position:absolute;left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;box-sizing:border-box;padding:4px ${tight ? 6 : 10}px;display:flex;flex-direction:${rowMode ? 'row' : 'column'};align-items:center;justify-content:center;gap:${rowMode ? (tight ? 6 : 10) : 2}px;border-radius:${clamp(r.h * 0.16, 8, 18).toFixed(0)}px;background:linear-gradient(135deg,rgba(${info.rgb},.16),rgba(255,255,255,.03));border:1px solid rgba(${info.rgb},.42);overflow:hidden">${icon(info.ic, icSize)}${text}</div>`;
 }
 
 // Haus-Ring: dünn, mit kleinen Lücken zwischen den Anteilen (PV / Batterie / Netz)
@@ -519,7 +521,7 @@ function houseBox(r, f, id) {
   const val = clamp(d * 0.17, 14, 32);
   const ic = clamp(d * 0.2, 16, 40);
   return `<div data-fn="${id}" style="position:absolute;left:${x}px;top:${y}px;width:${d}px;height:${d}px;border-radius:50%;background:${f.ring};${ringMask(d)}"></div>`
-    + `<div style="position:absolute;left:${x + (d - inner) / 2}px;top:${y + (d - inner) / 2}px;width:${inner}px;height:${inner}px;border-radius:50%;background:var(--inner);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;overflow:hidden">`
+    + `<div data-fn="${id}" role="button" tabindex="0" aria-label="Haus" style="position:absolute;left:${x + (d - inner) / 2}px;top:${y + (d - inner) / 2}px;width:${inner}px;height:${inner}px;border-radius:50%;background:var(--inner);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;overflow:hidden">`
     + `<span style="display:flex;color:var(--text)">${icon('house', ic)}</span>`
     + `<span style="line-height:1.15"><b class="num" style="font-size:${val.toFixed(1)}px">${kw(f.house)}</b> <span style="font-size:${clamp(val * 0.45, 9, 13).toFixed(1)}px;color:var(--mute2)">kW</span></span>`
     + `<span style="font-size:${clamp(val * 0.4, 9, 12).toFixed(1)}px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute2)">Haus${f.autarky != null && d > 130 ? ` · ${f.autarky} %` : ''}</span></div>`;

@@ -1,14 +1,15 @@
 import { setPriceOpts } from './preisopts.js';
 import { esc, render } from './util.js';
 import { overviewHtml } from './overview.js';
-import { isPhone } from './layout.js';
+import { isPhone, TABLET } from './layout.js';
+import { devicePrefs } from './device.js';
 import { wpHtml } from './wp.js';
 import { controlAction } from './steuerung.js';
 import { alarmAction, alarmHtml, askPin, pinKey, pinNeed } from './alarm.js';
 import { autoAction } from './wwauto.js';
 import { settingsHtml } from './einstellungen.js';
 import { layoutAction, layoutPointer } from './layouteditor.js';
-import { initEditMode, syncEditMode } from './editmode.js';
+import { EM, initEditMode, syncEditMode } from './editmode.js';
 import { initWandtablet, syncWandtablet } from './wandtablet.js';
 import { learnAction, loadBattery } from './batterie.js';
 import { pvAdjust } from './planen.js';
@@ -35,7 +36,7 @@ import { openLicht, syncLicht } from './licht.js';
 import { openSensor, sensorKeys } from './sensor.js';
 import { openEntity } from './entity.js';
 import { kamerasHtml, syncCams, openCamera } from './kameras.js';
-import { startHtml, listeHtml, listAction, schoolAck, kartePageHtml, homeData, syncRoomBars } from './start.js';
+import { troubles, startHtml, listeHtml, listAction, schoolAck, kartePageHtml, homeData, syncRoomBars } from './start.js';
 import { syncMaps, mapAction } from './maps.js';
 import { wetterHtml, weatherAction } from './wetter.js';
 import { kalenderHtml, calAction } from './kalender.js';
@@ -127,6 +128,25 @@ ${backBtn}<div style="display:flex;align-items:center;gap:10px;margin-right:14px
 <div style="margin-left:auto;display:flex;align-items:center;gap:14px">${conns}<span class="k" title="Installierte Version">v${esc(ui.S?.system?.version || '?')}</span></div></div>`;
 }
 
+/** Kopfzeile ohne Hauptmenü: zurück zur Startseite, Titel, Störungen, Einstellungen. */
+function topSlimHtml(cur) {
+  const label = (NAV.find((n) => n[0] === cur) || [])[1] || '';
+  const i = (d) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  const css = 'gap:8px;height:40px;padding:0 14px;border-radius:12px;color:var(--text)';
+  const bad = troubles(ui).map((n) => `<span class="pill" style="background:rgba(239,83,80,.16);color:#EF5350">${esc(n)}</span>`).join('');
+  return `<div style="height:52px;display:flex;align-items:center;gap:14px;padding:0 14px;background:var(--bar);border-bottom:1px solid var(--line)">
+<a href="#/start" class="nav3d" aria-label="Zurück zur Startseite" style="${css};padding-left:8px">${i('M15 18l-6-6 6-6')}Start</a><b style="font-size:16px">${label}</b>
+<div style="margin-left:auto;display:flex;align-items:center;gap:10px">${bad}<span class="k" title="Installierte Version">v${esc(ui.S?.system?.version || '?')}</span>${cur === 'einstellungen' ? '' : `<a href="#/einstellungen" class="nav3d" aria-label="Einstellungen" style="${css};width:40px;padding:0;justify-content:center">${i(NAV[4][2])}</a>`}</div></div>`;
+}
+
+/** Das Hauptmenü entfällt nur, wenn die Startseite Ersatz bietet: Raumleiste (Einstellungen) und Energiefluss (Seiten).
+ *  Beim Anordnen bleibt der Platz oben frei, dort liegt die Bearbeitungsleiste. */
+function withoutMenu() {
+  if (phone || !ui.S || EM.on || devicePrefs().menu) return false;
+  const ids = layoutFor('tablet', 'start').map((c) => c.id);
+  return ids.includes('raeume') && ids.includes('fluss');
+}
+
 function topPhoneHtml(cur) {
   const bad = !ui.wsOpen || (ui.S?.conns || []).some((c) => c.s === 'bad');
   const warn = (ui.S?.conns || []).some((c) => c.s === 'warn');
@@ -176,8 +196,12 @@ function draw() {
   requestAnimationFrame(() => {
     queued = false;
     const cur = route();
+    ui.noMenu = withoutMenu();
+    // Ohne Kopfzeile bekommt die Startseite deren Höhe dazu, die Karten rechnen mit TABLET.h
+    const bare = cur === 'start' && ui.noMenu;
+    TABLET.h = bare ? DESIGN_H : DESIGN_H - 52;
     // Vollbildkarte: ohne Kopf- und Fußleiste
-    render($top, cur === 'karte' ? '' : phone ? topPhoneHtml(cur) : topHtml(cur));
+    render($top, cur === 'karte' || bare ? '' : phone ? topPhoneHtml(cur) : ui.noMenu ? topSlimHtml(cur) : topHtml(cur));
     render($bottom, phone && cur !== 'karte' ? bottomHtml(cur) : '');
     render($view, viewHtml(cur) + helpHtml(ui));
     if (ui.S) syncMaps(homeData(ui.S));
@@ -309,7 +333,9 @@ $view.addEventListener('change', (e) => {
   fireplaceAction(ui, ui.S, t.dataset.fptime, { val: t.value }, draw);
   draw();
 });
-// Knoten im Energiefluss: Tipp öffnet den Verlauf der Sensoren dahinter (nicht im Layout-Editor)
+// Energiefluss der Startseite: Tipp öffnet die passende Seite [Seite, Reiter bei Energie]
+const FLOW_PAGES = { pv: ['uebersicht', 'jetzt'], netz: ['uebersicht', 'jetzt'], haus: ['uebersicht', 'jetzt'], rest: ['uebersicht', 'jetzt'], bat: ['uebersicht', 'batterie'], wp: ['waermepumpe'], auto: ['auto'] };
+// Auf der Seite Energie: Tipp öffnet den Verlauf der Sensoren dahinter (nicht im Layout-Editor)
 const FLOW_KEYS = {
   pv: [['pv_power'], 'Photovoltaik'], netz: [['grid_import_power', 'grid_export_power'], 'Netz'],
   bat: [['battery_soc', 'battery_charge_power', 'battery_discharge_power'], 'Batterie'], wp: [['heatpump_power'], 'Wärmepumpe'],
@@ -319,10 +345,16 @@ window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.help) {
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.fpPop) { ui.fpPop = false; draw(); } });
 window.addEventListener('keydown', (e) => { if (ui.pin && pinKey(ui, e.key, draw)) { e.preventDefault(); draw(); } });
 $view.addEventListener('keydown', (e) => {
-  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-act][role="button"]')) { e.preventDefault(); e.target.click(); }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-act][role="button"], [data-fn][role="button"]')) { e.preventDefault(); e.target.click(); }
 });
 $view.addEventListener('click', (e) => {
   const fn = !e.target.closest('[data-act]') && route() !== 'einstellungen' && e.target.closest('[data-fn]');
+  if (fn && route() === 'start' && FLOW_PAGES[fn.dataset.fn]) {
+    const [page, tab] = FLOW_PAGES[fn.dataset.fn];
+    if (tab) ui.eTab = tab;
+    location.hash = `#/${page}`;
+    return;
+  }
   if (fn && FLOW_KEYS[fn.dataset.fn]) {
     const [keys, t] = FLOW_KEYS[fn.dataset.fn];
     const ids = sensorKeys(ui.S, ...keys);

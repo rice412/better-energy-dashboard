@@ -596,6 +596,9 @@ html.phone .em-sub { position: fixed; top: calc(60px + env(safe-area-inset-top))
 .st-bar.row .st-bi svg { width: 18px; height: 18px; }
 .st-rowwrap { position: relative; flex: 1 1 0; min-height: 0; min-width: 0; display: flex; align-items: center; }
 .st-rowwrap > .st-bar.row { flex: 1 1 auto; min-width: 0; align-self: stretch; }
+.st-top { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.st-side { flex: none; width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 14px; color: var(--text); }
+.st-bad { flex: none; max-width: 260px; overflow: hidden; text-overflow: ellipsis; background: rgba(239,83,80,.16); color: #EF5350; }
 .st-bar.row.drag { cursor: grabbing; scroll-snap-type: none; }
 .st-bar.row.drag .st-b { pointer-events: none; }
 .st-arr { display: none; position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 38px; height: 38px; border-radius: 19px; padding: 0; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,.45); }

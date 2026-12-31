@@ -224,8 +224,17 @@ function fades(bar) {
   bar.parentElement?.classList.toggle('fr', r);
 }
 
-function raeume(D, ctx) {
-  return roomBar(D, null, ctx);
+/** Namen der Verbindungen, die gerade gestört sind. */
+export const troubles = (U) => (U?.S?.conns || []).filter((c) => c.s !== 'ok' || (c.n === 'Home Assistant' && !U.wsOpen)).map((c) => c.n);
+
+function raeume(S, D, U, ctx) {
+  const bar = roomBar(D, null, ctx);
+  if (!U?.noMenu) return bar;
+  // Ohne Hauptmenü stehen hier fest am Rand: zurück zu Home Assistant, Störungen und die Einstellungen
+  const b = (href, label, icon, extra = '') => `<a class="nav3d st-side" href="${esc(href)}" aria-label="${label}" title="${label}"${extra}>${icon}</a>`;
+  const back = S.system?.back_url;
+  const bad = troubles(U);
+  return `<div class="st-top">${back ? b(back, 'Zurück zum Home-Assistant-Dashboard', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>', ' target="_top"') : ''}${bar}${bad.length ? `<span class="pill st-bad" role="status">Gestört: ${esc(bad.join(', '))}</span>` : ''}${b('#/einstellungen', 'Einstellungen', ico('gear', 20))}</div>`;
 }
 
 function fluss(S, ctx) {
@@ -279,7 +288,7 @@ const CARDS = {
   personen: (S, D, H, U, ctx) => personen(D, ctx),
   vertretung: (S, D, H, U, ctx) => vertretung(D, ctx),
   uhr: (S, D, H, U, ctx) => uhr(D, ctx),
-  raeume: (S, D, H, U, ctx) => raeume(D, ctx),
+  raeume: (S, D, H, U, ctx) => raeume(S, D, U, ctx),
   fluss: (S, D, H, U, ctx) => fluss(S, ctx),
   status: (S, D, H, U, ctx) => status(D, ctx),
   preis: (S, D, H, U, ctx) => priceChartCard(S, H, U, { ...ctx, compact: true }),

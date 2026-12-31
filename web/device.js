@@ -7,7 +7,7 @@ const touchTablet = () => !isPhone() && window.matchMedia?.('(pointer: coarse)')
 
 export function defaults() {
   const t = !!touchTablet();
-  return { home: t ? 2 : 0, idle: t ? 3 : 0, nightFrom: '22:00', nightTo: '06:00', wake: t, bell: true, bellClose: 60, swipe: true };
+  return { home: t ? 2 : 0, idle: t ? 3 : 0, nightFrom: '22:00', nightTo: '06:00', wake: t, bell: true, bellClose: 60, swipe: true, menu: false };
 }
 
 export function devicePrefs() {
