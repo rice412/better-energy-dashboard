@@ -271,7 +271,7 @@ ${vol != null ? `<div class="ec-vol"><button type="button" class="ec-i" data-act
 }
 
 // --- Wetter ----------------------------------------------------------------------------------------
-const WX = {
+export const WX = {
   'clear-night': ['klar', 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'], sunny: ['sonnig', 'M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8'],
   partlycloudy: ['teils bewölkt', 'M12 2v2M5 5l1.4 1.4M2 12h2M9 8a4 4 0 0 1 6.5 1.5M17.5 20H9a5 5 0 1 1 4.6-7h1.9a3.5 3.5 0 1 1 0 7z'], cloudy: ['bewölkt', 'M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9z'],
   rainy: ['Regen', 'M16 13v8M8 13v8M12 15v8M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3'], pouring: ['Starkregen', 'M16 13v8M8 13v8M12 15v8M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3'],

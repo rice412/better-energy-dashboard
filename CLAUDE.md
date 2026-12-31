@@ -28,6 +28,7 @@ ohne Framework. Daten kommen über die WebSocket-Verbindung zu Home Assistant.
 | Einfache Ansichten, Satz zur Lage, „?“-Texte | `einfach.js`, `lage.js`, `hilfe.js` |
 | Reglerzeile, Rückfragen, Absenden | `steuerung.js` |
 | Rollos nach Sonnenhöhe | `sonne.js`, `app/sun_blinds.py` |
+| Wetter aus mehreren Quellen | `wetter.js`, `app/weather.py` |
 | Alarmanlage | `alarm.js`, `app/alarm.py`, `app/alarm_pin.py` |
 | Popups | `entity.js`, `licht.js`, `rollo.js`, `kameras.js`, `sensor.js`, `labels.js` |
 | Einstellungen | `einstellungen.js` (Reiter), `wandtablet.js` + `device.js` (dieses Gerät, Ruhemodus), `preiseinstellungen.js`, `erinnerungen.js`, `sicherung.js` |

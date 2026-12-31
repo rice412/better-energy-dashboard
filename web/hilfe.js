@@ -4,6 +4,10 @@ import { esc } from './util.js';
 
 // [Erklärung, üblicher Wert]. Der übliche Wert fehlt, wo es keinen gibt.
 export const HELP = {
+  // Wetter
+  'wx-quellen': ['Die Vorhersage mischt mehrere Wetterdienste. Wer an deinem Außensensor öfter richtig lag, bekommt mehr Gewicht. Die Abweichung sagt, um wie viel Grad eine Quelle einen Tag vorher im Schnitt danebenlag. Bei Regen und Wind zählen alle gleich.', null],
+  'wx-online': ['Nimmt drei weitere Wettermodelle aus dem Internet dazu: ICON, ECMWF und Météo-France, über den Dienst Open-Meteo. Dafür geht der ungefähre Standort deines Zuhauses dorthin, auf etwa einen Kilometer gerundet.', 'an, wenn dich das nicht stört'],
+  'wx-sensor': ['An diesem Sensor prüft die App, welche Quelle recht hatte. Er sollte im Schatten hängen, sonst lernt sie eine zu hohe Temperatur.', 'ein Sensor draußen im Schatten'],
   // Batterie
   modus: ['„Automatisch“ lädt die Batterie, wenn Strom billig ist oder die Sonne scheint, und nutzt sie, wenn Strom teuer ist. „Jetzt laden“ und „Nicht entladen“ sind für Ausnahmen gedacht, zum Beispiel vor einem angekündigten Stromausfall.', 'Automatisch'],
   arbitrage: ['Schaltet das Laden und Entladen nach Strompreis ein oder aus. Ausgeschaltet bleibt die Batterie in der Betriebsart, in der sie gerade ist.', 'an'],

@@ -9,6 +9,7 @@ import { kalenderCard } from './kalender.js';
 import { fensterCard, hinweiseCard } from './planen.js';
 import { customPages } from './eigene.js';
 import { alarmBadge } from './alarm.js';
+import { wetterCard } from './wetter.js';
 
 // Startseite: Personen, Räume, Energiefluss, Preis, Status, Termine, Standorte.
 // Daten aus S.home (Server), solange es die noch nicht gibt, Beispieldaten (DEMO_HOME).
@@ -58,6 +59,7 @@ const ICONS = {
   power: 'M12 3v9M6.3 6.8a8 8 0 1 0 11.4 0',
   hopper: 'M4 5h16l-5 7v7h-6v-7z',
   gauge: 'M4 16a8 8 0 1 1 16 0M12 16l4-5',
+  cloud: 'M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9z',
   sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
   tv: 'M3 6h18v11H3zM8 21h8M12 17v4',
   speaker: 'M7 3h10v18H7zM12 14a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM12 6h.01',
@@ -76,7 +78,8 @@ export const ico = (name, size = 16) => `<svg width="${size}" height="${size}" v
 // Beispieldaten sind veränderbar, damit sich die Vorschau bedienen lässt (Schalter, Zähler).
 const demo = JSON.parse(JSON.stringify(DEMO_HOME));
 export function homeData(S) {
-  if (S.home) return S.home;
+  // Die Raumleiste kennt nur D, soll aber wissen, ob es Wetter gibt
+  if (S.home) { S.home.wx = !!S.weather; return S.home; }
   demo.counts.lights = demo.lights.filter((l) => l.on).length;
   demo.counts.covers = demo.covers.filter((c) => c.pos > 0 && !c.group).length;
   demo.counts.unsafe = demo.contacts.filter((c) => c.open).length;
@@ -140,6 +143,8 @@ export function badgeItems(D) {
   const extra = [
     { id: 'e-energie', name: 'Energie', icon: 'bolt', href: '#/uebersicht', sp: true },
   ];
+  // Wetter gibt es nur, wenn mindestens eine Quelle da ist
+  if (D.wx) extra.push({ id: 'e-wetter', name: 'Wetter', icon: 'cloud', href: '#/wetter', sp: true });
   // Eigene Ansichten (Einstellungen → Layout) mit eigenem Badge
   customPages().forEach((p) => extra.push({ id: `p-${p.slug}`, name: p.name, icon: p.icon, href: `#/seite/${p.slug}`, sp: true }));
   // Kameras erscheinen, sobald es mindestens eine gibt
@@ -163,9 +168,9 @@ export function roomBar(D, cur = null, ctx = null) {
   if (hasCustomInner('start.raeume')) {
     const order = [...innerLayout('start.raeume')].sort((a, b) => a.y - b.y || a.x - b.x);
     list = order.map((c) => all.find((r) => r.id === c.id)).filter(Boolean);
-    // Neue eigene Ansichten erscheinen auch, wenn die gespeicherte Anordnung sie noch nicht kennt
+    // Neue eigene Ansichten und das Wetter erscheinen auch, wenn die gespeicherte Anordnung sie noch nicht kennt
     if (al0(all) && !order.some((c) => c.id === 'e-alarm')) list.unshift(al0(all));
-    all.filter((r) => r.id.startsWith('p-') && !order.some((c) => c.id === r.id)).forEach((r) => list.push(r));
+    all.filter((r) => (r.id.startsWith('p-') || r.id === 'e-wetter') && !order.some((c) => c.id === r.id)).forEach((r) => list.push(r));
   }
   // Pfeile für Maus und Touchpad (nur bei Geräten mit Maus sichtbar, siehe start.css)
   const arrow = (dir, label, d) => `<button type="button" class="nav3d st-arr ${dir}" data-rowarr="${dir}" aria-label="${label}" tabindex="-1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg></button>`;
@@ -283,6 +288,7 @@ const CARDS = {
   hinweise: (S, D, H, U, ctx) => hinweiseCard(S, ctx),
   fenster: (S, D, H, U, ctx) => fensterCard(S, ctx),
   karte: (S, D) => karte(D),
+  wetter: (S, D, H, U, ctx) => wetterCard(S, ctx),
 };
 
 export function startHtml(S, H, U, profile = 'tablet') {

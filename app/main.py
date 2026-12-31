@@ -23,6 +23,7 @@ from .pv_forecast import PvForecast
 from .settings import Settings
 from .sun_blinds import SunBlinds
 from .wblimit import WbLimit
+from .weather import Weather
 from .ww_auto import WwAuto
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -32,6 +33,7 @@ settings = Settings(config.CONFIG_DIR)
 ha = HAClient(config.HA_WS_URL, config.HA_REST_URL, config.HA_TOKEN)
 ww = WwAuto(ha, settings, config.CONFIG_DIR)
 pv = PvForecast(ha, settings)
+weather = Weather(ha, settings, config.CONFIG_DIR)
 battery = BatteryPlan(ha, settings, config.CONFIG_DIR, pv)
 wb_limit = WbLimit(config.CONFIG_DIR)
 alarm_pin = AlarmPin(config.CONFIG_DIR)
@@ -48,6 +50,7 @@ def snapshot() -> dict:
     cfg = settings.get()
     data = compute.build(ha.states, cfg, ha.connected)
     pv.apply(data, cfg)
+    weather.apply(data, cfg)
     data["ww_auto"] = {**cfg["ww_auto"], **ww.status()}
     data["battery_plan"] = battery.status()
     data["wallbox"]["limit_a"] = wb_limit.update(data)
@@ -109,7 +112,7 @@ async def _broadcast_loop() -> None:
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI):
-    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(_broadcast_loop()), asyncio.create_task(ww.run()), asyncio.create_task(sunblinds.run()), asyncio.create_task(battery.run()), asyncio.create_task(pv.run()), asyncio.create_task(home.run(ha, registry)), asyncio.create_task(agenda.run(ha, plan, settings.get, home._today))]
+    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(_broadcast_loop()), asyncio.create_task(ww.run()), asyncio.create_task(sunblinds.run()), asyncio.create_task(battery.run()), asyncio.create_task(pv.run()), asyncio.create_task(weather.run()), asyncio.create_task(home.run(ha, registry)), asyncio.create_task(agenda.run(ha, plan, settings.get, home._today))]
     log.info("Einstellungen: %s", settings.path)
     try:
         yield
@@ -526,6 +529,7 @@ async def put_settings(patch: dict = Body(...)) -> dict:
     ww.poke()
     battery.poke()
     pv.poke()
+    weather.poke()
     sunblinds.poke()
     ha.changed.set()
     return new
