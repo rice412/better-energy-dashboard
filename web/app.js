@@ -10,6 +10,7 @@ import { autoAction } from './wwauto.js';
 import { settingsHtml } from './einstellungen.js';
 import { layoutAction, layoutPointer } from './layouteditor.js';
 import { EM, initEditMode, syncEditMode } from './editmode.js';
+import { haMenuBtn, initVollbild } from './vollbild.js';
 import { initWandtablet, syncWandtablet } from './wandtablet.js';
 import { learnAction, loadBattery } from './batterie.js';
 import { pvAdjust } from './planen.js';
@@ -123,7 +124,7 @@ function topHtml(cur) {
   // Ziel liegt im selben Home Assistant: target=_top verlässt die eingebettete App und öffnet das Dashboard
   const backBtn = back ? `<a href="${esc(back)}" target="_top" aria-label="Zurück zum Home-Assistant-Dashboard" class="nav3d" style="gap:6px;height:40px;padding:0 12px 0 8px;margin-right:10px;border-radius:12px;color:var(--text)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Zurück</a>` : '';
   return `<div style="height:52px;display:flex;align-items:center;gap:6px;padding:0 14px;background:var(--bar);border-bottom:1px solid var(--line)">
-${backBtn}<div style="display:flex;align-items:center;gap:10px;margin-right:14px"><span style="width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#5AA9FF,#3DD68C);display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="#0A0E13" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></span><span style="font-weight:700;font-size:15px;white-space:nowrap">Better Energy Dashboard</span></div>
+${haMenuBtn('', 'height:40px;width:40px;padding:0;margin-right:6px;border-radius:12px;color:var(--text);justify-content:center;flex:none')}${backBtn}<div style="display:flex;align-items:center;gap:10px;margin-right:14px"><span style="width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#5AA9FF,#3DD68C);display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="#0A0E13" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></span><span style="font-weight:700;font-size:15px;white-space:nowrap">Better Energy Dashboard</span></div>
 <nav aria-label="Hauptmenü" style="display:flex;gap:4px">${tabs}</nav>
 <div style="margin-left:auto;display:flex;align-items:center;gap:14px">${conns}<span class="k" title="Installierte Version">v${esc(ui.S?.system?.version || '?')}</span></div></div>`;
 }
@@ -135,7 +136,7 @@ function topSlimHtml(cur) {
   const css = 'gap:8px;height:40px;padding:0 14px;border-radius:12px;color:var(--text)';
   const bad = troubles(ui).map((n) => `<span class="pill" style="background:rgba(239,83,80,.16);color:#EF5350">${esc(n)}</span>`).join('');
   return `<div style="height:52px;display:flex;align-items:center;gap:14px;padding:0 14px;background:var(--bar);border-bottom:1px solid var(--line)">
-<a href="#/start" class="nav3d" aria-label="Zurück zur Startseite" style="${css};padding-left:8px">${i('M15 18l-6-6 6-6')}Start</a><b style="font-size:16px">${label}</b>
+${haMenuBtn('', `${css};width:40px;padding:0;justify-content:center`)}<a href="#/start" class="nav3d" aria-label="Zurück zur Startseite" style="${css};padding-left:8px">${i('M15 18l-6-6 6-6')}Start</a><b style="font-size:16px">${label}</b>
 <div style="margin-left:auto;display:flex;align-items:center;gap:10px">${bad}<span class="k" title="Installierte Version">v${esc(ui.S?.system?.version || '?')}</span>${cur === 'einstellungen' ? '' : `<a href="#/einstellungen" class="nav3d" aria-label="Einstellungen" style="${css};width:40px;padding:0;justify-content:center">${i(NAV[4][2])}</a>`}</div></div>`;
 }
 
@@ -153,7 +154,7 @@ function topPhoneHtml(cur) {
   const dot = bad ? '#EF5350' : warn ? '#F5B73B' : '#3DD68C';
   const back = ui.S?.system?.back_url;
   const backBtn = back ? `<a href="${esc(back)}" target="_top" aria-label="Zurück zum Home-Assistant-Dashboard" class="nav3d" style="height:38px;width:38px;border-radius:12px;color:var(--text);justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>` : '';
-  return `<div style="height:52px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--bar);border-bottom:1px solid var(--line)">${backBtn}<b style="font-size:16px">Better Energy</b><span style="margin-left:auto;display:flex;align-items:center;gap:8px"><span class="k">v${esc(ui.S?.system?.version || '?')}</span><span style="width:10px;height:10px;border-radius:50%;background:${dot}" role="img" aria-label="Verbindungsstatus"></span></span></div>`;
+  return `<div style="height:52px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--bar);border-bottom:1px solid var(--line)">${haMenuBtn('', 'height:38px;width:38px;padding:0;border-radius:12px;color:var(--text);justify-content:center')}${backBtn}<b style="font-size:16px">Better Energy</b><span style="margin-left:auto;display:flex;align-items:center;gap:8px"><span class="k">v${esc(ui.S?.system?.version || '?')}</span><span style="width:10px;height:10px;border-radius:50%;background:${dot}" role="img" aria-label="Verbindungsstatus"></span></span></div>`;
 }
 
 function bottomHtml(cur) {
@@ -459,6 +460,7 @@ function fit() {
 layoutPointer(ui, $view, draw);
 initEditMode(ui, $view, $stage, draw);
 initWandtablet(ui, $view, $stage, draw);
+initVollbild(draw);
 initCustomUi(ui, $view, draw);
 initReminders(ui, $view, draw);
 initPriceSettings(ui, $view, draw);

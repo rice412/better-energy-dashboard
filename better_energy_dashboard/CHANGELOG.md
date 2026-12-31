@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.76.0
+
+- Neu: **Vollbild.** Die App blendet auf Touch-Tablets die Kopfzeile „Better Energy Dashboard“ und die Seitenleiste von Home Assistant aus. Über das Menüsymbol oben links öffnest du die Seitenleiste weiterhin.
+- Ein- und ausschalten kannst du es unter Einstellungen → Dieses Gerät → Vollbild. Handy und PC bleiben unverändert, solange du es dort nicht einschaltest.
+- Die Leiste mit Uhrzeit und Akku gehört zum Tablet. Sie verschwindet über den Vollbildmodus in den Einstellungen der Home-Assistant-App.
+
 ## 0.75.0
 
 - **Mehr Platz auf der Startseite.** Das Hauptmenü oben entfällt, die Karten bekommen den Platz dazu. Die Seiten öffnest du jetzt über den **Energiefluss**: Wärmepumpe, Auto und Batterie führen zu ihrer Seite, Solar, Netz und Haus zur Seite Energie.

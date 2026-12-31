@@ -4,6 +4,7 @@ import { esc, render } from './util.js';
 import { isPhone } from './layout.js';
 import { ruheGridHtml } from './ruhe.js';
 import { devicePrefs, setDevicePref, WAKE_VIDEO } from './device.js';
+import { embedded, syncFull } from './vollbild.js';
 import { homeData } from './start.js';
 import { openCamera } from './kameras.js';
 import { EM, startEdit } from './editmode.js';
@@ -180,7 +181,7 @@ export function initWandtablet(appUi, $view, $stage, draw) {
   // Reiter „Dieses Gerät“ in den Einstellungen
   $view.addEventListener('click', (e) => {
     const t = e.target.closest('[data-devt]');
-    if (t) { setDevicePref(t.dataset.devt, !devicePrefs()[t.dataset.devt]); if (t.dataset.devt === 'wake') keepAwake(); draw(); return; }
+    if (t) { setDevicePref(t.dataset.devt, !devicePrefs()[t.dataset.devt]); if (t.dataset.devt === 'wake') keepAwake(); if (t.dataset.devt === 'full') syncFull(); draw(); return; }
     if (e.target.closest('[data-devidle]')) { showIdle(); }
     const rh = e.target.closest('[data-rh]');   // Vorschauseite des Ruhemodus
     if (rh?.dataset.rh === 'edit') startEdit('ruhe');
@@ -214,6 +215,7 @@ ${row('Nachts dunkler', 'In dieser Zeit ist der Ruhemodus noch dunkler.', `${tim
 ${row('Bildschirm wach halten', 'Das Tablet geht nicht in den Standby, solange die Seite offen ist.', sw('wake', 'Bildschirm wach halten'))}
 ${row('Klingel-Popup', 'Klingelt es, öffnet sich das Livebild der Klingel mit Ton, egal auf welcher Seite.', sw('bell', 'Klingel-Popup'))}
 ${row('Popup schließt nach', 'Ohne Berührung schließt sich das Klingel-Popup wieder.', sel('bellClose', [[30, '30 Sekunden'], [60, '1 Minute'], [120, '2 Minuten'], [300, '5 Minuten']], 'Popup schließt nach'))}
+${embedded() ? row('Vollbild', 'Blendet die Kopfzeile und die Seitenleiste von Home Assistant aus. Du öffnest sie über das Menüsymbol oben links.', sw('full', 'Vollbild')) : ''}
 ${phone ? '' : row('Hauptmenü oben', 'Zeigt Start, Energie, Auto, Wärmepumpe und Einstellungen als Leiste. Ohne sie öffnest du die Seiten über den Energiefluss der Startseite.', sw('menu', 'Hauptmenü oben'))}
 ${row('Wischen zwischen Seiten', 'Links oder rechts wischen wechselt zwischen Start, Energie, Auto und Wärmepumpe.', sw('swipe', 'Wischen zwischen Seiten'))}
 </section>`;
