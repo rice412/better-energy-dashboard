@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.77.0
+
+- **Vollbild auch in Chrome.** Läuft das Dashboard im Browser, verschwindet jetzt auch die Leiste mit Uhrzeit und Akku. Dafür genügt eine Berührung irgendwo auf dem Dashboard. Nach dem Neuladen der Seite ist wieder eine Berührung nötig, das verlangt der Browser.
+- Wischst du vom oberen Rand nach unten, erscheint die Leiste kurz. Ganz aus geht das Vollbild unter Einstellungen → Dieses Gerät → Vollbild.
+
 ## 0.76.0
 
 - Neu: **Vollbild.** Die App blendet auf Touch-Tablets die Kopfzeile „Better Energy Dashboard“ und die Seitenleiste von Home Assistant aus. Über das Menüsymbol oben links öffnest du die Seitenleiste weiterhin.

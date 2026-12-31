@@ -367,6 +367,7 @@ async def run() -> None:
         last = "window.msgs[window.msgs.length - 1]"
         await fr.locator(".st-top [data-hamenu]").click(timeout=15000)
         await asyncio.sleep(0.4)      # Nachrichten zwischen Fenstern kommen verzögert an
+        check(await ha.evaluate("!!document.fullscreenElement"), "Vollbild: erste Berührung blendet die Leisten des Geräts aus")
         check(await ha.evaluate("window.msgs[0]") == "subscribe-properties:kiosk", "Vollbild: auf dem Tablet von selbst an")
         check(await ha.evaluate(last) == "toggle-menu", "Vollbild: Menüsymbol öffnet die Seitenleiste")
         await fr.locator(".st-top a[href='#/einstellungen']").click()
@@ -376,6 +377,7 @@ async def run() -> None:
         await fr.locator("[data-devt='full']").click()
         await asyncio.sleep(0.4)
         check(await ha.evaluate(last) == "unsubscribe-properties", "Vollbild: ausschalten")
+        check(not await ha.evaluate("!!document.fullscreenElement"), "Vollbild aus: Leisten des Geräts wieder da")
         check(await fr.locator("[data-hamenu]").count() == 0, "Vollbild aus: kein Menüsymbol")
         await fr.locator("[data-devt='full']").click()
         await asyncio.sleep(0.4)

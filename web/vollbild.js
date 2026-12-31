@@ -20,7 +20,28 @@ export function haMenuBtn(cls = '', style = '') {
 export function syncFull() {
   if (!embedded()) return;
   if (devicePrefs().full) send('subscribe-properties', { kioskMode: true });
-  else send('unsubscribe-properties');
+  else { send('unsubscribe-properties'); leaveScreen(); }
+}
+
+// Die Home-Assistant-App und Fully Kiosk haben einen eigenen, dauerhaften Vollbildmodus, dort nicht dazwischenfunken
+const ownApp = () => !!(window.externalApp || window.externalAppV2 || window.fully) || /Home Assistant\//.test(navigator.userAgent);
+const outerDoc = () => { try { return window.parent.document; } catch { return document; } };
+
+/** Leiste mit Uhrzeit und Akku im Browser ausblenden. Browser erlauben das nur direkt nach einer Berührung und beenden es
+ *  beim Neuladen, deshalb versucht es jede Berührung, solange es aus ist. Die ganze Seite von Home Assistant geht ins
+ *  Vollbild, nicht nur die App, sonst wäre die Seitenleiste unsichtbar. */
+let asking = false;
+async function enterScreen() {
+  const d = outerDoc();
+  if (asking || !devicePrefs().full || ownApp() || d.fullscreenElement || !d.documentElement.requestFullscreen) return;
+  asking = true;
+  try { await d.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* nicht erlaubt: nächste Berührung */ }
+  asking = false;
+  if (!devicePrefs().full) leaveScreen();   // derselbe Tipp hat das Vollbild ausgeschaltet
+}
+function leaveScreen() {
+  const d = outerDoc();
+  if (d.fullscreenElement) d.exitFullscreen().catch(() => {});
 }
 
 export function initVollbild(draw) {
@@ -31,5 +52,7 @@ export function initVollbild(draw) {
     draw();
   });
   document.addEventListener('click', (e) => { if (e.target.closest?.('[data-hamenu]')) send('toggle-menu'); });
+  // Am Fenster und in der Einfangphase: auch die Berührung, die den Ruhemodus weckt, soll zählen
+  ['pointerup', 'click'].forEach((ev) => window.addEventListener(ev, enterScreen, true));
   syncFull();
 }
