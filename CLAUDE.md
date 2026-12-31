@@ -9,14 +9,29 @@ Home-Assistant-App (Add-on) mit Energie- und Haus-Dashboard für ein Tablet.
 Backend: FastAPI (`app/`). Frontend: ES-Module in `web/`, ohne Build-Schritt und
 ohne Framework. Daten kommen über die WebSocket-Verbindung zu Home Assistant.
 
-- `app/` – Backend. `main.py` Routen, `ha.py` Verbindung, `home.py` Startseite/Räume,
-  `settings.py` `settings.yaml`, `control.py` Schalten, weitere Module je Thema.
-- `web/` – Oberfläche. Eine Datei je Seite (`start.js`, `raum.js`, `wp.js` …),
-  `app.js` ist Router und Ereignis-Verteiler, `layout.js`/`inner.js` das Raster,
-  `style.css` + `start.css`.
+- `app/` – Backend. `main.py` Routen, `ha.py` Verbindung, `compute.py` Anzeige-Stand, `control.py` Schalten,
+  `settings.py` `settings.yaml`, `home.py` Startseite/Räume, weitere Module je Thema (erste Zeile lesen).
+- `web/` – Oberfläche. `app.js` ist Router und Ereignis-Verteiler (`data-act="art:id"`), `layout.js`/`inner.js`
+  das Raster, `style.css` + `start.css`.
 - `tests/test_core.py` – alle Tests.
-- `tools/fake_ha.py` – nachgebautes Home Assistant zum Ausprobieren.
+- `tools/` – `fake_ha.py` nachgebautes Home Assistant, dazu die Skripte unter „Prüfen“.
 - `better_energy_dashboard/` – Add-on-Metadaten, `config.yaml` und `CHANGELOG.md`.
+
+## Was steht wo (`web/`)
+
+| Bereich | Dateien |
+| --- | --- |
+| Startseite, Räume | `start.js`, `raum.js`, `geraete.js`, `sonne.js`, `homedemo.js` (Beispieldaten) |
+| Energie | `overview.js` (Reiter), `flow.js`, `planen.js`, `batterie.js`, `statistik.js`, `esteuer.js` (weitere Einstellungen) |
+| Auto | `auto.js` |
+| Wärmepumpe | `wp.js` (Reiter), `wwauto.js` (nach Strompreis), `wwmodi.js` |
+| Einfache Ansichten, Satz zur Lage, „?“-Texte | `einfach.js`, `lage.js`, `hilfe.js` |
+| Reglerzeile, Rückfragen, Absenden | `steuerung.js` |
+| Alarmanlage | `alarm.js`, `app/alarm.py`, `app/alarm_pin.py` |
+| Popups | `entity.js`, `licht.js`, `rollo.js`, `kameras.js`, `sensor.js`, `labels.js`, `tor.js` |
+| Einstellungen | `einstellungen.js` (Reiter), `wandtablet.js` + `device.js` (dieses Gerät, Ruhemodus), `preiseinstellungen.js`, `erinnerungen.js`, `sicherung.js` |
+| Anordnen, eigene Karten | `editmode.js`, `layouteditor.js`, `karteneditor.js`, `eigene.js` |
+| Strompreisdiagramme | `pricechart.js`, `preisopts.js` |
 
 ## Vor jeder Änderung
 
@@ -30,39 +45,36 @@ gemergt, sonst wird die Version doppelt vergeben.
 2. Eintrag oben in `better_energy_dashboard/CHANGELOG.md`, in ganzen Sätzen und
    aus Sicht des Benutzers, nicht als Liste geänderter Dateien.
 
-Reine Dokumentation ändert die Version nicht.
+Reine Dokumentation und `tools/` ändern die Version nicht.
 
 ## Prüfen
 
 ```bash
-python -m pytest -q          # muss vollständig grün sein
-node --check web/*.js        # Syntax der Frontend-Module
-python tools/ui_smoke.py     # Browser-Rundgang (läuft auch bei jedem PR in GitHub Actions)
+tools/check.sh             # Tests, Syntax, Browser-Rundgang (etwa 2 Minuten), neue Entity-IDs, Version
+tools/check.sh schnell     # ohne Browser-Rundgang, für zwischendurch
+python tools/shots.py auto uebersicht:steuerung waermepumpe:ctl+mehr
 ```
 
-Oberfläche ohne echtes Home Assistant ansehen:
-
-```bash
-python tools/fake_ha.py &
-HA_URL=http://127.0.0.1:8123 HA_TOKEN=test BED_CONFIG_DIR=/tmp/bed \
-  python -m uvicorn app.main:app --port 8099
-```
-
-Screenshots mit Playwright gegen `http://127.0.0.1:8099`, Chrome mit `--no-sandbox`.
-Sinnvolle Fenstergrößen: 1472 × 864 (Tablet) und 390 × 780 mit Touch (Smartphone).
-Externe Kartenkacheln sind in der Testumgebung nicht erreichbar, leere Karten sind dort normal.
+`shots.py` legt alle Seiten auf je ein Bild für Tablet und Handy (`/tmp/shots`). „:“ wählt den Reiter, „+mehr“
+öffnet „Weitere Einstellungen“. Externe Kartenkacheln sind in der Testumgebung nicht erreichbar, leere Karten
+sind dort normal. Neue Bedienwege bekommen eine Station in `tools/ui_smoke.py`.
 
 ## Pull Requests
 
 Jede Änderung auf einen eigenen Zweig und als PR gegen `main`; der Benutzer merged selbst.
-`gh pr create` schlägt hier fehl, stattdessen:
+Nach `check.sh` und dem Durchsehen des Diffs auf private Daten:
 
 ```bash
-gh api repos/rice412/better-energy-dashboard/pulls \
-  -f title=… -f head=<zweig> -f base=main -f body=…
+tools/pr.sh "Titel" "Beschreibung"   # Commit, Push, PR, wartet auf GitHub (gh pr create schlägt hier fehl)
 ```
 
 Den Link zum PR immer mitteilen.
+
+## Installieren (nur wenn der Benutzer es sagt)
+
+1. Prüfen, ob der PR gemergt ist und `origin/main` die neue Version hat.
+2. `ha_manage_app` mit `check_updates`, dann `update` für `54420bf0_better_energy_dashboard`.
+3. `/api/health` der App: Version stimmt, `ha_connected` ist true. Danach soll der Benutzer die Seite neu laden.
 
 ## Konventionen
 
@@ -78,6 +90,36 @@ Den Link zum PR immer mitteilen.
 - Schalten geht nur über die Endpunkte in `app/`, die prüfen, ob die Entität in der
   aktuellen Liste steht. Das Frontend schickt nie direkt an Home Assistant.
 - Bedienelemente brauchen `aria-label` und müssen mit der Tastatur erreichbar sein.
+
+## Bedienung
+
+- Zuerst die einfache Ansicht mit dem Wichtigsten, alles andere hinter „Weitere Einstellungen“. Wenige Unterreiter.
+- Jede Einstellung gibt es nur an einer Stelle.
+- Werte gelten sofort, kein „Setzen“-Knopf. Mehrere Tipps werden zu einem Befehl zusammengefasst.
+  Rückfragen nur, wo es teuer oder gefährlich wird (`confirmFor` in `steuerung.js`).
+- Alltagssprache statt Fachwörtern. Jede neue Einstellung bekommt einen Text in `hilfe.js`.
+
+## Was zusammengehört
+
+- Neue Seite oder Karte: `layout.js` (Raster und Namen) und `LAYOUT_PAGES` in `app/settings.py`.
+- Neue Elemente in einer Karte: `inner.js` und `INNER_PARTS` in `app/settings.py`.
+- Neuer Helfer aus Home Assistant: Vorgabe in `app/settings.py`, Liste in `app/compute.py`, Nachbildung in `tools/fake_ha.py`.
+  Fehlt er beim Benutzer, muss die Oberfläche ohne ihn auskommen.
+
+## Stolperfallen
+
+- Gespeicherte eigene Anordnungen haben feste Höhen: In vorhandenen Elementen keine Zeile dazubauen und
+  Beschriftungen kurz halten, sonst überlappt es beim Benutzer. Vorhandene Element-IDs nicht umbenennen.
+- Entfällt eine Seite, gehört sie in `RETIRED_PAGES`, sonst scheitert das Laden gespeicherter Layouts.
+- Ein fehlender Import in einem Modul legt die ganze Oberfläche lahm; `node --check` merkt das nicht, der Rundgang schon.
+- `ui_smoke.py`: nach einem Klick kurz warten (`asyncio.sleep(0.4)`), gezeichnet wird erst im nächsten Bild.
+- Node-Tests mit `process.exit(0)` beenden, `kameras.js` hält den Prozess sonst offen.
+
+## Sparsam arbeiten
+
+- Erst mit `grep -n` suchen, dann nur den passenden Ausschnitt lesen, keine ganzen Dateien.
+- Ausgaben kürzen (`tail`, `cut -c1-200`). Höchstens ein Screenshot-Durchgang je Änderung.
+- Mehrere kleine Wünsche in einem PR zusammenfassen.
 
 ## Private Daten
 
