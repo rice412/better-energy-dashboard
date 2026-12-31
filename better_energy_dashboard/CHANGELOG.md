@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.77.2
+
+- Zurückgenommen: Das Dashboard startet in Chrome nicht mehr bei jeder Berührung das Vollbild des Browsers. Chrome zeigte dabei jedes Mal einen großen Hinweis an, der sich nicht abschalten lässt.
+- Die Leiste mit Uhrzeit und Akku ist in Chrome dadurch wieder zu sehen. Die Kopfzeile und die Seitenleiste von Home Assistant bleiben ausgeblendet.
+
 ## 0.77.1
 
 - Behoben: Im Vollbild blieb auf manchen Tablets oben ein leerer, heller Streifen stehen, zum Beispiel bei Lenovo. Das Dashboard nutzt den Platz jetzt mit.
