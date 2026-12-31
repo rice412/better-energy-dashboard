@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.73.0
+
+- Neu: **Hinweise im Ruhemodus.** Unter „Ruhemodus gestalten“ gibt es dafür ein neues Element, zum Beispiel anstelle des nächsten Termins. Wie viele Hinweise es höchstens zeigt, stellst du unter Einstellungen → Hinweise ein. Warnungen stehen oben.
+- Neu: **Symbole im Ruhemodus.** Vor jedem Wert steht jetzt ein Symbol, zum Beispiel ein Auto, ein Haus oder ein Solarmodul. Es sind dieselben wie im Energiefluss.
+- Das Batteriesymbol zeigt den Füllstand. Bis 30 % werden Symbol und Zahl gelb, bis 15 % rot. Beim Laden erscheint ein Blitz.
+
 ## 0.72.0
 
 - Neu: **Automatische Hinweise einstellen.** Unter Einstellungen → Hinweise stehen jetzt alle Hinweise, die die App von selbst zeigt. Jeden kannst du ein- und ausschalten. Bei offenen Fenstern, schwachen Batterien und teurem Strom wählst du auch, ab wann er kommt.

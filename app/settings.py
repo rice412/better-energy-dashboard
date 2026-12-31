@@ -46,7 +46,7 @@ DEFAULTS: dict[str, Any] = {
     # Startseite: je Person Kürzel und Farbe ({person.xyz: {initials, color}}), Schwelle für "Batterie schwach".
     # hints: welche Hinweise die App von selbst zeigt (web/planen.js, web/freizeit.js) und ab wann
     "home": {"persons": {}, "battery_low": 20, "hints": {"wallbox": True, "window": True, "battery": True, "price": True, "snow": True, "car": True, "fishing": True, "riding": True,
-                                                          "window_min": 10, "price_h": 2, "ride_temp": 10}, "school": {}, "fuel": {}, "calendars": [], "map_tiles": "", "fireplace": {}, "room_temp": {}, "rooms": {},
+                                                          "window_min": 10, "price_h": 2, "ride_temp": 10, "idle_max": 3}, "school": {}, "fuel": {}, "calendars": [], "map_tiles": "", "fireplace": {}, "room_temp": {}, "rooms": {},
              # Erinnerungen aus dem Kalender: Termin mit Stichwort im Titel erscheint lead Stunden vorher in den Hinweisen
              "reminders": [{"word": w, "lead": 8, "say": "rausstellen"} for w in ("müll", "abfall", "tonne", "papier", "gelber sack", "wertstoff")]},
     "system": {
@@ -305,7 +305,7 @@ def _price(val: Any) -> dict:
     return out
 
 
-HINT_RANGES = {"window_min": (1, 240), "price_h": (1, 12), "ride_temp": (-10, 30)}
+HINT_RANGES = {"window_min": (1, 240), "price_h": (1, 12), "ride_temp": (-10, 30), "idle_max": (1, 8)}
 
 
 def _merge(base: dict, patch: dict) -> dict:
@@ -328,7 +328,7 @@ LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
     "e-laden": (8, ("summe", "liste")),
     "e-einfach": (8, ("batterie", "schritte")),
     "e-steuer": (8, ("arbitrage", "batterie", "lastmanagement")),
-    "ruhe": (8, ("uhr", "datum", "preis", "haus", "solar", "batterie", "netz", "kosten", "aussen", "auto", "termin", "preisband")),
+    "ruhe": (8, ("uhr", "datum", "preis", "haus", "solar", "batterie", "netz", "kosten", "aussen", "auto", "termin", "preisband", "hinweise")),
     "e-stat": (8, ("jahr", "monate", "tabelle", "prognose")),
     "auto": (8, ("fahrzeug", "laden", "vorschau")),
     "wp-live": (12, ("status", "verlauf")),

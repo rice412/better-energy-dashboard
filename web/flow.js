@@ -40,12 +40,15 @@ function seg(x, y, len, vertical, forward, color, on, label) {
 
 const iconStatic = (name, size) => ICON[name].replace(/width="(\d+)" height="(\d+)"/, (_, w, h) => `width="${Math.round((w * size) / h)}" height="${size}"`);
 
+/** Farbe der Hausbatterie nach Ladestand. */
+export const batColor = (soc) => (soc == null ? '#7B8794' : soc <= 15 ? '#F0635F' : soc <= 30 ? '#F2C14E' : '#3DD68C');
+
 /** Batterie mit echtem Füllstand: Spec "bat:<Prozent>:<1 lädt | -1 entlädt | 0>", Farbe nach Stand, vier Segmente, Blitz beim Laden. */
 function batIcon(spec, size) {
   const [, rawSoc, rawDir] = spec.split(':');
   const known = rawSoc !== '' && rawSoc != null && Number.isFinite(Number(rawSoc));
   const soc = known ? Math.max(0, Math.min(100, Number(rawSoc))) : 0;
-  const col = !known ? '#7B8794' : soc <= 15 ? '#F0635F' : soc <= 30 ? '#F2C14E' : '#3DD68C';
+  const col = batColor(known ? soc : null);
   const fillW = known && soc > 0 ? Math.max(2.5, (36 * soc) / 100) : 0;
   const seg = [25, 50, 75].map((p) => `<path d="M${(7 + 0.36 * p).toFixed(1)} 14v20" stroke="#0B1018" stroke-width="1.6" opacity=".55"/>`).join('');
   const bolt = Number(rawDir) > 0 ? '<path d="M27 15l-7 10h5l-2 9 8-11h-5z" fill="#fff" stroke="#0B1018" stroke-width="1" stroke-linejoin="round" opacity=".92"/>' : '';
@@ -54,7 +57,8 @@ function batIcon(spec, size) {
     + (fillW ? `<rect x="7" y="14" width="${fillW.toFixed(1)}" height="20" rx="3" fill="${col}"/><rect x="7" y="14" width="${fillW.toFixed(1)}" height="6" rx="3" fill="#fff" opacity=".18"/>` : '')
     + `${seg}${bolt}</svg>`;
 }
-const icon = (name, size) => (name.startsWith('bat') ? batIcon(name, size) : iconStatic(name, size));
+/** Symbol des Energieflusses in der Höhe size, auch für den Ruhemodus: Was gleich ist, soll überall gleich aussehen. */
+export const icon = (name, size) => (name.startsWith('bat') ? batIcon(name, size) : iconStatic(name, size));
 
 /** Quer: Symbol links, Text rechts (Quellen oben). */
 function nodeWide(x, y, w, h, rgb, label, value, sub, ic) {
