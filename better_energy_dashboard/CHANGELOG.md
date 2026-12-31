@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.77.1
+
+- Behoben: Im Vollbild blieb auf manchen Tablets oben ein leerer, heller Streifen stehen, zum Beispiel bei Lenovo. Das Dashboard nutzt den Platz jetzt mit.
+- Gibt das Tablet den Streifen nicht frei, bekommt er die Hintergrundfarbe des Dashboards und fällt nicht mehr auf. Im Ruhemodus ist er schwarz.
+
 ## 0.77.0
 
 - **Vollbild auch in Chrome.** Läuft das Dashboard im Browser, verschwindet jetzt auch die Leiste mit Uhrzeit und Akku. Dafür genügt eine Berührung irgendwo auf dem Dashboard. Nach dem Neuladen der Seite ist wieder eine Berührung nötig, das verlangt der Browser.
