@@ -10,6 +10,7 @@ import { fensterCard, hinweiseCard } from './planen.js';
 import { customPages } from './eigene.js';
 import { alarmBadge } from './alarm.js';
 import { wetterCard } from './wetter.js';
+import { haMenuBtn } from './vollbild.js';
 
 // Startseite: Personen, Räume, Energiefluss, Preis, Status, Termine, Standorte.
 // Daten aus S.home (Server), solange es die noch nicht gibt, Beispieldaten (DEMO_HOME).
@@ -230,11 +231,11 @@ export const troubles = (U) => (U?.S?.conns || []).filter((c) => c.s !== 'ok' ||
 function raeume(S, D, U, ctx) {
   const bar = roomBar(D, null, ctx);
   if (!U?.noMenu) return bar;
-  // Ohne Hauptmenü stehen hier fest am Rand: zurück zu Home Assistant, Störungen und die Einstellungen
+  // Ohne Hauptmenü stehen hier fest am Rand: Menü von Home Assistant, zurück dorthin, Störungen und die Einstellungen
   const b = (href, label, icon, extra = '') => `<a class="nav3d st-side" href="${esc(href)}" aria-label="${label}" title="${label}"${extra}>${icon}</a>`;
   const back = S.system?.back_url;
   const bad = troubles(U);
-  return `<div class="st-top">${back ? b(back, 'Zurück zum Home-Assistant-Dashboard', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>', ' target="_top"') : ''}${bar}${bad.length ? `<span class="pill st-bad" role="status">Gestört: ${esc(bad.join(', '))}</span>` : ''}${b('#/einstellungen', 'Einstellungen', ico('gear', 20))}</div>`;
+  return `<div class="st-top">${haMenuBtn('st-side')}${back ? b(back, 'Zurück zum Home-Assistant-Dashboard', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>', ' target="_top"') : ''}${bar}${bad.length ? `<span class="pill st-bad" role="status">Gestört: ${esc(bad.join(', '))}</span>` : ''}${b('#/einstellungen', 'Einstellungen', ico('gear', 20))}</div>`;
 }
 
 function fluss(S, ctx) {

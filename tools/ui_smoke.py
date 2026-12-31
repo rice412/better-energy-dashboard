@@ -353,6 +353,40 @@ async def run() -> None:
         check(rang, "Klingel öffnet das Kamera-Popup")
         await pg.close()
 
+        # --- Eingebettet in Home Assistant: Vollbild und Menüsymbol ---
+        print("Vollbild", flush=True)
+        ha = await browser.new_page(viewport={"width": 1280, "height": 800}, has_touch=True, is_mobile=True, reduced_motion="reduce")
+        watch(ha)
+        # Nachbau der umgebenden Seite: merkt sich die Nachrichten und antwortet wie Home Assistant
+        await ha.route("**/rahmen", lambda r: r.fulfill(content_type="text/html", body="""<body style="margin:0"><script>
+            window.msgs = []; addEventListener('message', (e) => { msgs.push(e.data.type.split('/')[1] + (e.data.kioskMode ? ':kiosk' : ''));
+            if (e.data.type.endsWith('/subscribe-properties')) e.source.postMessage({ type: 'home-assistant/properties' }, '*'); });
+            </script><iframe src="./" style="border:0;width:1280px;height:800px"></iframe></body>"""))
+        await ha.goto(BASE + "rahmen")
+        fr = ha.frame_locator("iframe")
+        last = "window.msgs[window.msgs.length - 1]"
+        await fr.locator(".st-top [data-hamenu]").click(timeout=15000)
+        await asyncio.sleep(0.4)      # Nachrichten zwischen Fenstern kommen verzögert an
+        check(await ha.evaluate("window.msgs[0]") == "subscribe-properties:kiosk", "Vollbild: auf dem Tablet von selbst an")
+        check(await ha.evaluate(last) == "toggle-menu", "Vollbild: Menüsymbol öffnet die Seitenleiste")
+        await fr.locator(".st-top a[href='#/einstellungen']").click()
+        await asyncio.sleep(0.4)
+        check(await fr.locator("#top [data-hamenu]").count() == 1, "Vollbild: Menüsymbol auf den anderen Seiten")
+        await fr.locator("[data-act='settab:geraet']").click()
+        await fr.locator("[data-devt='full']").click()
+        await asyncio.sleep(0.4)
+        check(await ha.evaluate(last) == "unsubscribe-properties", "Vollbild: ausschalten")
+        check(await fr.locator("[data-hamenu]").count() == 0, "Vollbild aus: kein Menüsymbol")
+        await fr.locator("[data-devt='full']").click()
+        await asyncio.sleep(0.4)
+        check(await ha.evaluate(last) == "subscribe-properties:kiosk", "Vollbild: wieder einschalten")
+        if os.environ.get("BED_SHOT"):
+            await ha.screenshot(path=os.environ["BED_SHOT"] + "-einst.png")
+            await fr.locator("#top a[href='#/start']").click()
+            await asyncio.sleep(1)
+            await ha.screenshot(path=os.environ["BED_SHOT"] + "-start.png")
+        await ha.close()
+
         # --- Smartphone ---
         print("Smartphone", flush=True)
         ph = await browser.new_page(viewport={"width": 390, "height": 780}, has_touch=True, reduced_motion="reduce")

@@ -1,5 +1,5 @@
 // Einstellungen, die nur für dieses Gerät gelten (Wandtablet, PC, Handy): gespeichert im Browser, nicht in settings.yaml.
-// Standardwerte hängen davon ab, ob es ein Touch-Tablet ist: dort Ruhemodus und Wachhalten an, am PC aus.
+// Standardwerte hängen davon ab, ob es ein Touch-Tablet ist: dort Ruhemodus, Wachhalten und Vollbild an, am PC aus.
 import { isPhone } from './layout.js';
 
 const KEY = 'bed.device';
@@ -7,7 +7,7 @@ const touchTablet = () => !isPhone() && window.matchMedia?.('(pointer: coarse)')
 
 export function defaults() {
   const t = !!touchTablet();
-  return { home: t ? 2 : 0, idle: t ? 3 : 0, nightFrom: '22:00', nightTo: '06:00', wake: t, bell: true, bellClose: 60, swipe: true, menu: false };
+  return { home: t ? 2 : 0, idle: t ? 3 : 0, nightFrom: '22:00', nightTo: '06:00', wake: t, bell: true, bellClose: 60, swipe: true, menu: false, full: t };
 }
 
 export function devicePrefs() {
