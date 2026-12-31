@@ -915,6 +915,11 @@ span + .hlp { margin-left: 0; }
 .wx-t > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wx-row { display: flex; gap: 6px; }
 .wx-d { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 2px; border-radius: 10px; background: var(--tile); }
+.wx-pr { flex: none; margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; }
+.wx-pr .k, .wx-tr { display: inline-flex; align-items: center; gap: 4px; }
+.wx-pn { display: flex; align-items: center; gap: 14px; }
+.wx-pn > b { font-size: 30px; line-height: 1.1; white-space: nowrap; }
+.wx-pn small { font-size: 14px; color: var(--mute); }
 .wx-empty { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px; }
 .wx-h { display: flex; align-items: center; gap: 12px; flex: none; }
 .wx-lg { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--soft); }

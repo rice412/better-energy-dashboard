@@ -246,6 +246,7 @@ async def run() -> None:
         await page_ok(pg, errs, "#/kalender", "[data-egrid='kalender']", "Kalender")
         await page_ok(pg, errs, "#/wetter", "[data-egrid='wetter'] .wx-day", "Wetter")
         check(await pg.locator(".wx-q").count() == 2, "Wetter: zwei Quellen, derselbe Dienst zählt einmal")
+        check("hPa" in await pg.inner_text("[data-card='druck']") and await pg.locator("[data-card='druck'] polyline").count() == 2, "Wetter: Luftdruck mit Verlauf und Vorhersage")
         check(await pg.locator(".wx-day").count() == 7, "Wetter: sieben Tage")
         await pg.select_option("[data-wxsensor]", "sensor.garten_temperatur")
         await asyncio.sleep(3)

@@ -46,7 +46,7 @@ ONLINE_URL = "https://api.open-meteo.com/v1/forecast"
 # Kennung: (Name, Modell bei Open-Meteo)
 ONLINE = {"om_icon": ("ICON (Deutschland, fein)", "dwd_icon_seamless"), "om_ecmwf": ("ECMWF (Europa)", "ecmwf_ifs"),
           "om_mf": ("Météo-France", "meteofrance_seamless")}
-ONLINE_VARS = "temperature_2m,precipitation,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m"
+ONLINE_VARS = "temperature_2m,precipitation,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m,pressure_msl"
 
 WET = ("lightning-rainy", "lightning", "hail", "pouring", "snowy", "snowy-rainy", "rainy")     # nach Schwere
 DRY = ("fog", "cloudy", "partlycloudy", "sunny")
@@ -74,20 +74,21 @@ def _hour(iso: Any) -> int | None:
 
 
 def from_ha(rows: list, attrs: dict) -> dict[int, dict]:
-    """Antwort von weather.get_forecasts: {Stundenbeginn: {t, mm, p, w, g, c}} in °C, mm und km/h."""
+    """Antwort von weather.get_forecasts: {Stundenbeginn: {t, mm, p, w, g, c, hp}} in °C, mm, km/h und hPa."""
     fahrenheit = attrs.get("temperature_unit") == "°F"
     wind = {"m/s": 3.6, "mph": 1.609, "kn": 1.852}.get(attrs.get("wind_speed_unit"), 1.0)
     rain = 25.4 if attrs.get("precipitation_unit") == "in" else 1.0
+    press = {"inHg": 33.864, "mmHg": 1.3332, "psi": 68.948, "kPa": 10.0}.get(attrs.get("pressure_unit"), 1.0)
     out: dict[int, dict] = {}
     for r in rows or []:
         t = _hour(r.get("datetime")) if isinstance(r, dict) else None
         temp = _f(r.get("temperature")) if t is not None else None
         if temp is None:
             continue
-        mm, w, g = _f(r.get("precipitation")), _f(r.get("wind_speed")), _f(r.get("wind_gust_speed"))
+        mm, w, g, hp = (_f(r.get(k)) for k in ("precipitation", "wind_speed", "wind_gust_speed", "pressure"))
         out[t] = {"t": (temp - 32) / 1.8 if fahrenheit else temp, "mm": None if mm is None else mm * rain,
                   "p": _f(r.get("precipitation_probability")), "w": None if w is None else w * wind,
-                  "g": None if g is None else g * wind, "c": r.get("condition")}
+                  "g": None if g is None else g * wind, "c": r.get("condition"), "hp": None if hp is None else hp * press}
     return out
 
 
@@ -113,12 +114,12 @@ def from_online(j: dict) -> dict[int, dict]:
         v = h.get(name) or []
         return [_f(x) for x in v] + [None] * (len(times) + 1 - len(v))
 
-    temp, mm, p, code, w, g = (col(n) for n in ONLINE_VARS.split(","))
+    temp, mm, p, code, w, g, hp = (col(n) for n in ONLINE_VARS.split(","))
     out: dict[int, dict] = {}
     for i, t in enumerate(times):
         if temp[i] is not None and isinstance(t, (int, float)):
             # Regen und Böen gelten bei Open-Meteo für die Stunde davor, bei Home Assistant für die Stunde danach
-            out[int(t // HOUR * HOUR)] = {"t": temp[i], "mm": mm[i + 1], "p": p[i + 1], "w": w[i], "g": g[i + 1], "c": _code(code[i])}
+            out[int(t // HOUR * HOUR)] = {"t": temp[i], "mm": mm[i + 1], "p": p[i + 1], "w": w[i], "g": g[i + 1], "c": _code(code[i]), "hp": hp[i]}
     return out
 
 
@@ -233,7 +234,7 @@ def blend(src: dict[str, dict[int, dict]], learned: dict, tz, now: float, measur
         else:
             cond = _vote(names, DRY) or "cloudy"
         out[t] = {"t": sum(v * w for v, w in temps) / sum(w for _, w in temps), "lo": min(v for v, _ in temps), "hi": max(v for v, _ in temps),
-                  "mm": mm, "p": p, "w": _mean([r["w"] for _, r in rows]), "g": _mean([r["g"] for _, r in rows]), "c": cond, "n": len(rows)}
+                  "mm": mm, "p": p, "w": _mean([r["w"] for _, r in rows]), "g": _mean([r["g"] for _, r in rows]), "hp": _mean([r.get("hp") for _, r in rows]), "c": cond, "n": len(rows)}
     # Die nächsten Stunden schließen an den Wert an, den der Sensor gerade misst
     if measured is not None and out and min(out) <= cur + HOUR:
         first = min(out)      # manche Quellen beginnen erst mit der nächsten vollen Stunde
@@ -244,6 +245,32 @@ def blend(src: dict[str, dict[int, dict]], learned: dict, tz, now: float, measur
             f = d * math.exp(-max(0.0, (t - now) / HOUR) / NOW_TAU)
             r["t"], r["lo"], r["hi"] = r["t"] + f, r["lo"] + f, r["hi"] + f
     return out
+
+
+def pressure(mix: dict[int, dict], obs: dict[int, float], now: float) -> dict | None:
+    """Luftdruck jetzt, Verlauf der letzten 24 Stunden und Tendenz in hPa je 3 Stunden.
+
+    Ein Sensor am Haus misst je nach Höhenlage weniger als die Vorhersage, die auf Meereshöhe rechnet. Der Verlauf wird
+    deshalb an die Vorhersage angeschlossen: Es zählt, ob der Druck steigt oder fällt.
+    """
+    ahead = [(t, r["hp"]) for t, r in sorted(mix.items()) if r.get("hp") is not None]
+    if not ahead:
+        return None
+    first, cur = ahead[0]
+    past = [(t, v) for t, v in sorted(obs.items()) if first - 86400 <= t < first]
+    # Ein Stundenmittel gilt für die Mitte der Stunde
+    past = [(t + HOUR // 2, v) for t, v in past]
+    hist: list = []
+    if past and first - past[-1][0] <= 3 * HOUR:
+        off = cur - past[-1][1]
+        hist = [[t * 1000, round(v + off, 1)] for t, v in past]
+    old = min(past, key=lambda x: abs(x[0] - (past[-1][0] - 3 * HOUR))) if hist else None
+    d3 = round(past[-1][1] - old[1], 1) if old and 2.5 * HOUR <= past[-1][0] - old[0] <= 3.5 * HOUR else None
+
+    def later(h: int) -> float | None:
+        v = next((v for t, v in ahead if t == first + h * HOUR), None)
+        return None if v is None else round(v - cur, 1)
+    return {"now": round(cur, 1), "d3": d3, "n3": later(3), "n24": later(24), "hist": hist}
 
 
 def night(states: dict, tz):
@@ -335,6 +362,18 @@ class Weather:
                 out.append({"id": eid, "name": name})
         return sorted(out, key=lambda x: x["name"].lower())[:40]
 
+    def barometer(self, cfg: dict) -> str:
+        """Sensor für den Verlauf des Luftdrucks: der eingestellte, sonst der erste mit Langzeitstatistik in hPa."""
+        eid = next((i for i in _ids(cfg["entities"].get("weather_pressure")) if i.startswith("sensor.")), "")
+        if eid:
+            return eid
+        for e, st in sorted(self.ha.states.items()):
+            a = st.get("attributes") or {}
+            if e.startswith("sensor.") and a.get("device_class") in ("pressure", "atmospheric_pressure") and a.get("state_class") == "measurement" \
+                    and a.get("unit_of_measurement") in ("hPa", "mbar") and 850 < (_f(st.get("state")) or 0) < 1100:
+                return e
+        return ""
+
     def apply(self, data: dict, cfg: dict) -> None:
         """Vorhersage in den Stand für die Oberfläche setzen."""
         if not self.result and not pick(self.ha.states) and not cfg["weather"]["online"]:
@@ -384,10 +423,10 @@ class Weather:
         bad = [n for k, n in names.items() if k not in src]
         return names, src, bad
 
-    async def _measured(self, eid: str, now: float) -> dict[int, float]:
+    async def _measured(self, eid: str, now: float, days: float = LEARN_DAYS) -> dict[int, float]:
         if not eid:
             return {}
-        raw = await self.ha.command({"type": "recorder/statistics_during_period", "start_time": datetime.fromtimestamp(now - LEARN_DAYS * 86400).astimezone().isoformat(),
+        raw = await self.ha.command({"type": "recorder/statistics_during_period", "start_time": datetime.fromtimestamp(now - days * 86400).astimezone().isoformat(),
                                      "end_time": datetime.fromtimestamp(now).astimezone().isoformat(), "statistic_ids": [eid], "period": "hour", "types": ["mean"]}, timeout=60) or {}
         out = {}
         for r in raw.get(eid) or []:
@@ -425,6 +464,12 @@ class Weather:
         except Exception as exc:  # noqa: BLE001 - ohne Messwerte sind alle Quellen gleich gut
             log.warning("Außentemperatur nicht lesbar: %s", exc)
             obs = {}
+        baro = self.barometer(cfg)
+        try:
+            hpa = await self._measured(baro, now, 1.5)
+        except Exception as exc:  # noqa: BLE001 - dann eben ohne Verlauf
+            log.warning("Luftdruck nicht lesbar: %s", exc)
+            hpa = {}
         measured = _f((self.ha.states.get(eid) or {}).get("state"))
         learned = await asyncio.to_thread(learn, self.fc, obs, tz, now)
         mix = blend(src, learned, tz, now, measured)
@@ -439,11 +484,11 @@ class Weather:
             return "clear-night" if c == "sunny" and dark(t) else c
 
         r1 = lambda v: None if v is None else round(v, 1)  # noqa: E731
-        hours = [{"t": t * 1000, "temp": r1(r["t"]), "lo": r1(r["lo"]), "hi": r1(r["hi"]), "mm": round(r["mm"], 2), "p": round(r["p"]), "w": r1(r["w"]), "g": r1(r["g"]),
+        hours = [{"t": t * 1000, "temp": r1(r["t"]), "lo": r1(r["lo"]), "hi": r1(r["hi"]), "mm": round(r["mm"], 2), "p": round(r["p"]), "w": r1(r["w"]), "g": r1(r["g"]), "hp": r1(r["hp"]),
                   "c": cond(t, r["c"])} for t, r in sorted(mix.items())][:48]
         self.result = {
             "now": {"temp": r1(measured if measured is not None else hours[0]["temp"]), "measured": measured is not None, **{k: hours[0][k] for k in ("c", "p", "mm", "w", "g")}},
-            "hours": hours, "days": days(mix, obs, tz, now),
+            "press": pressure(mix, hpa, now), "hours": hours, "days": days(mix, obs, tz, now),
             "sources": [{"name": n, "ok": k in src, "share": round(100 * inv[k] / sum(inv.values())) if k in src else None, "mae": (sc.get(k) or {}).get("mae")} for k, n in names.items()],
             "mix": (sc.get(MIX) or {}).get("mae"), "learn_h": compared, "check_h": (sc.get(MIX) or {}).get("n", 0)}
         self.at = now

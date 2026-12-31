@@ -6,6 +6,7 @@ import { esc } from './util.js';
 export const HELP = {
   // Wetter
   'wx-quellen': ['Die Vorhersage mischt mehrere Wetterdienste. Wer an deinem Außensensor öfter richtig lag, bekommt mehr Gewicht. Die Abweichung sagt, um wie viel Grad eine Quelle einen Tag vorher im Schnitt danebenlag. Bei Regen und Wind zählen alle gleich.', null],
+  'wx-druck': ['Der Luftdruck auf Meereshöhe. Die durchgezogene Linie ist der Verlauf bis jetzt, die gestrichelte die Vorhersage. Wichtiger als der Wert ist, ob er steigt oder fällt: Unter 1 hPa in 3 Stunden gilt er als gleichbleibend, ab 3 hPa ändert er sich stark.', null],
   'wx-online': ['Nimmt drei weitere Wettermodelle aus dem Internet dazu: ICON, ECMWF und Météo-France, über den Dienst Open-Meteo. Dafür geht der ungefähre Standort deines Zuhauses dorthin, auf etwa einen Kilometer gerundet.', 'an, wenn dich das nicht stört'],
   'wx-sensor': ['An diesem Sensor prüft die App, welche Quelle recht hatte. Er sollte im Schatten hängen, sonst lernt sie eine zu hohe Temperatur.', 'ein Sensor draußen im Schatten'],
   // Batterie

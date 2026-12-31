@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.71.0
+
+- Neu: **Luftdruck in der Wettervorhersage.** Auf der Wetterseite gibt es eine eigene Karte mit dem aktuellen Wert, dem Verlauf der letzten 24 Stunden und der Vorhersage für die nächsten zwei Tage. Dazu steht, ob der Druck steigt, fällt oder gleich bleibt.
+- Die Wetterkarte auf der Startseite zeigt Luftdruck und Tendenz rechts oben. Ist sie schmal, steht beides unter dem Wetter anstelle des Satzes zum Regen.
+- Der Verlauf kommt von einem Luftdrucksensor in Home Assistant, den die App selbst findet. Ohne Sensor siehst du nur die Vorhersage.
+
 ## 0.70.0
 
 - Neu: **Wettervorhersage aus mehreren Quellen.** Die App nimmt alle Wetterdienste aus Home Assistant und mischt daraus eine Vorhersage für die nächsten 48 Stunden und 7 Tage. Du findest sie über „Wetter“ in der Raumleiste. Für die Startseite gibt es eine kleine Karte unter Bearbeiten → „+ Karte“.
