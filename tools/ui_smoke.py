@@ -106,6 +106,18 @@ async def run() -> None:
                 break
             await asyncio.sleep(0.25)
         await page_ok(pg, errs, "#/start", "[data-egrid='start'] [data-rowbar]", "Start")
+        # Eine Karte mit allen Standorten; wer am selben Ort ist, bekommt trotzdem einen eigenen sichtbaren Punkt
+        spread = """(sel) => { const r = [...document.querySelectorAll(sel + ' .st-pin')].map((e) => e.getBoundingClientRect());
+          return r.length === 3 && r.every((a, i) => r.every((b, j) => i === j || Math.hypot(a.x - b.x, a.y - b.y) > a.width * 0.9)); }"""
+        check(await pg.evaluate(spread, ".st-mapmini"), "Startkarte: drei Punkte nebeneinander")
+        await pg.click(".st-map .st-maplink")
+        await pg.wait_for_selector("[data-map='full'] .st-pin")
+        await asyncio.sleep(0.8)
+        check(pg.url.endswith("#/karte/alle") and await pg.evaluate(spread, "[data-map='full']"), "Große Karte zeigt alle")
+        await pg.click(".st-kc >> text=Jonas")
+        await asyncio.sleep(0.8)
+        check(await pg.locator(".st-pin.big").count() == 1, "Große Karte: einzelne Person gewählt")
+        await page_ok(pg, errs, "#/start", ".st-mapmini .st-pin", "Start nach Karte")
         for tab, sel in (("jetzt", "[data-egrid='uebersicht']"), ("planen", "[data-egrid='e-plan'] .pl-card"), ("batterie", "[data-card='fahrplan'] .bt-b"), ("laden", "[data-card='liste'] tbody tr"), ("statistik", "[data-egrid='e-stat']"), ("steuerung", "[data-card='schritte'] .bt-b")):
             await page_ok(pg, errs, "#/uebersicht", "[data-act='etab:jetzt']", f"Energie {tab}")
             await pg.click(f"[data-act='etab:{tab}']")

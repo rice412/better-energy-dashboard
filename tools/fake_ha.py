@@ -342,6 +342,7 @@ for _s in (
     _st("binary_sensor.fake_schule_neu", "on", friendly_name="Schule Änderung offen"),
     _st("person.anna", "home", friendly_name="Anna", latitude=53.8921, longitude=11.4647),
     _st("person.jonas", "not_home", friendly_name="Jonas", latitude=53.8996, longitude=11.4572),
+    _st("person.mia", "home", friendly_name="Mia", latitude=53.8921, longitude=11.4647),   # am selben Ort wie Anna
 ):
     STATES[_s["entity_id"]] = _s
 # Automationen mit Raum (erfundene Namen); eine ohne Raum erscheint nirgends

@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.69.0
+
+- Die Startseite zeigt die Standorte jetzt auf **einer gemeinsamen Karte** statt auf einer Karte je Person. Der Ausschnitt passt sich an, sodass immer alle zu sehen sind. Sind mehrere am selben Ort, stehen ihre Punkte nebeneinander.
+- Ein Tipp darauf öffnet die große Karte mit allen Personen. Oben wählst du eine einzelne Person oder wieder „Alle“.
+- Eine eigene Anordnung bleibt erhalten: Die neue Karte steht an der Stelle der ersten. Den Platz der anderen beiden bekommen die Karten direkt darunter oder darüber, wenn sie gleich breit sind.
+
 ## 0.68.0
 
 - Neu: **Zurück zur Startseite.** Wird das Display eine Weile nicht berührt, wechselt es von allein auf die Startseite. Am Tablet sind 2 Minuten voreingestellt, an Handy und PC ist es aus. Einstellen kannst du das unter Einstellungen → Dieses Gerät, für jedes Gerät getrennt.
