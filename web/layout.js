@@ -104,10 +104,8 @@ const COARSE_LAYOUT = {
       { id: 'vertretung', x: 1, y: 4, w: 7, h: 3 },
       { id: 'fluss', x: 8, y: 2, w: 5, h: 3 },
       { id: 'preis', x: 8, y: 5, w: 5, h: 2 },
-      { id: 'karte-1', x: 1, y: 7, w: 3, h: 2 },
-      { id: 'karte-2', x: 4, y: 7, w: 3, h: 2 },
-      { id: 'karte-3', x: 7, y: 7, w: 3, h: 2 },
-      { id: 'kalender', x: 10, y: 7, w: 3, h: 2 },
+      { id: 'karte', x: 1, y: 7, w: 5, h: 2 },
+      { id: 'kalender', x: 6, y: 7, w: 7, h: 2 },
     ],
     uebersicht: [
       { id: 'kpi-netz', x: 1, y: 1, w: 3, h: 1 },
@@ -217,9 +215,7 @@ const COARSE_LAYOUT = {
       { id: 'kalender', x: 1, y: 13, w: 4, h: 3 },
       { id: 'fluss', x: 1, y: 16, w: 4, h: 4 },
       { id: 'preis', x: 1, y: 20, w: 4, h: 3 },
-      { id: 'karte-1', x: 1, y: 23, w: 4, h: 3 },
-      { id: 'karte-2', x: 1, y: 26, w: 4, h: 3 },
-      { id: 'karte-3', x: 1, y: 29, w: 4, h: 3 },
+      { id: 'karte', x: 1, y: 23, w: 4, h: 3 },
     ],
     uebersicht: [
       { id: 'kpi-pv', x: 1, y: 1, w: 2, h: 1 },
@@ -426,7 +422,7 @@ export const hasCustom = (profile, page) => { const o = custom?.[profile]?.[page
 
 /** Seiten und Karten für den Editor. Muss zu app/settings.py (LAYOUT_PAGES) passen. */
 export const LAYOUT_PAGES = [
-  ['start', 'Start', { personen: 'Personen', vertretung: 'Vertretungsplan', uhr: 'Uhr und Spritpreise', raeume: 'Räume', fluss: 'Energiefluss', status: 'Status', preis: 'Strompreis', kalender: 'Termine', 'karte-1': 'Karte 1', 'karte-2': 'Karte 2', 'karte-3': 'Karte 3', hinweise: 'Hinweise', fenster: 'Günstige Zeitfenster' }],
+  ['start', 'Start', { personen: 'Personen', vertretung: 'Vertretungsplan', uhr: 'Uhr und Spritpreise', raeume: 'Räume', fluss: 'Energiefluss', status: 'Status', preis: 'Strompreis', kalender: 'Termine', karte: 'Standorte', hinweise: 'Hinweise', fenster: 'Günstige Zeitfenster' }],
   ['uebersicht', 'Energie', { 'kpi-netz': 'Netz', 'kpi-haus': 'Haus', 'kpi-pv': 'Solar', 'kpi-kosten': 'Kosten', fluss: 'Energiefluss', preis: 'Strompreis' }],
   // Muss zu web/ruhe.js (RUHE_ITEMS) passen
   ['ruhe', 'Ruhemodus', { uhr: 'Uhrzeit', datum: 'Datum', preis: 'Strompreis', haus: 'Hausverbrauch', solar: 'Solarleistung', batterie: 'Hausbatterie', netz: 'Netz', kosten: 'Kosten heute', aussen: 'Außentemperatur', auto: 'Auto', termin: 'Nächster Termin', preisband: 'Strompreis nächste Stunden' }],

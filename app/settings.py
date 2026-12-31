@@ -308,7 +308,7 @@ def _merge(base: dict, patch: dict) -> dict:
 
 # Karten je Seite und Zeilen (Tablet) der Seite. Muss zu web/layout.js passen.
 LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
-    "start": (8, ("personen", "vertretung", "uhr", "raeume", "fluss", "status", "preis", "kalender", "karte-1", "karte-2", "karte-3", "hinweise", "fenster")),
+    "start": (8, ("personen", "vertretung", "uhr", "raeume", "fluss", "status", "preis", "kalender", "karte", "hinweise", "fenster")),
     "uebersicht": (8, ("kpi-netz", "kpi-haus", "kpi-pv", "kpi-kosten", "fluss", "preis")),
     "e-plan": (8, ("fenster", "hinweise")),
     "e-batterie": (8, ("fahrplan", "ersparnis", "verbrauch")),
@@ -564,6 +564,33 @@ LAYOUT_COLS = {"tablet": 12 * LAYOUT_SUB, "phone": 4 * LAYOUT_SUB}
 LAYOUT_PHONE_ROWS = 60 * LAYOUT_SUB
 
 
+def _one_map(cards: Any) -> Any:
+    """Bis 0.68 hatte jede Person eine eigene Karte (karte-1 bis -3), jetzt gibt es eine gemeinsame.
+
+    Sie kommt an die Stelle der ersten. Den Platz der übrigen bekommt die Karte direkt darunter oder darüber,
+    wenn sie gleich breit ist, sonst bleibt er frei. Greift auch beim Einspielen einer älteren Sicherung.
+    """
+    old = ("karte-1", "karte-2", "karte-3")
+    if not isinstance(cards, list) or not all(isinstance(c, dict) and set(c) == {"id", "x", "y", "w", "h"} for c in cards) \
+            or not all(isinstance(c[k], int) for c in cards for k in ("x", "y", "w", "h")):
+        return cards
+    gone = sorted((c for c in cards if c["id"] in old), key=lambda c: c["id"])
+    if not gone:
+        return cards
+    out = [dict(c) for c in cards if c["id"] not in old]
+    if not any(c["id"] == "karte" for c in out):
+        out.append(dict(gone.pop(0), id="karte"))
+    for g in gone:
+        near = [c for c in out if c["id"] != "karte" and c["x"] == g["x"] and c["w"] == g["w"]]
+        below = next((c for c in near if c["y"] == g["y"] + g["h"]), None)
+        above = next((c for c in near if c["y"] + c["h"] == g["y"]), None)
+        if below:
+            below["y"] = g["y"]
+        if below or above:
+            (below or above)["h"] += g["h"]
+    return out
+
+
 def _layout(val: Any) -> dict:
     """Prüft display.layout: Seiten, Karten-IDs, ganze Zahlen im Raster, keine Überlappung."""
     if not isinstance(val, dict):
@@ -584,6 +611,8 @@ def _layout(val: Any) -> dict:
                 rows_t, ids = 8, ()                               # eigene Ansicht: nur eigene Karten
             else:
                 raise ValueError(f"layout: unbekannte Seite {str(page)[:30]}")
+            if page == "start":
+                cards = _one_map(cards)
             if not isinstance(cards, list) or len(cards) > len(ids) + CUSTOM_PER_PAGE:
                 raise ValueError(f"layout.{page}: Liste von Karten erwartet")
             cols = LAYOUT_COLS[profile]

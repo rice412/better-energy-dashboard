@@ -245,28 +245,29 @@ function status(D, ctx = {}) {
   return card('st-status', tiles.join('').replaceAll(';flex:1 1 0;height:100%', ''));
 }
 
-/** Kleine Karte der Person. Ein Klick öffnet die Vollbildkarte. */
-function karte(D, idx) {
-  const p = D.persons[idx];
-  if (!p) return '';
+/** Kleine Karte mit allen Personen. Ein Klick öffnet die Vollbildkarte. */
+function karte(D) {
+  if (!D.persons.length) return '';
+  const who = D.persons.map((p) => `<span class="st-mw" style="--c:${esc(p.color)}"><b><i class="st-kd"></i><span>${esc(String(p.name).split(' ')[0])}</span></b><span class="k">${esc(p.state)}</span></span>`).join('');
   return card('st-map',
-    `<div class="st-mapbox st-mapmini" data-keep data-map="mini:${esc(p.id)}"></div>
-<a class="st-maplink" href="#/karte/${esc(p.id)}" aria-label="Karte von ${esc(p.name)} vergrößern"></a>
-<span class="st-maplbl"><b>${esc(p.name)}</b><span class="k">${ico('pin', 11)} ${esc(p.state)}${p.home || !p.place || p.place === p.state ? '' : ` · ${esc(p.place)}`}</span></span>`,
+    `<div class="st-mapbox st-mapmini" data-keep data-map="mini"></div>
+<a class="st-maplink" href="#/karte/alle" aria-label="Karte mit allen Standorten vergrößern"></a>
+<div class="st-maplbl">${who}</div>`,
     'position:relative;overflow:hidden;padding:0');
 }
 
 /** Vollbildkarte: verschieben und zoomen mit Finger, Maus oder den Knöpfen. */
 export function kartePageHtml(id, S) {
   const D = homeData(S);
-  const cur = D.persons.find((x) => x.id === id) || D.persons[0];
-  const chips = D.persons.map((q) => `<a class="nav3d st-kc" href="#/karte/${esc(q.id)}" aria-current="${q.id === cur.id ? 'page' : 'false'}" style="--c:${esc(q.color)}"><i class="st-kd"></i>${esc(q.name)}<span class="st-ks">${esc(q.state)}</span></a>`).join('');
+  const cur = D.persons.find((x) => x.id === id) || { id: 'alle' };
+  const all = `<a class="nav3d st-kc" href="#/karte/alle" aria-current="${cur.id === 'alle' ? 'page' : 'false'}">Alle</a>`;
+  const chips = all + D.persons.map((q) => `<a class="nav3d st-kc" href="#/karte/${esc(q.id)}" aria-current="${q.id === cur.id ? 'page' : 'false'}" style="--c:${esc(q.color)}"><i class="st-kd"></i>${esc(q.name)}<span class="st-ks">${esc(q.state)}</span></a>`).join('');
   const btn = (act, label, svg) => `<button class="nav3d" data-act="map:${act}" aria-label="${label}">${svg}</button>`;
   const sv = (d) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   return `<main class="st-kmain"><div class="st-fullmap" data-keep data-map="full" data-focus="${esc(cur.id)}"></div>
 <div class="st-kui"><a class="nav3d st-kback" href="#/start"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</a>
 <div class="st-kchips">${chips}</div>
-<div class="st-kzoom">${btn('in', 'Vergrößern', sv('M12 5v14M5 12h14'))}${btn('out', 'Verkleinern', sv('M5 12h14'))}${btn('home', 'Auf Person zentrieren', sv('M12 3v3M12 18v3M3 12h3M18 12h3M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'))}${btn('all', 'Alle zeigen', sv('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'))}</div></div></main>`;
+<div class="st-kzoom">${btn('in', 'Vergrößern', sv('M12 5v14M5 12h14'))}${btn('out', 'Verkleinern', sv('M5 12h14'))}${btn('home', 'Zentrieren', sv('M12 3v3M12 18v3M3 12h3M18 12h3M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'))}${btn('all', 'Alle zeigen', sv('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'))}</div></div></main>`;
 }
 
 const CARDS = {
@@ -281,9 +282,7 @@ const CARDS = {
   // Aus Energie · Planen, auf der Startseite über „+ Karte“ zuschaltbar
   hinweise: (S, D, H, U, ctx) => hinweiseCard(S, ctx),
   fenster: (S, D, H, U, ctx) => fensterCard(S, ctx),
-  'karte-1': (S, D) => karte(D, 0),
-  'karte-2': (S, D) => karte(D, 1),
-  'karte-3': (S, D) => karte(D, 2),
+  karte: (S, D) => karte(D),
 };
 
 export function startHtml(S, H, U, profile = 'tablet') {

@@ -2347,3 +2347,17 @@ console.log(JSON.stringify({
     assert "Sofort laden" in r["sofort"] and "Nicht laden" in r["aus"] and "01:00–03:00" in r["wartet"] and "80 %" in r["voll"]
     assert r["wasser"] == "Das Wasser wird gerade geheizt bis 55 °C, weil es kühler ist als die gewünschten 50 °C."
     assert "Pause" in r["pause"] and "ausgeschaltet" in r["kalt"]
+
+
+def test_one_map_replaces_person_maps():
+    from app.settings import _layout
+    c = lambda i, x, y, w, h: {"id": i, "x": x, "y": y, "w": w, "h": h}  # noqa: E731
+    old = [c("karte-1", 25, 7, 12, 8), c("karte-2", 37, 7, 12, 8), c("karte-3", 25, 15, 12, 8),
+           c("kalender", 37, 15, 12, 8), c("vertretung", 25, 23, 12, 10), c("hinweise", 37, 23, 12, 10)]
+    got = _layout({"tablet": {"start": old}})["tablet"]["start"]
+    by = {x["id"]: (x["x"], x["y"], x["w"], x["h"]) for x in got}
+    assert by == {"karte": (25, 7, 12, 8), "kalender": (37, 7, 12, 16), "vertretung": (25, 15, 12, 18), "hinweise": (37, 23, 12, 10)}
+    assert _layout({"tablet": {"start": got}})["tablet"]["start"] == got      # zweites Laden ändert nichts
+    # Ohne passenden Nachbarn bleibt der Platz frei, andere Karten bleiben unberührt
+    got = _layout({"tablet": {"start": [c("karte-2", 1, 1, 12, 8), c("karte-3", 13, 1, 12, 8), c("uhr", 1, 9, 24, 4)]}})["tablet"]["start"]
+    assert {x["id"]: x["w"] for x in got} == {"karte": 12, "uhr": 24}
