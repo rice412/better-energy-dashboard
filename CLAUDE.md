@@ -21,14 +21,15 @@ ohne Framework. Daten kommen über die WebSocket-Verbindung zu Home Assistant.
 
 | Bereich | Dateien |
 | --- | --- |
-| Startseite, Räume | `start.js`, `raum.js`, `geraete.js`, `sonne.js`, `homedemo.js` (Beispieldaten) |
+| Startseite, Räume | `start.js`, `raum.js`, `geraete.js`, `tor.js` (Garagentor), `homedemo.js` (Beispieldaten) |
 | Energie | `overview.js` (Reiter), `flow.js`, `planen.js`, `batterie.js`, `statistik.js`, `esteuer.js` (weitere Einstellungen) |
 | Auto | `auto.js` |
 | Wärmepumpe | `wp.js` (Reiter), `wwauto.js` (nach Strompreis), `wwmodi.js` |
 | Einfache Ansichten, Satz zur Lage, „?“-Texte | `einfach.js`, `lage.js`, `hilfe.js` |
 | Reglerzeile, Rückfragen, Absenden | `steuerung.js` |
+| Rollos nach Sonnenhöhe | `sonne.js`, `app/sun_blinds.py` |
 | Alarmanlage | `alarm.js`, `app/alarm.py`, `app/alarm_pin.py` |
-| Popups | `entity.js`, `licht.js`, `rollo.js`, `kameras.js`, `sensor.js`, `labels.js`, `tor.js` |
+| Popups | `entity.js`, `licht.js`, `rollo.js`, `kameras.js`, `sensor.js`, `labels.js` |
 | Einstellungen | `einstellungen.js` (Reiter), `wandtablet.js` + `device.js` (dieses Gerät, Ruhemodus), `preiseinstellungen.js`, `erinnerungen.js`, `sicherung.js` |
 | Anordnen, eigene Karten | `editmode.js`, `layouteditor.js`, `karteneditor.js`, `eigene.js` |
 | Strompreisdiagramme | `pricechart.js`, `preisopts.js` |
