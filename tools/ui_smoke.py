@@ -218,6 +218,23 @@ async def run() -> None:
         check(await pg.input_value("[data-hn='ride_temp']") == "5", "Hinweise: Temperatur gespeichert")
         await pg.click("[data-hns='price']")
         await asyncio.sleep(0.4)
+        # Ohne Hauptmenü: Energiefluss der Startseite führt zu den Seiten, „Start“ zurück
+        await page_ok(pg, errs, "#/start", "[data-card='fluss'] [data-fn='wp']", "Startseite ohne Menü")
+        check(await pg.locator("#top nav").count() == 0, "Startseite: kein Hauptmenü")
+        for fn, ziel in (("wp", "#/waermepumpe"), ("auto", "#/auto"), ("bat", "#/uebersicht"), ("haus", "#/uebersicht")):
+            await pg.locator(f"[data-card='fluss'] [data-fn='{fn}']").last.click()
+            await asyncio.sleep(0.5)
+            check(await pg.evaluate("location.hash") == ziel, f"Energiefluss {fn} öffnet {ziel}")
+            await pg.click("#top a[href='#/start']")
+            await asyncio.sleep(0.5)
+        await pg.click(".st-top a[href='#/einstellungen']")
+        await asyncio.sleep(0.4)
+        await pg.click("[data-act='settab:geraet']")
+        await asyncio.sleep(0.4)
+        for soll in (1, 0):
+            await pg.click("[data-devt='menu']")
+            await asyncio.sleep(0.4)
+            check(await pg.locator("#top nav").count() == soll, f"Hauptmenü {'ein' if soll else 'aus'}")
         await page_ok(pg, errs, "#/kameras", ".cam-pair", "Kameras")
         check(await pg.evaluate("fetch('api/state').then(r => r.json()).then(s => !!s.home.alarm)"), "Alarmanlage in den Daten")
         await page_ok(pg, errs, "#/alarm", "[data-card='melder'] .st-t", "Alarm")
