@@ -366,6 +366,7 @@ async def run() -> None:
         fr = ha.frame_locator("iframe")
         last = "window.msgs[window.msgs.length - 1]"
         await fr.locator(".st-top [data-hamenu]").click(timeout=15000)
+        await asyncio.sleep(0.4)      # Nachrichten zwischen Fenstern kommen verzögert an
         check(await ha.evaluate("window.msgs[0]") == "subscribe-properties:kiosk", "Vollbild: auf dem Tablet von selbst an")
         check(await ha.evaluate(last) == "toggle-menu", "Vollbild: Menüsymbol öffnet die Seitenleiste")
         await fr.locator(".st-top a[href='#/einstellungen']").click()
