@@ -15,7 +15,7 @@ const AUTO = [
   ['battery', 'Batterien schwach', 'in Meldern und Sensoren', 'battery_low', [5, 10, 15, 20, 25, 30], (v) => `ab ${v} %`],
   ['price', 'Strom wird teuer', 'mit Vorwarnung', 'price_h', [1, 2, 3, 4, 6], (v) => `${v} h vorher`],
   ['snow', 'Schnee auf den Modulen', 'jetzt oder demnächst'],
-  ['car', 'Auto nicht eingesteckt', 'vor einem günstigen Ladefenster'],
+  ['car', 'Auto laden', 'nicht eingesteckt oder Ladeziel zu niedrig'],
   ['fishing', 'Angelwetter', 'nach Luftdruck, für zwei Tage'],
   ['riding', 'Motorradwetter', 'Sonne und trocken', 'ride_temp', [0, 5, 8, 10, 12, 15, 18, 20], (v) => `ab ${v} °C`],
 ];

@@ -63,7 +63,7 @@ export function ruheCard(id, S, ctx) {
     case 'aussen': return value(ctx, line(THERMO, '#7CC4FF'), 1, 'Außen', S.heatpump?.outdoor_temp == null ? '–' : fmt(S.heatpump.outdoor_temp, 1), '°C');
     case 'auto': {
       const c = S.car || {};
-      const sub = [c.range_km != null ? `${fmt(c.range_km, 0)} km` : '', S.wallbox?.charging ? 'lädt' : S.wallbox?.plugged ? 'eingesteckt' : ''].filter(Boolean).join(' · ');
+      const sub = [c.range_km != null ? `${fmt(c.range_km, 0)} km` : '', S.wallbox?.charging ? 'lädt' : S.wallbox?.plugged ? 'eingesteckt' : c.charging ? 'lädt unterwegs' : ''].filter(Boolean).join(' · ');
       return value(ctx, flow('car'), 1.28, c.name || 'Auto', c.soc == null ? '–' : fmt(c.soc, 0), '%', '#2DD4BF', esc(sub));
     }
     case 'termin': {

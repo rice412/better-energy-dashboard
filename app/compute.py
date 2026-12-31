@@ -381,6 +381,8 @@ def build(states: dict, cfg: dict, connected: bool) -> dict:
 
     soc = number(states, e["battery_soc"])
     plugged = flag(states, e["wallbox_plugged"])
+    if plugged is None:      # Wallbox antwortet nicht: das Auto weiß es selbst
+        plugged = flag(states, e["car_plugged"])
     charging = flag(states, e["wallbox_charging"])
     wb_active = (wb or 0) > 50 or bool(charging)
 
@@ -448,6 +450,9 @@ def build(states: dict, cfg: dict, connected: bool) -> dict:
             "soc": rnd(number(states, e["car_soc"]), 0),
             "range_km": rnd(number(states, e["car_range"]), 0),
             "charging": flag(states, e["car_charging"]),
+            "plugged": flag(states, e["car_plugged"]),
+            "online": flag(states, e["car_online"]),
+            "limit": rnd(number(states, e["car_limit"]), 0),
         },
         "heatpump": {
             "activity": text(states, e["heatpump_activity"]),

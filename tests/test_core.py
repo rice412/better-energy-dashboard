@@ -2513,3 +2513,15 @@ def test_angel_und_motorradwetter():
         "Gutes Angelwetter heute 6 bis 21 Uhr", "Ordentliches Angelwetter heute 6 bis 21 Uhr", None, None, None,
         "Motorradwetter heute 6 bis 21 Uhr", None, None, "Motorradwetter heute 6 bis 9 Uhr", "Motorradwetter heute 10 bis 21 Uhr",
         "Motorradwetter am Samstag", None, None]
+
+
+def test_auto_meldet_sich_selbst():
+    cfg = copy.deepcopy(DEFAULTS)
+    car = compute.build({}, cfg, True)["car"]
+    assert car["plugged"] is None and car["online"] is None and car["limit"] is None
+    cfg["entities"].update({"car_soc": "sensor.auto_stand", "car_range": "sensor.auto_reichweite", "car_charging": "binary_sensor.auto_laedt",
+                            "car_plugged": "binary_sensor.auto_stecker", "car_online": "binary_sensor.auto_online", "car_limit": "sensor.auto_ziel"})
+    states = {"sensor.auto_stand": _st(74, "%"), "sensor.auto_reichweite": _st("255.0", "km"), "sensor.auto_ziel": _st(80, "%"),
+              "binary_sensor.auto_laedt": _st("on"), "binary_sensor.auto_stecker": _st("off"), "binary_sensor.auto_online": _st("on")}
+    car = compute.build(states, cfg, True)["car"]
+    assert (car["soc"], car["range_km"], car["limit"], car["charging"], car["plugged"], car["online"]) == (74, 255, 80, True, False, True)

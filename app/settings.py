@@ -175,6 +175,10 @@ DEFAULTS: dict[str, Any] = {
         "car_soc": "sensor.lastmanagement_auto_akkustand",
         "car_range": "input_number.tavascan_reichweite",
         "car_charging": "input_boolean.tavascan_ladt",
+        # Meldet das Auto sich selbst (z. B. über Tibber oder den Hersteller): Stecker, Verbindung und das im Auto eingestellte Ladeziel
+        "car_plugged": "",
+        "car_online": "",
+        "car_limit": "",
         "car_odometer": "",  # Kilometerstand, für die Stromkosten je 100 km
         # Alarmanlage: Helfer in Home Assistant. Überwacht wird, was dort das Label "Alarmanlage" trägt.
         "alarm_zustand": "input_select.alarmanlage_zustand",

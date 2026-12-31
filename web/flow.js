@@ -107,7 +107,7 @@ export function flowHtml(S) {
   const lvl = priceLevel(S);
   const price = S.price?.now;
   const carName = S.car?.soc > 0 ? `Tavascan · ${fmt(S.car.soc, 0)} %` : 'Tavascan';
-  const wbSub = wb > ON ? 'lädt' : S.wallbox?.plugged ? 'eingesteckt, wartet' : S.wallbox?.plugged === false ? 'nicht eingesteckt' : 'keine Daten';
+  const wbSub = wb > ON ? 'lädt' : S.wallbox?.plugged ? 'eingesteckt, wartet' : S.car?.charging ? 'lädt unterwegs' : S.wallbox?.plugged === false ? 'nicht eingesteckt' : 'keine Daten';
   const batSub = `${P.battery == null && S.battery?.soc == null ? '–' : fmt(S.battery?.soc, 0)} % · ${chg > ON ? 'lädt' : dis > ON ? 'entlädt' : 'bereit'}`;
 
   const parts = [];
@@ -239,7 +239,7 @@ function flowInfo(S) {
   const batOn = chg > ON || dis > ON, charging = chg >= dis;
   const price = S.price?.now;
   const carName = S.car?.soc > 0 ? `Tavascan · ${fmt(S.car.soc, 0)} %` : 'Tavascan';
-  const wbSub = wb > ON ? 'lädt' : S.wallbox?.plugged ? 'eingesteckt, wartet' : S.wallbox?.plugged === false ? 'nicht eingesteckt' : 'keine Daten';
+  const wbSub = wb > ON ? 'lädt' : S.wallbox?.plugged ? 'eingesteckt, wartet' : S.car?.charging ? 'lädt unterwegs' : S.wallbox?.plugged === false ? 'nicht eingesteckt' : 'keine Daten';
   const batSub = `${P.battery == null && S.battery?.soc == null ? '–' : fmt(S.battery?.soc, 0)} % · ${chg > ON ? 'lädt' : dis > ON ? 'entlädt' : 'bereit'}`;
   const supply = pv + imp + dis;
   const ring = ringGrad(pv, dis, imp);

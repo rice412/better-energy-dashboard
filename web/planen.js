@@ -269,7 +269,8 @@ export function hints(S, now = Date.now()) {
   else if (pf?.snow_from) out.push({ level: 'info', icon: 'sun', href: '#/uebersicht', text: 'Schnee auf den Modulen erwartet', sub: `etwa ab ${at(pf.snow_from)} · morgen ${fmt(S.energy?.pv_forecast_tomorrow, 1)} statt ${fmt(pf.plain_tomorrow, 1)} kWh` });
   // 4. Auto nicht eingesteckt, obwohl bald ein günstiges Ladefenster kommt
   const need = carNeed(S);
-  if (C.car && S.wallbox?.plugged === false && need && need.kwh >= 3) {
+  if (C.car && S.car?.limit > 0 && S.car.limit < S.car.target_soc) out.push({ level: 'info', icon: 'car', href: '#/auto', text: `Auto lädt nur bis ${fmt(S.car.limit, 0)} %`, sub: `im Auto eingestellt · dein Ladeziel ist ${fmt(S.car.target_soc, 0)} %` });
+  if (C.car && S.wallbox?.plugged === false && !S.car?.charging && need && need.kwh >= 3) {
     const w = bestWindow(S, need.h, need.kwh, need.until, now);
     if (w && w.start - now < 12 * H) out.push({ level: 'info', icon: 'plug', href: '#/auto', text: 'Auto nicht eingesteckt', sub: `günstig laden ${w.isNow ? 'jetzt' : `${dayWord(w.start)} ab ${hm(w.start)}`} · Ø ${fmt(w.ct, 1)} ct/kWh · ${fmt(need.kwh, 0)} kWh fehlen` });
   }

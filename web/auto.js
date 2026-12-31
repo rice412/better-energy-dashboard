@@ -212,6 +212,7 @@ function carCard(S, U = {}, ctx = {}) {
   const kw = S.power?.wallbox != null ? S.power.wallbox / 1000 : null;
   let pill;
   if (W.plugged && W.ctl?.pause?.state === 'on' && !W.charging) pill = ['Angesteckt · Laden ausgeschaltet', 'var(--tile)', 'var(--mute)'];
+  else if (!W.plugged && C.charging) pill = ['Lädt unterwegs', 'rgba(61,214,140,.14)', GREEN];
   else if (!W.plugged) pill = ['Kein Auto angesteckt', 'var(--tile)', 'var(--mute)'];
   else if (W.charging) pill = [`Lädt · ${fmt(kw, 1)} kW`, 'rgba(61,214,140,.14)', GREEN];
   else if (W.enabled) pill = ['Bereit · Freigabe erteilt', 'rgba(90,169,255,.14)', 'var(--accent)'];
@@ -222,8 +223,8 @@ function carCard(S, U = {}, ctx = {}) {
     bild: `<div style="position:relative;flex:0 0 ${ctx.phone ? 200 : 188}px;background:#050506"><img src="tavascan.webp" alt="${esc(C.name || 'Fahrzeug')}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 50%;display:block">
 <div style="position:absolute;left:14px;top:12px;display:flex;flex-direction:column;gap:4px"><b style="font-size:17px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7)">${esc(C.name || 'Fahrzeug')}</b></div>
 <span class="pill" style="position:absolute;left:14px;bottom:12px;background:${pill[1]};color:${pill[2]};backdrop-filter:blur(6px)">${pill[0]}</span></div>`,
-    akku: `<div style="display:flex;flex-direction:column;gap:5px"${snAttr(sensorKeys(S, 'car_soc'), 'Akku')}><div style="display:flex;align-items:baseline;gap:8px"><b ${zNum(known ? zMin(C.soc, C.target_soc) : null)} style="font-size:26px">${known ? `${fmt(C.soc, 0)} %` : '–'}</b><span class="k">${known ? `Akku · Ziel ${fmt(C.target_soc, 0)} %` : C.ctl?.soc ? 'Akkustand unbekannt, bitte eintragen' : 'Akkustand kommt, sobald das Fahrzeug verbunden ist'}</span></div>${bar}</div>`,
-    reichweite: tile('Reichweite', C.range_km > 0 ? `${fmt(C.range_km, 0)} km` : '–', 'laut Fahrzeug', ['car_range']),
+    akku: `<div style="display:flex;flex-direction:column;gap:5px"${snAttr(sensorKeys(S, 'car_soc'), 'Akku')}><div style="display:flex;align-items:baseline;gap:8px"><b ${zNum(known ? zMin(C.soc, C.target_soc) : null)} style="font-size:26px">${known ? `${fmt(C.soc, 0)} %` : '–'}</b><span class="k">${known ? `Akku · Ziel ${fmt(C.target_soc, 0)} %${C.limit > 0 && C.limit < C.target_soc ? `, im Auto nur ${fmt(C.limit, 0)} %` : ''}` : C.ctl?.soc ? 'Akkustand unbekannt, bitte eintragen' : 'Akkustand kommt, sobald das Fahrzeug verbunden ist'}</span></div>${bar}</div>`,
+    reichweite: tile('Reichweite', C.range_km > 0 ? `${fmt(C.range_km, 0)} km` : '–', C.online === false ? 'Auto ist offline' : 'laut Fahrzeug', ['car_range']),
     sitzung: tile('Sitzung', W.session_kwh != null ? `${fmt(W.session_kwh, 1)} kWh` : '–', 'seit Anstecken', ['wallbox_session_energy']),
     gesamt: tile('Wallbox gesamt', W.total_kwh != null ? `${fmt(W.total_kwh, 0)} kWh` : '–', 'bisher geladen', ['wallbox_total_energy']),
   };
@@ -286,7 +287,7 @@ function simpleCard(S, U, ctx = {}) {
   const field = (key) => { const f = CAR_FIELDS.find((x) => x[0] === key); return stepTile('car', key, f[1], f[2], f[6](carValue(U, S, key)), dis); };
   const P = plan({ ...S, car: C });
   const known = C.soc > 0;
-  const tiles = [field('target_soc'), field('ready_by'), C.ctl?.soc ? stepTile('car', 'soc', 'Akkustand jetzt', known ? 'zählt beim Laden mit' : 'bitte eintragen', known ? `${fmt(C.soc, 0)} %` : '?', dis, known ? null : false) : ''].filter(Boolean);
+  const tiles = [field('target_soc'), field('ready_by'), C.ctl?.soc ? stepTile('car', 'soc', 'Akkustand jetzt', known ? (C.online != null ? 'kommt vom Auto' : 'zählt beim Laden mit') : 'bitte eintragen', known ? `${fmt(C.soc, 0)} %` : '?', dis, known ? null : false) : ''].filter(Boolean);
   const err = U.ctlErr && Date.now() - U.ctlErr.at < 15000 ? `<span style="font-size:12px;color:#EF5350">Nicht gespeichert: ${esc(U.ctlErr.text)}</span>` : '';
   return `<section class="card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px;overflow-y:auto">
 <div style="display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap"><span class="lbl">Auto laden</span>${helpBtn('auto-wahl', 'Auto laden')}${err}${ctx.phone ? '' : moreBtn(U, 'auto')}</div>
@@ -321,7 +322,7 @@ function settingsCard(S, U, ctx = {}) {
   // In der Automatik zählt die Preisgrenze nicht. An ihrer Stelle steht der Akkustand, den die Planung braucht.
   if (auto && C.ctl?.soc) {
     const known = C.soc > 0;
-    wbTiles[0] = stepTile('car', 'soc', 'Akkustand jetzt', known ? 'zählt beim Laden mit' : 'bitte eintragen', known ? `${fmt(C.soc, 0)} %` : '?', dis, known ? null : false);
+    wbTiles[0] = stepTile('car', 'soc', 'Akkustand jetzt', known ? (C.online != null ? 'kommt vom Auto' : 'zählt beim Laden mit') : 'bitte eintragen', known ? `${fmt(C.soc, 0)} %` : '?', dis, known ? null : false);
   }
   const tileList = [wbTiles[0], wbTiles[1], wbTiles[2], carTiles[0], wbTiles[3], wbTiles[4], carTiles[1], carTiles[2]];
   const tiles = tileList.filter(Boolean).join('');

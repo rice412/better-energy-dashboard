@@ -49,6 +49,7 @@ export function lageAuto(S, P, times = []) {
   const by = C.ready_by ? ` bis ${C.ready_by} Uhr` : '';
   if (W.offline_since) return 'Die Wallbox ist gerade nicht erreichbar.';
   if (!W.plugged) {
+    if (C.charging) return `Das Auto lädt gerade unterwegs${C.soc > 0 ? ` und steht bei ${fmt(C.soc, 0)} %` : ''}.`;
     if (P.pause) return 'Kein Auto angesteckt. Auch nach dem Anstecken lädt es nicht, weil du „Nicht laden“ gewählt hast.';
     if (P.sofort) return 'Kein Auto angesteckt. Nach dem Anstecken lädt es sofort.';
     return `Kein Auto angesteckt. Nach dem Anstecken lädt es${P.auto ? ` in den günstigsten Stunden${by}` : `, sobald Strom höchstens ${ct(limit)} kostet`}.`;
@@ -64,6 +65,7 @@ export function lageAuto(S, P, times = []) {
   }
   if (P.pause) return 'Das Auto ist angesteckt, lädt aber nicht, weil du „Nicht laden“ gewählt hast.';
   if (P.known && P.soc >= P.target) return `Das Auto ist angesteckt und hat dein Ladeziel von ${fmt(P.target, 0)} % erreicht.`;
+  if (C.limit > 0 && P.known && P.soc >= C.limit) return `Das Auto ist angesteckt, lädt aber nicht weiter, weil in ihm selbst ein Ladeziel von ${fmt(C.limit, 0)} % eingestellt ist.`;
   if (P.sofort) return 'Das Auto ist angesteckt und soll sofort laden, nimmt aber gerade keinen Strom. Vielleicht ist es schon voll.';
   if (times.length) return `Das Auto wartet auf günstigen Strom. Geplant ist das Laden ${times.slice(0, 2).join(' und ')} Uhr${times.length > 2 ? ' und später' : ''}.`;
   return `Das Auto wartet auf günstigen Strom${P.complete ? '. Bis zur Abfahrt ist noch nichts geplant.' : '. Die Preise für morgen kommen am Nachmittag, dann wird geplant.'}`;
