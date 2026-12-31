@@ -64,7 +64,7 @@ sind dort normal. Neue Bedienwege bekommen eine Station in `tools/ui_smoke.py`.
 
 ## Pull Requests
 
-Jede Änderung auf einen eigenen Zweig und als PR gegen `main`; der Benutzer merged selbst.
+Jede Änderung auf einen eigenen Zweig und als PR gegen `main`. Gemergt wird erst nach einem Ja des Benutzers (siehe unten).
 Nach `check.sh` und dem Durchsehen des Diffs auf private Daten:
 
 ```bash
@@ -73,9 +73,12 @@ tools/pr.sh "Titel" "Beschreibung"   # Commit, Push, PR, wartet auf GitHub (gh p
 
 Den Link zum PR immer mitteilen.
 
-## Installieren (nur wenn der Benutzer es sagt)
+## Mergen und installieren (jedes Mal vorher fragen)
 
-1. Prüfen, ob der PR gemergt ist und `origin/main` die neue Version hat.
+Ist die GitHub-Prüfung bestanden, den Benutzer mit einer Ja/Nein-Auswahl zum Antippen fragen (`AskUserQuestion`), mit PR-Nummer,
+Version und kurz dem Inhalt. Ein Ja gilt nur für diesen PR. Ohne Ja weder mergen noch installieren. Nach einem Ja:
+
+1. PR mergen, auf „Build image“ für `main` warten und prüfen, ob `origin/main` die neue Version hat.
 2. `ha_manage_app` mit `check_updates`, dann `update` für `54420bf0_better_energy_dashboard`.
 3. `/api/health` der App: Version stimmt, `ha_connected` ist true. Danach soll der Benutzer die Seite neu laden.
 
