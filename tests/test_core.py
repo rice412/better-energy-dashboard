@@ -2450,3 +2450,27 @@ def test_wetter_merkt_sich_vorhersagen(tmp_path):
     assert W.Weather(None, None, tmp_path).fc == w.fc and w.fc[int(now) + 24 * 3600]["a"] == [None, None, 10.0, None]
     w.path.write_text("kaputt")
     assert W.Weather(None, None, tmp_path).fc == {}
+
+
+def test_wetter_luftdruck():
+    from app import weather as W
+
+    tz, now = _wx_zeit()
+    a, b = _wx_reihe(now, 10.0), _wx_reihe(now, 10.0)
+    for i, t in enumerate(sorted(a)):
+        a[t]["hp"] = 1000.0 - i * 0.5
+    mix = W.blend({"a": a, "ohne": b}, {}, tz, now)
+    # Sensor misst 12 hPa weniger (Höhenlage) und ist um 1 hPa je Stunde gefallen
+    obs = {int(now) - h * 3600: 988.0 + h for h in range(1, 40)}
+    p = W.pressure(mix, obs, now)
+    assert p["now"] == 1000.0 and p["d3"] == -3.0 and p["n24"] == -12.0 and len(p["hist"]) == 24 and p["hist"][-1][1] == 1000.0
+    p = W.pressure(mix, {}, now)
+    assert p["hist"] == [] and p["d3"] is None and p["n3"] == -1.5
+    assert W.pressure(W.blend({"ohne": b}, {}, tz, now), obs, now) is None
+
+    class FakeHA:
+        states = {"sensor.handy": {"state": "990", "attributes": {"device_class": "pressure", "unit_of_measurement": "hPa"}},
+                  "sensor.reifen": {"state": "2500", "attributes": {"device_class": "pressure", "unit_of_measurement": "hPa", "state_class": "measurement"}},
+                  "sensor.wetter_luftdruck": {"state": "1001", "attributes": {"device_class": "pressure", "unit_of_measurement": "hPa", "state_class": "measurement"}}}
+    w = W.Weather(FakeHA(), None, "/nirgends")
+    assert w.barometer({"entities": {}}) == "sensor.wetter_luftdruck" and w.barometer({"entities": {"weather_pressure": "sensor.eigen"}}) == "sensor.eigen"

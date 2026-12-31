@@ -26,6 +26,45 @@ function rainText(W) {
   return next ? `Niederschlag ab etwa ${hh(next.t)} Uhr` : 'In den nächsten 12 Stunden meist trocken';
 }
 
+// Tendenz in hPa je 3 Stunden, wie im Wetterdienst üblich: unter 1 gilt als gleichbleibend, ab 3 als stark
+const UP = 'M6 18L18 6M9 6h9v9', DOWN = 'M6 6l12 12M18 9v9H9', FLAT = 'M4 12h16M14 6l6 6-6 6';
+function trend(P) {
+  const v = P.d3 ?? P.n3;
+  if (v == null) return null;
+  const a = Math.abs(v), up = v > 0;
+  return a < 1 ? ['gleichbleibend', FLAT, v] : [`${up ? 'steigt' : 'fällt'}${a >= 3 ? ' stark' : ''}`, up ? UP : DOWN, v];
+}
+const signed = (v) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${fmt(Math.abs(v), 1)}`;
+
+/** Luftdruck: Wert, Tendenz und Kurve von gestern bis übermorgen. Links von „jetzt“ gemessen, rechts vorhergesagt. */
+function druck(S, ctx) {
+  const W = S.weather, P = W.press;
+  if (!P) return box('<span class="lbl">Luftdruck</span><div class="wx-empty"><span class="k">Keine Quelle liefert den Luftdruck.</span></div>');
+  const T = trend(P);
+  const ahead = W.hours.filter((x) => x.hp != null).map((x) => [x.t, x.hp]);
+  const all = (P.hist || []).concat(ahead);
+  const w = Math.max(200, (ctx.w || 320) - 32), h = Math.max(90, (ctx.h || 300) - 128);
+  const L = 34, R = 6, B = h - 18;
+  const t0 = all[0][0], t1 = all[all.length - 1][0], now = ahead[0][0];
+  // Mindestens 10 hPa Spanne, sonst sieht eine ruhige Lage nach einem Sturm aus
+  let lo = Math.min(...all.map((p) => p[1])), hi = Math.max(...all.map((p) => p[1]));
+  const pad = Math.max(1, (10 - (hi - lo)) / 2); lo -= pad; hi += pad;
+  const x = (t) => L + ((t - t0) / Math.max(1, t1 - t0)) * (w - L - R), y = (v) => B - ((v - lo) / (hi - lo)) * (B - 8);
+  const line = (list) => list.map((p) => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ');
+  const every = hi - lo > 24 ? 10 : 5;
+  let s = '';
+  for (let v = Math.ceil(lo / every) * every; v <= hi; v += every) s += `<line x1="${L}" x2="${w - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 5}" y="${y(v) + 4}" text-anchor="end" class="wx-tx">${v}</text>`;
+  all.forEach(([t], i) => {
+    if (i && new Date(t).getHours() === 0 && new Date(all[i - 1][0]).getHours() !== 0 && x(t) < w - 26) s += `<line x1="${x(t)}" x2="${x(t)}" y1="8" y2="${B}" stroke="var(--line)" stroke-dasharray="3 4"/><text x="${x(t) + 3}" y="${h - 3}" class="wx-tx">${esc(new Date(t).toLocaleDateString('de-DE', { weekday: 'short' }))}</text>`;
+  });
+  if (P.hist?.length) s += `<polyline points="${line(P.hist.concat([ahead[0]]))}" fill="none" stroke="#9B8CFF" stroke-width="2.5" stroke-linejoin="round"/>`;
+  s += `<polyline points="${line(ahead)}" fill="none" stroke="#9B8CFF" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="5 4"/><circle cx="${x(now)}" cy="${y(ahead[0][1])}" r="4.5" fill="#9B8CFF" stroke="var(--text)" stroke-width="1.5"/>`;
+  return box(`<div class="wx-h"><span class="lbl">Luftdruck</span>${helpBtn('wx-druck', 'Luftdruck')}</div>
+<div class="wx-pn"><b class="num">${Math.round(P.now)}<small> hPa</small></b>${T ? `<span class="wx-t"><b class="wx-tr">${svg(T[1], 16)}${T[0]}</b><span class="k num">${signed(T[2])} hPa ${P.d3 != null ? 'in den letzten' : 'in den nächsten'} 3 h</span></span>` : ''}</div>
+${P.n24 != null ? `<span class="k num">In 24 Stunden: ${Math.round(P.now + P.n24)} hPa (${signed(P.n24)})</span>` : ''}
+<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="Verlauf des Luftdrucks, gemessen und vorhergesagt">${s}</svg>`, 'gap:6px');
+}
+
 /** Startseite: jetzt und die nächsten Tage, so viele wie hineinpassen. Ein Tipp öffnet die Seite. */
 export function wetterCard(S, ctx = {}) {
   const W = S.weather, link = '<a class="st-maplink" href="#/wetter" aria-label="Wetter öffnen"></a>';
@@ -33,7 +72,11 @@ export function wetterCard(S, ctx = {}) {
   const w = ctx.w || 300, h = ctx.h || 160;
   const n = Math.max(3, Math.min(W.days.length, Math.floor((w - 28) / 62)));
   const big = h < 130 ? 26 : 34;
-  const now = `<div class="wx-now">${icon(W.now.c, big + 6)}<b class="num" style="font-size:${big}px">${deg(W.now.temp, 1)}</b><span class="wx-t"><b>${esc(text(W.now.c))}</b><span class="k">${esc(rainText(W))}</span></span></div>`;
+  const T = W.press && trend(W.press);
+  const pr = W.press && w >= 420 ? `<span class="wx-pr"><b class="num">${Math.round(W.press.now)} hPa</b>${T ? `<span class="k">${svg(T[1], 13)}${T[0]}</span>` : ''}</span>` : '';
+  // Schmale Karte: der Luftdruck steht unter dem Wetter statt rechts, für beide Sätze reicht die Breite nicht
+  const sub = W.press && !pr ? `${Math.round(W.press.now)} hPa${T ? `, ${T[0]}` : ''}` : rainText(W);
+  const now = `<div class="wx-now">${icon(W.now.c, big + 6)}<b class="num" style="font-size:${big}px">${deg(W.now.temp, 1)}</b><span class="wx-t"><b>${esc(text(W.now.c))}</b><span class="k">${esc(sub)}</span></span>${pr}</div>`;
   const list = h < 120 ? '' : `<div class="wx-row">${W.days.slice(0, n).map((d, i) => `<div class="wx-d"><span class="k">${esc(short(d.d, i))}</span>${h < 170 ? '' : icon(d.c, 22)}<b class="num">${deg(d.max)}</b><span class="k num">${deg(d.min)}</span></div>`).join('')}</div>`;
   return box(`${now}${list}${link}`, 'position:relative;padding:10px 14px;justify-content:space-evenly');
 }
@@ -104,7 +147,7 @@ export function wetterHtml(S, U, profile = 'tablet') {
   const back = '<a class="nav3d" href="#/start" style="height:36px;padding:0 12px 0 8px;border-radius:12px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</a>';
   const n = (S.weather?.sources || []).filter((q) => q.ok).length;
   const head = `<div class="st-lhead" style="display:flex;align-items:center;gap:12px;flex:none;min-height:36px">${back}<b style="font-size:20px">Wetter</b>${ok ? `<span class="k">${n === 1 ? 'aus einer Quelle' : `gemischt aus ${n} Quellen`}</span>` : ''}</div>`;
-  const parts = { jetzt, stunden, tage, quellen: (s) => quellen(s, U) };
+  const parts = { jetzt, stunden, tage, druck, quellen: (s) => quellen(s, U) };
   const grid = gridHtml(profile, layoutFor(profile, 'wetter'), (id, ctx) => (!parts[id] ? '' : id === 'quellen' ? (S.weather ? parts[id](S, ctx) : box(empty(S))) : ok ? parts[id](S, ctx) : box(empty(S))), { inner: true });
   return `<main class="st-lmain" style="flex:${phone ? '0 0 auto' : '1'};display:flex;flex-direction:column;gap:${phone ? 12 : 14}px;padding:${phone ? 12 : 14}px;min-height:0">${head}${grid}</main>`;
 }

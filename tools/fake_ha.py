@@ -253,6 +253,10 @@ def _statistics(req: dict) -> dict:
         return _month_stats(req)
     start = datetime.fromisoformat(req["start_time"])
     end = datetime.fromisoformat(req["end_time"])
+    if req["statistic_ids"] == ["sensor.wetter_luftdruck"]:
+        t0 = start.replace(minute=0, second=0, microsecond=0)
+        rows = [t0 + timedelta(hours=n) for n in range(int((end - t0).total_seconds() // 3600))]
+        return {"sensor.wetter_luftdruck": [{"start": int(t.timestamp() * 1000), "mean": 1003 + 12 * math.cos((end - t).total_seconds() / 3600 / 14)} for t in rows]}
     if any("sensor.wetter_" in s for s in req["statistic_ids"]):
         out, t0 = {}, start.replace(minute=0, second=0, microsecond=0)
         for sid in req["statistic_ids"]:
@@ -367,6 +371,7 @@ STATES["weather.zuhause"] = _st("weather.zuhause", "partlycloudy", friendly_name
 # Zweite Quelle für die gemischte Vorhersage und ein zweiter Eintrag desselben Dienstes, der nicht doppelt zählen darf
 STATES["weather.zweite"] = _st("weather.zweite", "cloudy", friendly_name="Zweiter Dienst", temperature=6.0, temperature_unit="°C", supported_features=3, attribution="Beispieldienst B")
 STATES["weather.zweite_kopie"] = _st("weather.zweite_kopie", "cloudy", friendly_name="Zweiter Dienst, Kopie", temperature=6.0, temperature_unit="°C", supported_features=3, attribution="Beispieldienst B")
+STATES["sensor.wetter_luftdruck"] = _st("sensor.wetter_luftdruck", "1015.0", "hPa", friendly_name="Luftdruck", device_class="pressure", state_class="measurement")
 STATES["sensor.garten_temperatur"] = _st("sensor.garten_temperatur", "5.9", "°C", friendly_name="Garten Temperatur", device_class="temperature", state_class="measurement")
 for _e, _a in (("lock.garage_tuer", "garage"), ("climate.wz_thermostat", "wohnzimmer"), ("climate.kueche_display", "kueche")):
     HOME_REG["entity_registry"].append({"entity_id": _e, "area_id": _a, "labels": []})
@@ -597,7 +602,7 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
                     t = now + timedelta(hours=i)
                     wet = (i + int(off * 2)) // 9 % 5 == 2
                     fc.append({"datetime": t.isoformat(), "condition": "rainy" if wet else conds[i // 5 % 3], "temperature": round(5 + off + 3 * math.sin((t.astimezone().hour - 9) / 24 * 2 * math.pi) + math.sin(i / 30), 1),
-                               "precipitation": 0.8 if wet else 0.0, "precipitation_probability": 80 if wet else 10, "wind_speed": 12 + 6 * math.sin(i / 11), "wind_gust_speed": 24 + 10 * math.sin(i / 11)})
+                               "precipitation": 0.8 if wet else 0.0, "precipitation_probability": 80 if wet else 10, "wind_speed": 12 + 6 * math.sin(i / 11), "wind_gust_speed": 24 + 10 * math.sin(i / 11), "pressure": round(1012 + 9 * math.cos(i / 14), 1)})
             await ws.send_json({"id": mid, "type": "result", "success": True, "result": {"response": {eid: {"forecast": fc}}}})
         elif kind == "call_service":
             sd = data.get("service_data", {})

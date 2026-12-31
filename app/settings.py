@@ -197,6 +197,8 @@ DEFAULTS: dict[str, Any] = {
         "outdoor_temp": "sensor.boiler_outdoortemp",
         # Außensensor, an dem die Wettervorhersage lernt. Leer = outdoor_temp
         "weather_temp": "",
+        # Sensor für den Verlauf des Luftdrucks. Leer = selbst suchen
+        "weather_pressure": "",
         "heatpump_return_temp": "sensor.boiler_rettemp",
         "heatpump_ww_temp": "sensor.boiler_hptw1",
         "heatpump_ww_temp_internal": "sensor.boiler_wwcurtemp",
@@ -314,7 +316,7 @@ def _merge(base: dict, patch: dict) -> dict:
 # Karten je Seite und Zeilen (Tablet) der Seite. Muss zu web/layout.js passen.
 LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
     "start": (8, ("personen", "vertretung", "uhr", "raeume", "fluss", "status", "preis", "kalender", "karte", "hinweise", "fenster", "wetter")),
-    "wetter": (8, ("jetzt", "tage", "stunden", "quellen")),
+    "wetter": (8, ("jetzt", "tage", "stunden", "druck", "quellen")),
     "uebersicht": (8, ("kpi-netz", "kpi-haus", "kpi-pv", "kpi-kosten", "fluss", "preis")),
     "e-plan": (8, ("fenster", "hinweise")),
     "e-batterie": (8, ("fahrplan", "ersparnis", "verbrauch")),
