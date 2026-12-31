@@ -9,6 +9,15 @@ export const HELP = {
   'wx-druck': ['Der Luftdruck auf Meereshöhe. Die durchgezogene Linie ist der Verlauf bis jetzt, die gestrichelte die Vorhersage. Wichtiger als der Wert ist, ob er steigt oder fällt: Unter 1 hPa in 3 Stunden gilt er als gleichbleibend, ab 3 hPa ändert er sich stark.', null],
   'wx-online': ['Nimmt drei weitere Wettermodelle aus dem Internet dazu: ICON, ECMWF und Météo-France, über den Dienst Open-Meteo. Dafür geht der ungefähre Standort deines Zuhauses dorthin, auf etwa einen Kilometer gerundet.', 'an, wenn dich das nicht stört'],
   'wx-sensor': ['An diesem Sensor prüft die App, welche Quelle recht hatte. Er sollte im Schatten hängen, sonst lernt sie eine zu hohe Temperatur.', 'ein Sensor draußen im Schatten'],
+  // Hinweise
+  'hn-wallbox': ['Ohne Verbindung wirkt das Lastmanagement nicht, und die Ladeleistung fehlt im Energiefluss.', 'an'],
+  'hn-window': ['Meldet ein offenes Fenster, wenn der Raum gerade heizt oder es draußen unter 15 °C hat und die Wärmepumpe heizt.', 'nach 10 Minuten'],
+  'hn-battery': ['Meldet Geräte, deren Batterie bald leer ist. Die Grenze gilt überall in der App, wo schwache Batterien gezählt werden.', '20 %'],
+  'hn-price': ['Als teuer gilt das obere Drittel der Preise des Tages. Der Hinweis kommt so lange vorher und bleibt, bis es wieder günstiger wird.', '2 Stunden vorher'],
+  'hn-snow': ['Die App schätzt aus dem Wetter, ob Schnee auf den Modulen liegt oder kommt. Dann liefern sie kaum Strom.', 'an'],
+  'hn-car': ['Kommt, wenn in den nächsten 12 Stunden günstiger Strom ansteht, das Auto Ladung braucht und nicht an der Wallbox hängt.', 'an'],
+  'hn-fishing': ['Eine Faustregel unter Anglern: Langsam fallender Luftdruck ist gut, gleichbleibender ordentlich, steigender oder stark fallender schlecht. Wissenschaftlich belegt ist das nicht. Gezeigt werden nur Zeiten bei Tageslicht ohne kräftigen Regen, Gewitter und Böen über 60 km/h.', null],
+  'hn-riding': ['Zeigt mindestens 2 Stunden bei Tageslicht mit Sonne, ohne Regen, auch nicht in der Stunde davor, und mit Böen bis 55 km/h. Nach zwei Tagen zählt die gröbere Tagesvorhersage. Ob die Straße glatt oder noch nass ist, weiß die App nicht.', 'ab 10 °C'],
   // Batterie
   modus: ['„Automatisch“ lädt die Batterie, wenn Strom billig ist oder die Sonne scheint, und nutzt sie, wenn Strom teuer ist. „Jetzt laden“ und „Nicht entladen“ sind für Ausnahmen gedacht, zum Beispiel vor einem angekündigten Stromausfall.', 'Automatisch'],
   arbitrage: ['Schaltet das Laden und Entladen nach Strompreis ein oder aus. Ausgeschaltet bleibt die Batterie in der Betriebsart, in der sie gerade ist.', 'an'],

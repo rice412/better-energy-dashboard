@@ -2474,3 +2474,42 @@ def test_wetter_luftdruck():
                   "sensor.wetter_luftdruck": {"state": "1001", "attributes": {"device_class": "pressure", "unit_of_measurement": "hPa", "state_class": "measurement"}}}
     w = W.Weather(FakeHA(), None, "/nirgends")
     assert w.barometer({"entities": {}}) == "sensor.wetter_luftdruck" and w.barometer({"entities": {"weather_pressure": "sensor.eigen"}}) == "sensor.eigen"
+
+
+def test_hinweise_einstellungen():
+    ok = validate({"home": {"hints": {"price": False, "ride_temp": 5}}})
+    assert ok["home"]["hints"] == {"price": False, "ride_temp": 5}
+    for bad in ({"quatsch": True}, {"price": 1}, {"ride_temp": 99}, [True]):
+        with pytest.raises(ValueError):
+            validate({"home": {"hints": bad}})
+
+
+def test_angel_und_motorradwetter():
+    import json
+    import os
+    import shutil
+    import subprocess
+    from pathlib import Path
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node fehlt")
+    js = """
+    import('./web/freizeit.js').then(({ fishing, riding }) => {
+      const H = 3600e3, now = new Date(2026, 5, 10, 0, 0).getTime();
+      const mk = (f) => ({ weather: { hours: [...Array(48)].map((_, i) => { const h = i % 24; return { t: now + i * H, temp: 18, mm: 0, p: 5, g: 20, hp: 1015, c: 'cloudy', dark: h < 6 || h >= 21, ...f(i) }; }), days: [] } });
+      const press = (step) => (i) => ({ hp: 1015 + step * i });
+      const f = (x) => fishing(mk(x), now)?.text ?? null, r = (x, t) => riding(mk(x), t, now)?.text ?? null;
+      const sun = (i) => ({ c: 'sunny' });
+      const late = mk(() => ({})); late.weather.days = [{ d: now + 72 * H, c: 'sunny', mm: 0, p: 5, max: 21, g: 20, sure: 'mittel' }];
+      console.log(JSON.stringify([
+        f(press(-0.5)), f(press(0)), f(press(0.6)), f(press(-1.5)), f((i) => ({ hp: 1015 - 0.5 * i, c: 'lightning-rainy' })),
+        r(sun, 10), r(sun, 20), r(() => ({}), 10), r((i) => ({ c: 'sunny', mm: i === 9 ? 1 : 0 }), 10), r((i) => ({ c: 'sunny', mm: i < 9 ? 1 : 0 }), 10),
+        riding(late, 10, now).text, fishing({}, now), riding({}, 10, now)]));
+      process.exit(0);
+    });"""
+    root = Path(__file__).resolve().parent.parent
+    out = subprocess.run([node, "-e", js], cwd=root, capture_output=True, text=True, check=True, env={**os.environ, "TZ": "Europe/Berlin"}).stdout
+    assert json.loads(out) == [
+        "Gutes Angelwetter heute 6 bis 21 Uhr", "Ordentliches Angelwetter heute 6 bis 21 Uhr", None, None, None,
+        "Motorradwetter heute 6 bis 21 Uhr", None, None, "Motorradwetter heute 6 bis 9 Uhr", "Motorradwetter heute 10 bis 21 Uhr",
+        "Motorradwetter am Samstag", None, None]

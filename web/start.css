@@ -644,6 +644,14 @@ html.idle-on, html.idle-on body { background: #000; }
 .dv-sw { width: 52px; height: 30px; border-radius: 15px; border: 0; padding: 3px; display: flex; align-items: center; justify-content: flex-start; background: var(--track); cursor: pointer; }
 .dv-sw.on { justify-content: flex-end; background: var(--accent); }
 .dv-sw i { width: 24px; height: 24px; border-radius: 50%; background: #fff; display: block; }
+/* Einstellungen → Hinweise: automatische Hinweise, am Tablet zweispaltig */
+.hn-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
+.hn-grid .dv-row { padding: 9px 4px; gap: 12px; }
+.hn-grid select.dv-sel { width: 128px; min-width: 0; max-width: none; }
+html.phone .hn-grid { grid-template-columns: 1fr; }
+html.phone .hn-grid .dv-row { flex-direction: row; align-items: center; flex-wrap: wrap; }
+html.phone .hn-grid .dv-t { flex: 1 1 180px; }
+html.phone .hn-grid .dv-c { margin-left: auto; }
 html.phone .dv-row { flex-direction: column; align-items: stretch; gap: 10px; }
 /* Klingel-Hinweis im Kamera-Popup */
 .cam-ring { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 11px; background: rgba(245,183,59,.18); color: #F5B73B; font-size: 13px; font-weight: 700; animation: ring-pulse 1.2s ease-in-out infinite; }
@@ -673,6 +681,7 @@ body.no-anim #view[data-swipe], body.no-anim .cam-ring { animation: none; }
 .pl-hint { cursor: pointer; }
 .pl-hint.warn .pl-i { color: #F5B73B; background: rgba(245,183,59,.14); }
 .pl-hint.info .pl-i { color: #5AA9FF; background: rgba(90,169,255,.14); }
+.pl-hint.good .pl-i { color: #3DD68C; background: rgba(61,214,140,.14); }
 .pl-hint:hover, .pl-hint:focus-visible { border-color: var(--accent); }
 .pl-go { flex: none; color: var(--mute); }
 .pl-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; color: #3DD68C; padding: 20px; }
