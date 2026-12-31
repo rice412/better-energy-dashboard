@@ -15,7 +15,7 @@ export const HELP = {
   'hn-battery': ['Meldet Geräte, deren Batterie bald leer ist. Die Grenze gilt überall in der App, wo schwache Batterien gezählt werden.', '20 %'],
   'hn-price': ['Als teuer gilt das obere Drittel der Preise des Tages. Der Hinweis kommt so lange vorher und bleibt, bis es wieder günstiger wird.', '2 Stunden vorher'],
   'hn-snow': ['Die App schätzt aus dem Wetter, ob Schnee auf den Modulen liegt oder kommt. Dann liefern sie kaum Strom.', 'an'],
-  'hn-car': ['Kommt, wenn in den nächsten 12 Stunden günstiger Strom ansteht, das Auto Ladung braucht und nicht an der Wallbox hängt.', 'an'],
+  'hn-car': ['Kommt, wenn im Auto selbst ein niedrigeres Ladeziel eingestellt ist als in der App, denn dort hört es dann auf. Und wenn in den nächsten 12 Stunden günstiger Strom ansteht, das Auto Ladung braucht und nicht an der Wallbox hängt.', 'an'],
   'hn-fishing': ['Eine Faustregel unter Anglern: Langsam fallender Luftdruck ist gut, gleichbleibender ordentlich, steigender oder stark fallender schlecht. Wissenschaftlich belegt ist das nicht. Gezeigt werden nur Zeiten bei Tageslicht ohne kräftigen Regen, Gewitter und Böen über 60 km/h.', null],
   'hn-riding': ['Zeigt mindestens 2 Stunden bei Tageslicht mit Sonne, ohne Regen, auch nicht in der Stunde davor, und mit Böen bis 55 km/h. Nach zwei Tagen zählt die gröbere Tagesvorhersage. Ob die Straße glatt oder noch nass ist, weiß die App nicht.', 'ab 10 °C'],
   'hn-idle': ['So viele Hinweise zeigt der Ruhemodus höchstens, auch die Erinnerungen aus dem Kalender. Warnungen stehen oben. Das Element „Hinweise“ fügst du unter Dieses Gerät → Ruhemodus gestalten hinzu. Ist es zu klein, passen weniger hinein.', '3'],
@@ -51,7 +51,7 @@ export const HELP = {
   'car-target_soc': ['Bis zu diesem Stand plant die Automatik das Laden. Für den Alltag schont ein Wert unter 100 % den Akku.', '80 %, vor langen Fahrten 100 %'],
   'car-ready_by': ['Bis zu dieser Uhrzeit soll das Auto geladen sein. Die Automatik sucht bis dahin die günstigsten Stunden.', 'kurz bevor du losfährst'],
   'car-battery_kwh': ['Wie viel Strom in den Akku des Autos passt. Daraus ergibt sich, wie lange das Laden dauert.', 'nutzbare Größe laut Hersteller'],
-  'car-soc': ['Trag hier beim Anstecken ein, wie voll der Akku ist. Beim Laden zählt die App von dort aus weiter. Ohne Angabe rechnet sie mit 30 %.', 'was das Auto anzeigt'],
+  'car-soc': ['Meldet das Auto seinen Stand selbst, wird er übernommen. Sonst trag hier beim Anstecken ein, wie voll der Akku ist. Beim Laden zählt die App von dort aus weiter. Ohne Angabe rechnet sie mit 30 %.', 'was das Auto anzeigt'],
 
   // Wärmepumpe
   'switch.boiler_wwactivated': ['Schaltet das Warmwasser ganz ein oder aus. Ausgeschaltet kühlt der Speicher langsam ab.', 'an'],

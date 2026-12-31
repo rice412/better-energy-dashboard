@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.74.0
+
+- Neu: **Echte Daten vom Auto.** Ist das Auto über Tibber oder den Hersteller mit Home Assistant verbunden, zeigt die App Akkustand, Reichweite und Ladestatus aus dem Fahrzeug. Damit rechnen auch Ladevorschau, Zeitfenster, Hinweise und Ruhemodus.
+- Lädt das Auto nicht an der eigenen Wallbox, steht dort „Lädt unterwegs“.
+- Ist im Auto selbst ein niedrigeres Ladeziel eingestellt als in der App, siehst du das auf der Seite Auto und als Hinweis.
+
 ## 0.73.0
 
 - Neu: **Hinweise im Ruhemodus.** Unter „Ruhemodus gestalten“ gibt es dafür ein neues Element, zum Beispiel anstelle des nächsten Termins. Wie viele Hinweise es höchstens zeigt, stellst du unter Einstellungen → Hinweise ein. Warnungen stehen oben.
