@@ -4,6 +4,7 @@ import { esc, fmt } from './util.js';
 import { PO, priceColorer, nowColor } from './preisopts.js';
 import { priceLevel } from './flow.js';
 import { homeData } from './start.js';
+import { fishing, riding } from './freizeit.js';
 
 // Geräte für die Zeitfenster: Laufzeit (h) und Verbrauch (kWh) je Durchgang, typische Werte.
 // Das Auto rechnet mit dem, was bis zum Ladeziel fehlt.
@@ -27,6 +28,8 @@ const I = {
   bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
   plug: 'M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4',
   ok: 'M5 12l5 5 9-11',
+  fish: 'M2.5 12c3.5-5.5 10-6.5 14-1.5l5-3.5v10l-5-3.5c-4 5-10.5 4-14-1.5zM7.5 11h.01',
+  moto: 'M5.5 13a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M18.5 13a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M5.5 16.5l4-6h5.5l3.5 6M9.5 10.5l3 6h-3M15 10.5L13.5 6H11M6 9h3.5',
   cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
 };
 const svg = (d, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -202,18 +205,22 @@ export function calendarHints(D, now = Date.now()) {
   return out;
 }
 
-const OPEN_MIN = 10;
-const WALLBOX_OFF_MIN = 5;   // so lange darf die Wallbox schweigen, bevor ein Hinweis kommt   // ab so vielen Minuten offen zählt ein Fenster bei Heizung
+const WALLBOX_OFF_MIN = 5;   // so lange darf die Wallbox schweigen, bevor ein Hinweis kommt
 
-/** Liste der Hinweise: {level: 'warn'|'info', icon, text, sub, href}. */
+// Vorgaben, solange der Server nichts schickt (Beispielmodus). Muss zu home.hints in app/settings.py passen.
+const HINT_DEF = { wallbox: true, window: true, battery: true, price: true, snow: true, car: true, fishing: true, riding: true, window_min: 10, price_h: 2, ride_temp: 10 };
+export const hintCfg = (S) => ({ ...HINT_DEF, ...(homeData(S)?.hints || {}) });
+
+/** Liste der Hinweise: {level: 'warn'|'info'|'good', icon, text, sub, href}. */
 export function hints(S, now = Date.now()) {
   const D = homeData(S) || {};
+  const C = hintCfg(S);
   const out = [];
   const roomName = (slug) => (D.rooms || []).find((r) => r.slug === slug)?.name || '';
   // 0. Wallbox antwortet nicht: dann lädt sie im Failsafe ohne Lastmanagement und ihre Leistung fehlt im Energiefluss.
   //    Erst nach ein paar Minuten melden, damit ein kurzer Aussetzer oder ein Neustart keinen Alarm auslöst.
   const wbOff = S.wallbox?.offline_since;
-  if (wbOff != null) {
+  if (C.wallbox && wbOff != null) {
     const t = Date.parse(wbOff);
     const mins = Number.isFinite(t) ? (now - t) / 60e3 : Infinity;
     if (mins >= WALLBOX_OFF_MIN) {
@@ -224,10 +231,10 @@ export function hints(S, now = Date.now()) {
   // 1. Fenster offen, während der Raum heizt (oder draußen kalt ist und die Wärmepumpe heizt)
   const cold = (S.heatpump?.outdoor_temp ?? 99) < 15;
   const hpHeats = /heiz|heat/i.test(String(S.heatpump?.activity || ''));
-  (D.contacts || []).filter((c) => c.type === 'window' && c.open).forEach((c) => {
+  (C.window ? D.contacts || [] : []).filter((c) => c.type === 'window' && c.open).forEach((c) => {
     const room = (D.rooms || []).find((r) => r.slug === c.room);
     const mins = c.since ? Math.round((now - Date.parse(c.since)) / 60e3) : null;
-    if (mins != null && mins < OPEN_MIN) return;
+    if (mins != null && mins < C.window_min) return;
     if (!(room?.heating || (cold && hpHeats))) return;
     out.push({ level: 'warn', icon: 'window', href: `#/raum/${c.room}`,
       text: `${c.name || 'Fenster'} offen${room?.heating ? ', Heizung läuft' : ''}`,
@@ -237,14 +244,14 @@ export function hints(S, now = Date.now()) {
   out.push(...calendarHints(D, now));
   // 3. Schwache Batterien
   const low = (D.batteries || []).filter((b) => b.pct <= (D.battery_low ?? 20)).sort((a, b) => a.pct - b.pct);
-  if (low.length) out.push({ level: 'warn', icon: 'bat', href: '#/liste/batterien', text: `${low.length} Batterie${low.length === 1 ? '' : 'n'} schwach`, sub: low.slice(0, 3).map((b) => `${b.name} ${b.pct} %`).join(' · ') + (low.length > 3 ? ' …' : '') });
-  // 3. Strom wird bald teuer (in den nächsten 2 Stunden ein Abschnitt im oberen Drittel des Tages, jetzt noch nicht)
+  if (C.battery && low.length) out.push({ level: 'warn', icon: 'bat', href: '#/liste/batterien', text: `${low.length} Batterie${low.length === 1 ? '' : 'n'} schwach`, sub: low.slice(0, 3).map((b) => `${b.name} ${b.pct} %`).join(' · ') + (low.length > 3 ? ' …' : '') });
+  // 3. Strom wird bald teuer (in den nächsten Stunden ein Abschnitt im oberen Drittel des Tages, jetzt noch nicht)
   const slots = priceSlots(S);
   const day = (S.price?.today || []).slice().sort((a, b) => a - b);
-  if (day.length >= 8 && S.price?.now != null) {
+  if (C.price && day.length >= 8 && S.price?.now != null) {
     const hi = day[Math.floor((day.length * 2) / 3)];
     const nowHigh = S.price.now >= hi;
-    const soon = slots.find((s) => s.t > now && s.t < now + 2 * H && s.ct >= hi);
+    const soon = slots.find((s) => s.t > now && s.t < now + C.price_h * H && s.ct >= hi);
     if (!nowHigh && soon) {
       let end = soon.end;
       for (const s of slots) if (s.t >= soon.t && s.t === end && s.ct >= hi) end = s.end;
@@ -256,17 +263,20 @@ export function hints(S, now = Date.now()) {
     }
   }
   // Schnee auf den Modulen, jetzt oder in den nächsten zwei Tagen (geschätzt in app/pv_forecast.py)
-  const pf = S.pv_forecast;
+  const pf = C.snow ? S.pv_forecast : null;
   const at = (t) => `${dayWord(t)} ${hm(t)}`;
   if (pf?.snow) out.push({ level: 'info', icon: 'sun', href: '#/uebersicht', text: 'Schnee auf den Modulen', sub: `Ertrag voraussichtlich gering${pf.snow_until ? ` · frei etwa ab ${at(pf.snow_until)}` : ''}` });
   else if (pf?.snow_from) out.push({ level: 'info', icon: 'sun', href: '#/uebersicht', text: 'Schnee auf den Modulen erwartet', sub: `etwa ab ${at(pf.snow_from)} · morgen ${fmt(S.energy?.pv_forecast_tomorrow, 1)} statt ${fmt(pf.plain_tomorrow, 1)} kWh` });
   // 4. Auto nicht eingesteckt, obwohl bald ein günstiges Ladefenster kommt
   const need = carNeed(S);
-  if (S.wallbox?.plugged === false && need && need.kwh >= 3) {
+  if (C.car && S.wallbox?.plugged === false && need && need.kwh >= 3) {
     const w = bestWindow(S, need.h, need.kwh, need.until, now);
     if (w && w.start - now < 12 * H) out.push({ level: 'info', icon: 'plug', href: '#/auto', text: 'Auto nicht eingesteckt', sub: `günstig laden ${w.isNow ? 'jetzt' : `${dayWord(w.start)} ab ${hm(w.start)}`} · Ø ${fmt(w.ct, 1)} ct/kWh · ${fmt(need.kwh, 0)} kWh fehlen` });
   }
-  return out;
+  // 5. Draußen: Angeln und Motorrad, zuletzt, weil nichts zu tun ist
+  if (C.fishing) out.push(fishing(S, now));
+  if (C.riding) out.push(riding(S, C.ride_temp, now));
+  return out.filter(Boolean);
 }
 
 /** Fuß der Karte auf der Seite Energie: Prognose und Schalter „Wetter einbeziehen“. */
@@ -298,7 +308,7 @@ export function hinweiseCard(S, ctx = {}, U = null) {
   const list = hints(S);
   const body = list.length
     ? list.map((h) => `<a class="pl-hint ${h.level}" href="${esc(h.href || '#')}"><span class="pl-i">${svg(I[h.icon] || I.bolt)}</span><span class="pl-t"><b>${esc(h.text)}</b>${h.sub ? `<span class="k">${esc(h.sub)}</span>` : ''}</span><svg class="pl-go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>`).join('')
-    : `<div class="pl-empty">${svg(I.ok, 26)}<b>Alles in Ordnung</b><span class="k">Keine offenen Fenster bei Heizung, keine schwachen Batterien, kein teurer Strom in Sicht.</span></div>`;
+    : `<div class="pl-empty">${svg(I.ok, 26)}<b>Alles in Ordnung</b><span class="k">Gerade gibt es nichts, worum du dich kümmern musst.</span></div>`;
   return `<section class="card pl-card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px">
 <div style="display:flex;align-items:center;gap:10px"><span class="lbl">Hinweise</span>${list.length ? `<span class="pill" style="background:rgba(245,183,59,.16);color:#F5B73B">${list.length}</span>` : ''}</div>
 <div class="pl-list">${body}</div>${U ? pvRow(S, U) : ''}

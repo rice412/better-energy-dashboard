@@ -44,7 +44,9 @@ DEFAULTS: dict[str, Any] = {
         "price": {},
     },
     # Startseite: je Person Kürzel und Farbe ({person.xyz: {initials, color}}), Schwelle für "Batterie schwach".
-    "home": {"persons": {}, "battery_low": 20, "school": {}, "fuel": {}, "calendars": [], "map_tiles": "", "fireplace": {}, "room_temp": {}, "rooms": {},
+    # hints: welche Hinweise die App von selbst zeigt (web/planen.js, web/freizeit.js) und ab wann
+    "home": {"persons": {}, "battery_low": 20, "hints": {"wallbox": True, "window": True, "battery": True, "price": True, "snow": True, "car": True, "fishing": True, "riding": True,
+                                                          "window_min": 10, "price_h": 2, "ride_temp": 10}, "school": {}, "fuel": {}, "calendars": [], "map_tiles": "", "fireplace": {}, "room_temp": {}, "rooms": {},
              # Erinnerungen aus dem Kalender: Termin mit Stichwort im Titel erscheint lead Stunden vorher in den Hinweisen
              "reminders": [{"word": w, "lead": 8, "say": "rausstellen"} for w in ("müll", "abfall", "tonne", "papier", "gelber sack", "wertstoff")]},
     "system": {
@@ -301,6 +303,9 @@ def _price(val: Any) -> dict:
     if "thr_lo" in out and "thr_hi" in out and out["thr_lo"] >= out["thr_hi"]:
         raise ValueError("price: Grenze günstig muss unter Grenze teuer liegen")
     return out
+
+
+HINT_RANGES = {"window_min": (1, 240), "price_h": (1, 12), "ride_temp": (-10, 30)}
 
 
 def _merge(base: dict, patch: dict) -> dict:
@@ -831,6 +836,18 @@ def validate(patch: Any) -> dict:
                             raise ValueError("home.reminders.say: Text bis 40 Zeichen")
                         rules.append({"word": word.strip().lower(), "lead": int(_num(r.get("lead", 8), 1, 72, "home.reminders.lead")), "say": say.strip()})
                     clean[key] = rules
+                elif key == "hints":
+                    if not isinstance(val, dict) or set(val) - set(DEFAULTS["home"]["hints"]):
+                        raise ValueError("home.hints: unbekannter Hinweis")
+                    hints: dict[str, Any] = {}
+                    for k, v in val.items():
+                        if k in HINT_RANGES:
+                            hints[k] = int(_num(v, *HINT_RANGES[k], f"home.hints.{k}"))
+                        elif isinstance(v, bool):
+                            hints[k] = v
+                        else:
+                            raise ValueError(f"home.hints.{k}: true oder false")
+                    clean[key] = hints
                 elif key == "battery_low":
                     clean[key] = int(_num(val, 1, 60, "battery_low"))
                 elif key == "fuel":

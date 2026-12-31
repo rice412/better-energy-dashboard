@@ -485,7 +485,7 @@ class Weather:
 
         r1 = lambda v: None if v is None else round(v, 1)  # noqa: E731
         hours = [{"t": t * 1000, "temp": r1(r["t"]), "lo": r1(r["lo"]), "hi": r1(r["hi"]), "mm": round(r["mm"], 2), "p": round(r["p"]), "w": r1(r["w"]), "g": r1(r["g"]), "hp": r1(r["hp"]),
-                  "c": cond(t, r["c"])} for t, r in sorted(mix.items())][:48]
+                  "c": cond(t, r["c"]), "dark": dark(t)} for t, r in sorted(mix.items())][:48]
         self.result = {
             "now": {"temp": r1(measured if measured is not None else hours[0]["temp"]), "measured": measured is not None, **{k: hours[0][k] for k in ("c", "p", "mm", "w", "g")}},
             "press": pressure(mix, hpa, now), "hours": hours, "days": days(mix, obs, tz, now),

@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.72.0
+
+- Neu: **Automatische Hinweise einstellen.** Unter Einstellungen → Hinweise stehen jetzt alle Hinweise, die die App von selbst zeigt. Jeden kannst du ein- und ausschalten. Bei offenen Fenstern, schwachen Batterien und teurem Strom wählst du auch, ab wann er kommt.
+- Neu: **Angelwetter.** Der Hinweis zeigt die nächste gute Zeit innerhalb von zwei Tagen. Langsam fallender Luftdruck gilt als gut, gleichbleibender als ordentlich. Starker Regen, Gewitter, Sturm und Dunkelheit scheiden aus.
+- Neu: **Motorradwetter.** Der Hinweis zeigt, wann es sonnig, trocken und warm genug ist. Die Mindesttemperatur stellst du ein, voreingestellt sind 10 °C. Weiter als zwei Tage voraus nennt er nur den Tag.
+
 ## 0.71.0
 
 - Neu: **Luftdruck in der Wettervorhersage.** Auf der Wetterseite gibt es eine eigene Karte mit dem aktuellen Wert, dem Verlauf der letzten 24 Stunden und der Vorhersage für die nächsten zwei Tage. Dazu steht, ob der Druck steigt, fällt oder gleich bleibt.

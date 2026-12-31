@@ -1,10 +1,49 @@
-// Einstellungen → Hinweise: Regeln für Erinnerungen aus dem Kalender (home.reminders in settings.yaml).
+// Einstellungen → Hinweise: automatische Hinweise (home.hints) und Regeln für Erinnerungen aus dem Kalender (home.reminders in settings.yaml).
 // Eine Regel: Stichwort im Termintitel, Vorlauf in Stunden, Text hinter dem Titel (z. B. „rausstellen“).
 import { esc } from './util.js';
 import { homeData } from './start.js';
+import { helpBtn } from './hilfe.js';
+import { hintCfg } from './planen.js';
 
 let draft = null, msg = null;
 const LEADS = [1, 2, 4, 6, 8, 12, 16, 24, 36, 48];
+
+// Automatische Hinweise: [Schlüssel, Name, Beschreibung, Schwelle, Auswahl, Text der Auswahl]. battery_low liegt direkt unter home.
+const AUTO = [
+  ['wallbox', 'Wallbox antwortet nicht', 'nach 5 Minuten ohne Verbindung'],
+  ['window', 'Fenster offen beim Heizen', 'wenn es länger offen steht', 'window_min', [5, 10, 15, 20, 30, 60], (v) => `nach ${v} min`],
+  ['battery', 'Batterien schwach', 'in Meldern und Sensoren', 'battery_low', [5, 10, 15, 20, 25, 30], (v) => `ab ${v} %`],
+  ['price', 'Strom wird teuer', 'mit Vorwarnung', 'price_h', [1, 2, 3, 4, 6], (v) => `${v} h vorher`],
+  ['snow', 'Schnee auf den Modulen', 'jetzt oder demnächst'],
+  ['car', 'Auto nicht eingesteckt', 'vor einem günstigen Ladefenster'],
+  ['fishing', 'Angelwetter', 'nach Luftdruck, für zwei Tage'],
+  ['riding', 'Motorradwetter', 'Sonne und trocken', 'ride_temp', [0, 5, 8, 10, 12, 15, 18, 20], (v) => `ab ${v} °C`],
+];
+let hn = {}, hnErr = '';     // gerade geänderte Werte, bis der Server sie bestätigt
+
+function autoHtml(ui) {
+  const C = { ...hintCfg(ui.S), battery_low: homeData(ui.S)?.battery_low ?? 20, ...hn };
+  const rows = AUTO.map(([key, name, sub, val, opts, label]) => {
+    const list = val && (opts.includes(C[val]) ? opts : [...opts, C[val]].sort((a, b) => a - b));
+    return `<div class="dv-row"><div class="dv-t"><b>${esc(name)}${helpBtn(`hn-${key}`, name)}</b><span class="k">${esc(sub)}</span></div><div class="dv-c">
+${val ? `<select class="dv-sel" data-hn="${val}" aria-label="${esc(name)}: Schwelle"${C[key] ? '' : ' disabled'}>${list.map((v) => `<option value="${v}"${v === C[val] ? ' selected' : ''}>${esc(label(v))}</option>`).join('')}</select>` : ''}
+<button type="button" class="st-sw${C[key] ? ' on' : ''}" role="switch" aria-checked="${!!C[key]}" aria-label="${esc(name)}" data-hns="${key}"></button></div></div>`;
+  }).join('');
+  return `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="lbl">Automatische Hinweise</span>${hnErr ? `<span class="em-msg">${esc(hnErr)}</span>` : ''}<span class="k" style="margin-left:auto">Gilt sofort, für alle Displays</span></div>
+<div class="hn-grid">${rows}</div>`;
+}
+
+async function saveHint(ui, key, value, draw) {
+  hn[key] = value; hnErr = ''; draw();
+  try {
+    const home = key === 'battery_low' ? { battery_low: value } : { hints: { [key]: value } };
+    const r = await fetch(ui.api('api/settings'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ home }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Fehler ${r.status}`);
+    // Der neue Stand kommt über die Verbindung kurz danach, bis dahin gilt der getippte Wert
+    setTimeout(() => { if (hn[key] === value) { delete hn[key]; draw(); } }, 2500);
+  } catch (e) { delete hn[key]; hnErr = String(e.message || e); }
+  draw();
+}
 
 export function remindersHtml(ui, phone) {
   if (!draft) draft = JSON.parse(JSON.stringify(homeData(ui.S)?.reminders || []));
@@ -14,7 +53,8 @@ export function remindersHtml(ui, phone) {
 <input class="dv-sel" data-rm="${i}" data-k="say" value="${esc(r.say || '')}" maxlength="40" placeholder="Text, z. B. rausstellen" aria-label="Text" style="width:${phone ? '100%' : '180px'}">
 <button type="button" class="nav3d" data-rma="del" data-v="${i}" aria-label="Regel löschen" style="height:38px;padding:0 12px;border-radius:11px">Löschen</button></div>`).join('');
   return `<section class="card" style="flex:${phone ? '0 0 auto' : '1 1 0'};min-height:0;display:flex;flex-direction:column;gap:4px;overflow-y:auto">
-<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="lbl">Erinnerungen aus dem Kalender</span>${msg ? `<span class="em-msg${msg.ok ? ' ok' : ''}">${esc(msg.text)}</span>` : ''}<span class="k" style="margin-left:auto">Erscheinen in der Karte „Hinweise“</span></div>
+${autoHtml(ui)}
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:18px"><span class="lbl">Erinnerungen aus dem Kalender</span>${msg ? `<span class="em-msg${msg.ok ? ' ok' : ''}">${esc(msg.text)}</span>` : ''}<span class="k" style="margin-left:auto">Erscheinen in der Karte „Hinweise“</span></div>
 <span class="k" style="padding:6px 0 4px">Enthält ein Termin das Stichwort, steht er so viele Stunden vor Beginn als Hinweis. Ganztägige Termine beginnen um Mitternacht: „8 h vorher“ heißt ab 16 Uhr am Vorabend, sichtbar bis 10 Uhr am Tag selbst. Groß- und Kleinschreibung zählt nicht.</span>
 ${rows || '<span class="k" style="padding:10px 0">Keine Regeln.</span>'}
 <div style="display:flex;gap:10px;padding-top:10px;flex-wrap:wrap"><button type="button" class="nav3d" data-rma="add" style="height:38px;padding:0 16px;border-radius:11px">+ Regel</button>
@@ -32,10 +72,14 @@ export function initReminders(ui, $view, draw) {
     if (r) r[f.dataset.k] = f.dataset.k === 'lead' ? Number(f.value) : f.value;
   });
   $view.addEventListener('change', (e) => {
+    const s = e.target.closest('[data-hn]');
+    if (s) { saveHint(ui, s.dataset.hn, Number(s.value), draw); return; }
     const f = e.target.closest('[data-rm][data-k="lead"]');
     if (f && draft?.[Number(f.dataset.rm)]) draft[Number(f.dataset.rm)].lead = Number(f.value);
   });
   $view.addEventListener('click', async (e) => {
+    const sw = e.target.closest('[data-hns]');
+    if (sw) { saveHint(ui, sw.dataset.hns, sw.getAttribute('aria-checked') !== 'true', draw); return; }
     const b = e.target.closest('[data-rma]');
     if (!b || !draft) return;
     const op = b.dataset.rma;
