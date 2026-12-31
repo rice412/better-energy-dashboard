@@ -76,6 +76,9 @@ DEFAULTS: dict[str, Any] = {
     },
     # Solarprognose (app/pv_forecast.py): true = aus der Wettervorhersage rechnen, mit gelerntem Ertrag und Schnee
     "pv_forecast": {"adjust": True},
+    # Wettervorhersage aus mehreren Quellen (app/weather.py). online = weitere Wettermodelle von Open-Meteo dazunehmen;
+    # dafür geht der auf etwa 1 km gerundete Standort dorthin, deshalb nur auf Wunsch
+    "weather": {"online": False},
     # Fahrzeug und Ladeziel für die Ladevorschau auf der Seite "Auto".
     "car": {
         "name": "Cupra Tavascan",
@@ -192,6 +195,8 @@ DEFAULTS: dict[str, Any] = {
         "heatpump_flow_temp": "sensor.boiler_curflowtemp",
         "heatpump_compressor": "sensor.boiler_hpcompspd",
         "outdoor_temp": "sensor.boiler_outdoortemp",
+        # Außensensor, an dem die Wettervorhersage lernt. Leer = outdoor_temp
+        "weather_temp": "",
         "heatpump_return_temp": "sensor.boiler_rettemp",
         "heatpump_ww_temp": "sensor.boiler_hptw1",
         "heatpump_ww_temp_internal": "sensor.boiler_wwcurtemp",
@@ -308,7 +313,8 @@ def _merge(base: dict, patch: dict) -> dict:
 
 # Karten je Seite und Zeilen (Tablet) der Seite. Muss zu web/layout.js passen.
 LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
-    "start": (8, ("personen", "vertretung", "uhr", "raeume", "fluss", "status", "preis", "kalender", "karte", "hinweise", "fenster")),
+    "start": (8, ("personen", "vertretung", "uhr", "raeume", "fluss", "status", "preis", "kalender", "karte", "hinweise", "fenster", "wetter")),
+    "wetter": (8, ("jetzt", "tage", "stunden", "quellen")),
     "uebersicht": (8, ("kpi-netz", "kpi-haus", "kpi-pv", "kpi-kosten", "fluss", "preis")),
     "e-plan": (8, ("fenster", "hinweise")),
     "e-batterie": (8, ("fahrplan", "ersparnis", "verbrauch")),
@@ -509,7 +515,7 @@ ROOM_INNER_KEY = re.compile(r"^raum-[a-z0-9-]{1,40}\.([a-z]+)$")
 
 # Badges der Raumleiste auf der Startseite: Räume wechseln, deshalb Elemente per Name statt fester Liste
 BADGE_KEY = "start.raeume"
-BADGE_ID = re.compile(r"^(e-(energie|heizung|tavascan|kameras|alarm)|r-[a-z0-9-]{1,40}|p-[a-z0-9-]{1,40})$")
+BADGE_ID = re.compile(r"^(e-(energie|heizung|tavascan|kameras|alarm|wetter)|r-[a-z0-9-]{1,40}|p-[a-z0-9-]{1,40})$")
 BADGE_MAX = 40
 
 
@@ -990,6 +996,11 @@ def validate(patch: Any) -> dict:
                 if key == "adjust":
                     if not isinstance(val, bool):
                         raise ValueError("pv_forecast.adjust: true oder false")
+                    clean[key] = val
+            elif section == "weather":
+                if key == "online":
+                    if not isinstance(val, bool):
+                        raise ValueError("weather.online: true oder false")
                     clean[key] = val
             elif section == "car":
                 if key == "name":

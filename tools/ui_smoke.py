@@ -244,6 +244,12 @@ async def run() -> None:
         await page_ok(pg, errs, room, "[data-egrid^='raum-']", "Raumseite")
         await page_ok(pg, errs, "#/liste/lichter", "[data-egrid='liste-lichter']", "Liste Lichter")
         await page_ok(pg, errs, "#/kalender", "[data-egrid='kalender']", "Kalender")
+        await page_ok(pg, errs, "#/wetter", "[data-egrid='wetter'] .wx-day", "Wetter")
+        check(await pg.locator(".wx-q").count() == 2, "Wetter: zwei Quellen, derselbe Dienst zählt einmal")
+        check(await pg.locator(".wx-day").count() == 7, "Wetter: sieben Tage")
+        await pg.select_option("[data-wxsensor]", "sensor.garten_temperatur")
+        await asyncio.sleep(3)
+        check(await pg.input_value("[data-wxsensor]") == "sensor.garten_temperatur", "Wetter: Außensensor gewählt")
         await page_ok(pg, errs, "#/ruhe", ".rh-page [data-egrid='ruhe']", "Ruhemodus-Vorschau")
 
         # Bearbeiten: Startseite, Inhalt der Raum-Badges anordnen und speichern (war schon einmal kaputt)

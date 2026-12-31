@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.70.0
+
+- Neu: **Wettervorhersage aus mehreren Quellen.** Die App nimmt alle Wetterdienste aus Home Assistant und mischt daraus eine Vorhersage für die nächsten 48 Stunden und 7 Tage. Du findest sie über „Wetter“ in der Raumleiste. Für die Startseite gibt es eine kleine Karte unter Bearbeiten → „+ Karte“.
+- **Die Vorhersage lernt dazu.** Jede Stunde vergleicht die App, welcher Dienst die Temperatur an deinem Außensensor richtig vorhergesagt hat. Wer besser liegt, zählt mehr, und wer immer zu warm oder zu kalt liegt, wird korrigiert. Nach etwa zwei Tagen siehst du die Abweichung jeder Quelle und die der Mischung.
+- Bei Regen und Wind zählen alle Quellen gleich, weil dafür kein Messwert vom Haus vorliegt.
+- Wenn du willst, kommen drei Wettermodelle von Open-Meteo dazu. Der Schalter ist zunächst aus, weil dafür der ungefähre Standort an diesen Dienst geht.
+
 ## 0.69.0
 
 - Die Startseite zeigt die Standorte jetzt auf **einer gemeinsamen Karte** statt auf einer Karte je Person. Der Ausschnitt passt sich an, sodass immer alle zu sehen sind. Sind mehrere am selben Ort, stehen ihre Punkte nebeneinander.

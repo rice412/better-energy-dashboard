@@ -194,6 +194,7 @@ const COARSE_LAYOUT = {
     'liste-rollos': [{ id: 'gruppen', x: 1, y: 1, w: 12, h: 1 }, { id: 'offen', x: 1, y: 2, w: 4, h: 7 }, { id: 'zu', x: 5, y: 2, w: 4, h: 7 }, { id: 'steuerung', x: 9, y: 2, w: 4, h: 7 }],
     'liste-sicherheit': [{ id: 'unsicher', x: 1, y: 1, w: 6, h: 8 }, { id: 'sicher', x: 7, y: 1, w: 6, h: 8 }],
     'liste-batterien': [{ id: 'schwach', x: 1, y: 1, w: 6, h: 8 }, { id: 'ok', x: 7, y: 1, w: 6, h: 8 }],
+    wetter: [{ id: 'jetzt', x: 1, y: 1, w: 3, h: 4 }, { id: 'stunden', x: 4, y: 1, w: 9, h: 4 }, { id: 'tage', x: 1, y: 5, w: 8, h: 4 }, { id: 'quellen', x: 9, y: 5, w: 4, h: 4 }],
     kalender: [{ id: 'monat', x: 1, y: 1, w: 8, h: 8 }, { id: 'tag', x: 9, y: 1, w: 4, h: 8 }],
     alarm: [{ id: 'status', x: 1, y: 1, w: 4, h: 8 }, { id: 'melder', x: 5, y: 1, w: 8, h: 8 }],
     'alarm-st': [{ id: 'scharf', x: 1, y: 1, w: 4, h: 4 }, { id: 'pin', x: 1, y: 5, w: 4, h: 4 }, { id: 'nacht', x: 5, y: 1, w: 4, h: 8 }, { id: 'reaktion', x: 9, y: 1, w: 4, h: 8 }],
@@ -204,6 +205,7 @@ const COARSE_LAYOUT = {
     ],
   },
   phone: {
+    wetter: [{ id: 'jetzt', x: 1, y: 1, w: 4, h: 2 }, { id: 'stunden', x: 1, y: 3, w: 4, h: 3 }, { id: 'tage', x: 1, y: 6, w: 4, h: 5 }, { id: 'quellen', x: 1, y: 11, w: 4, h: 5 }],
     alarm: [{ id: 'status', x: 1, y: 1, w: 4, h: 4 }, { id: 'melder', x: 1, y: 5, w: 4, h: 5 }],
     'alarm-st': [{ id: 'scharf', x: 1, y: 1, w: 4, h: 3 }, { id: 'nacht', x: 1, y: 4, w: 4, h: 2 }, { id: 'reaktion', x: 1, y: 6, w: 4, h: 3 }, { id: 'pin', x: 1, y: 9, w: 4, h: 2 }],
     start: [
@@ -422,7 +424,8 @@ export const hasCustom = (profile, page) => { const o = custom?.[profile]?.[page
 
 /** Seiten und Karten für den Editor. Muss zu app/settings.py (LAYOUT_PAGES) passen. */
 export const LAYOUT_PAGES = [
-  ['start', 'Start', { personen: 'Personen', vertretung: 'Vertretungsplan', uhr: 'Uhr und Spritpreise', raeume: 'Räume', fluss: 'Energiefluss', status: 'Status', preis: 'Strompreis', kalender: 'Termine', karte: 'Standorte', hinweise: 'Hinweise', fenster: 'Günstige Zeitfenster' }],
+  ['start', 'Start', { personen: 'Personen', vertretung: 'Vertretungsplan', uhr: 'Uhr und Spritpreise', raeume: 'Räume', fluss: 'Energiefluss', status: 'Status', preis: 'Strompreis', kalender: 'Termine', karte: 'Standorte', hinweise: 'Hinweise', fenster: 'Günstige Zeitfenster', wetter: 'Wetter' }],
+  ['wetter', 'Wetter', { jetzt: 'Jetzt', tage: 'Nächste Tage', stunden: 'Stunden', quellen: 'Quellen und Genauigkeit' }],
   ['uebersicht', 'Energie', { 'kpi-netz': 'Netz', 'kpi-haus': 'Haus', 'kpi-pv': 'Solar', 'kpi-kosten': 'Kosten', fluss: 'Energiefluss', preis: 'Strompreis' }],
   // Muss zu web/ruhe.js (RUHE_ITEMS) passen
   ['ruhe', 'Ruhemodus', { uhr: 'Uhrzeit', datum: 'Datum', preis: 'Strompreis', haus: 'Hausverbrauch', solar: 'Solarleistung', batterie: 'Hausbatterie', netz: 'Netz', kosten: 'Kosten heute', aussen: 'Außentemperatur', auto: 'Auto', termin: 'Nächster Termin', preisband: 'Strompreis nächste Stunden' }],

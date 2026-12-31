@@ -362,7 +362,12 @@ STATES["climate.wz_thermostat"] = _st("climate.wz_thermostat", "heat", friendly_
 STATES["climate.kueche_display"] = _st("climate.kueche_display", "heat", friendly_name="Küche Wanddisplay", temperature=22.0, current_temperature=20.8,
                                        current_humidity=58, hvac_action="heating", min_temp=5, max_temp=35, target_temp_step=0.5, hvac_modes=["off", "heat"], supported_features=385)
 # Wetter (Vorhersage über weather.get_forecasts) für eigene Karten
-STATES["weather.zuhause"] = _st("weather.zuhause", "partlycloudy", friendly_name="Wetter", temperature=6.4, temperature_unit="°C", humidity=81, wind_speed=14, wind_speed_unit="km/h")
+STATES["weather.zuhause"] = _st("weather.zuhause", "partlycloudy", friendly_name="Wetter", temperature=6.4, temperature_unit="°C", humidity=81, wind_speed=14, wind_speed_unit="km/h",
+                                supported_features=3, attribution="Beispieldienst A")
+# Zweite Quelle für die gemischte Vorhersage und ein zweiter Eintrag desselben Dienstes, der nicht doppelt zählen darf
+STATES["weather.zweite"] = _st("weather.zweite", "cloudy", friendly_name="Zweiter Dienst", temperature=6.0, temperature_unit="°C", supported_features=3, attribution="Beispieldienst B")
+STATES["weather.zweite_kopie"] = _st("weather.zweite_kopie", "cloudy", friendly_name="Zweiter Dienst, Kopie", temperature=6.0, temperature_unit="°C", supported_features=3, attribution="Beispieldienst B")
+STATES["sensor.garten_temperatur"] = _st("sensor.garten_temperatur", "5.9", "°C", friendly_name="Garten Temperatur", device_class="temperature", state_class="measurement")
 for _e, _a in (("lock.garage_tuer", "garage"), ("climate.wz_thermostat", "wohnzimmer"), ("climate.kueche_display", "kueche")):
     HOME_REG["entity_registry"].append({"entity_id": _e, "area_id": _a, "labels": []})
 # Zwei erfundene Kameras mit Funktionen wie bei Reolink (Licht, Sirene, Schwenken, Erkennung, Einstellungen)
@@ -585,6 +590,14 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
             fc = [{"datetime": (now + (timedelta(days=i) if daily else timedelta(hours=i))).isoformat(), "condition": conds[i % 8],
                    "temperature": round(5 + 3 * math.sin(i / 2), 1), "templow": round(1 + 2 * math.sin(i / 3), 1) if daily else None,
                    "precipitation_probability": (i * 13) % 90} for i in range(1, 13)]
+            if not daily:      # acht Tage stündlich, Tagesgang und jeden dritten Tag Regen; die Quellen weichen voneinander ab
+                off = 0.0 if eid == "weather.zuhause" else 1.2
+                fc = []
+                for i in range(192):
+                    t = now + timedelta(hours=i)
+                    wet = (i + int(off * 2)) // 9 % 5 == 2
+                    fc.append({"datetime": t.isoformat(), "condition": "rainy" if wet else conds[i // 5 % 3], "temperature": round(5 + off + 3 * math.sin((t.astimezone().hour - 9) / 24 * 2 * math.pi) + math.sin(i / 30), 1),
+                               "precipitation": 0.8 if wet else 0.0, "precipitation_probability": 80 if wet else 10, "wind_speed": 12 + 6 * math.sin(i / 11), "wind_gust_speed": 24 + 10 * math.sin(i / 11)})
             await ws.send_json({"id": mid, "type": "result", "success": True, "result": {"response": {eid: {"forecast": fc}}}})
         elif kind == "call_service":
             sd = data.get("service_data", {})

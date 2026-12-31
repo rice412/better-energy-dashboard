@@ -37,6 +37,7 @@ import { openEntity } from './entity.js';
 import { kamerasHtml, syncCams, openCamera } from './kameras.js';
 import { startHtml, listeHtml, listAction, schoolAck, kartePageHtml, homeData, syncRoomBars } from './start.js';
 import { syncMaps, mapAction } from './maps.js';
+import { wetterHtml, weatherAction } from './wetter.js';
 import { kalenderHtml, calAction } from './kalender.js';
 
 const DESIGN_W = 1280;
@@ -92,6 +93,7 @@ const route = () => {
   if (r.startsWith('liste/')) return 'liste';
   if (r.startsWith('karte/')) return 'karte';
   if (r === 'kalender') return 'kalender';
+  if (r === 'wetter') return 'wetter';
   if (r === 'kameras') return 'kameras';
   if (r === 'alarm') return 'alarm';
   if (r === 'ruhe') return 'ruhe';
@@ -103,7 +105,7 @@ const karteId = () => decodeURIComponent((location.hash || '').replace(/^#\/?kar
 const roomSlug = () => decodeURIComponent((location.hash || '').replace(/^#\/?raum\//, ''));
 
 
-const isOn = (id, cur) => id === cur || (id === 'start' && (cur === 'raum' || cur === 'liste' || cur === 'karte' || cur === 'kalender' || cur === 'kameras' || cur === 'alarm'));
+const isOn = (id, cur) => id === cur || (id === 'start' && (cur === 'raum' || cur === 'liste' || cur === 'karte' || cur === 'kalender' || cur === 'wetter' || cur === 'kameras' || cur === 'alarm'));
 
 function topHtml(cur) {
   const tabs = NAV.map(([id, label, d]) => {
@@ -139,7 +141,7 @@ function bottomHtml(cur) {
 }
 
 // Seiten, die schon ein Smartphone-Layout haben. Für die anderen erscheint ein Hinweis.
-const PHONE_PAGES = new Set(['start', 'raum', 'liste', 'karte', 'kalender', 'kameras', 'uebersicht', 'auto', 'waermepumpe', 'einstellungen', 'ruhe', 'seite', 'alarm']);
+const PHONE_PAGES = new Set(['start', 'raum', 'liste', 'karte', 'kalender', 'wetter', 'kameras', 'uebersicht', 'auto', 'waermepumpe', 'einstellungen', 'ruhe', 'seite', 'alarm']);
 
 function viewHtml(cur) {
   if (!ui.S) {
@@ -155,6 +157,7 @@ function viewHtml(cur) {
   if (cur === 'karte') return kartePageHtml(karteId(), ui.S);
   if (cur === 'alarm') return alarmHtml(ui.S, ui, phone ? 'phone' : 'tablet');
   if (cur === 'kameras') return kamerasHtml(ui.S, ui, phone ? 'phone' : 'tablet');
+  if (cur === 'wetter') return wetterHtml(ui.S, ui, phone ? 'phone' : 'tablet');
   if (cur === 'kalender') return kalenderHtml(homeData(ui.S), ui, phone ? 'phone' : 'tablet');
   if (cur === 'uebersicht') return overviewHtml(ui.S, ui.H, ui, phone ? 'phone' : 'tablet');
   if (cur === 'waermepumpe') return wpHtml(ui.S, ui, phone ? 'phone' : 'tablet');
@@ -297,6 +300,8 @@ $view.addEventListener('pointercancel', () => { held = null; });
 $view.addEventListener('change', (e) => {
   const dv = e.target.closest?.('[data-dvsel]');
   if (dv) { deviceAction(ui, homeData(ui.S), 'option', { id: dv.dataset.dvsel, val: dv.value }, draw); draw(); return; }
+  const ws = e.target.closest?.('[data-wxsensor]');
+  if (ws) { weatherAction(ui, { entities: { weather_temp: ws.value } }, draw); return; }
   const st = e.target.closest?.('[data-suntime]');
   if (st && /^(\d\d:\d\d)?$/.test(st.value)) { sonneAction(ui, homeData(ui.S), st.dataset.suntime, { val: st.value, day: st.dataset.day }, draw); draw(); return; }
   const t = e.target.closest?.('[data-fptime]');
@@ -376,6 +381,7 @@ $view.addEventListener('click', (e) => {
   if (kind === 'lst') { listAction(ui, ui.S, id, a.dataset); draw(); return; }
   if (kind === 'au') { autoRun(ui, ui.S, id); draw(); setTimeout(draw, 4100); return; }
   if (kind === 'ww') { autoAction(ui, ui.S, id, a.dataset, sendWw); draw(); return; }
+  if (kind === 'wx') { weatherAction(ui, { weather: { online: id === '1' } }, draw); return; }
   if (kind === 'pvadj') { pvAdjust(ui, id === '1', draw); return; }
   if (kind === 'bplearn') { learnAction(ui, id === '1', draw); return; }
   if (kind === 'ovs') {

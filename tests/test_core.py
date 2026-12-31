@@ -2361,3 +2361,92 @@ def test_one_map_replaces_person_maps():
     # Ohne passenden Nachbarn bleibt der Platz frei, andere Karten bleiben unberührt
     got = _layout({"tablet": {"start": [c("karte-2", 1, 1, 12, 8), c("karte-3", 13, 1, 12, 8), c("uhr", 1, 9, 24, 4)]}})["tablet"]["start"]
     assert {x["id"]: x["w"] for x in got} == {"karte": 12, "uhr": 24}
+
+
+# --- Wetter aus mehreren Quellen ------------------------------------------------------------------
+
+def _wx_zeit():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo("Europe/Berlin")
+    return tz, datetime(2026, 5, 20, 12, 0, tzinfo=tz).timestamp()
+
+
+def _wx_reihe(now, temp, **more):
+    cur = int(now // 3600 * 3600)
+    return {cur + h * 3600: {"t": temp, "mm": 0.0, "p": 10, "w": 10.0, "g": 20.0, "c": "cloudy", **more} for h in range(192)}
+
+
+def test_wetter_lernt_korrektur_und_gewicht():
+    from app import weather as W
+
+    tz, now = _wx_zeit()
+    fc, obs = {}, {}
+    for n in range(1, 20 * 24):
+        t = int(now) - n * 3600
+        obs[t] = 10.0
+        # "gut" liegt immer 2 Grad zu hoch (korrigierbar), "wild" schwankt um 4 Grad
+        fc[t] = {"gut": [12.0] * 4, "wild": [10 + (4 if n % 2 else -4)] * 4, W.MIX: [10.5] * 4}
+    k = W.learn(fc, obs, tz, now)
+    assert 1.7 < k["gut"][0]["bias"][2] <= 2.0 and abs(k["wild"][0]["bias"][2]) < 0.3
+    assert k["gut"][0]["mse"] < k["wild"][0]["mse"] / 5 and W.MIX not in k
+    mix = W.blend({"gut": _wx_reihe(now, 17.0), "wild": _wx_reihe(now, 21.0)}, k, tz, now)
+    assert 15.0 < mix[int(now) + 24 * 3600]["t"] < 16.0
+    s = W.score(fc, obs, now)
+    assert s["gut"]["mae"] == 2.0 and s["wild"]["mae"] == 4.0 and s[W.MIX]["mae"] == 0.5
+    # ohne Vergleichswerte zählen alle gleich
+    assert W.blend({"a": _wx_reihe(now, 10.0), "b": _wx_reihe(now, 14.0)}, {}, tz, now)[int(now) + 7200]["t"] == 12.0
+
+
+def test_wetter_messwert_wirkt_nur_kurz():
+    from app import weather as W
+
+    tz, now = _wx_zeit()
+    mix = W.blend({"a": _wx_reihe(now, 10.0)}, {}, tz, now, measured=12.0)
+    assert mix[int(now)]["t"] == 12.0 and 10.2 < mix[int(now) + 6 * 3600]["t"] < 10.4 and mix[int(now) + 24 * 3600]["t"] < 10.01
+
+
+def test_wetter_regen_und_tage():
+    from app import weather as W
+
+    tz, now = _wx_zeit()
+    wet, dry = _wx_reihe(now, 10.0, mm=1.0, p=90, c="rainy"), _wx_reihe(now, 11.0, c="sunny")
+    assert W.blend({"a": wet, "b": wet}, {}, tz, now)[int(now)]["c"] == "rainy"
+    assert W.blend({"a": dry, "b": dry, "c": _wx_reihe(now, 10.0, mm=0.1, p=40, c="rainy")}, {}, tz, now)[int(now)]["c"] == "sunny"
+    d = W.days(W.blend({"a": dry}, {}, tz, now), {int(now) - 3600: 19.0, int(now) - 86400: 30.0}, tz, now)
+    assert len(d) == 7 and d[0]["max"] == 19.0 and d[1]["max"] == 11.0 and d[0]["sure"] is None and d[1]["c"] == "sunny"
+    d = W.days(W.blend({"a": _wx_reihe(now, 10.0), "b": _wx_reihe(now, 16.0)}, {}, tz, now), {}, tz, now)
+    assert d[1]["sure"] == "unsicher"
+
+
+def test_wetter_quellen_vereinheitlicht():
+    from app import weather as W
+
+    r = W.from_ha([{"datetime": "2026-05-20T10:00:00Z", "temperature": 50, "wind_speed": 10, "precipitation": 1}, {"datetime": "x"}, {"datetime": "2026-05-20T11:00:00+00:00", "temperature": None}],
+                  {"temperature_unit": "°F", "wind_speed_unit": "m/s", "precipitation_unit": "in"})
+    (v,) = r.values()
+    assert v["t"] == 10 and v["w"] == 36 and v["mm"] == 25.4
+    o = W.from_online({"hourly": {"time": [0, 3600], "temperature_2m": [5, 6], "precipitation": [9, 0.4], "weather_code": [61, 95]}})
+    assert o[0]["mm"] == 0.4 and o[0]["c"] == "rainy" and o[0]["p"] is None and o[3600]["mm"] is None and o[3600]["c"] == "lightning-rainy"
+    assert W.from_online({"error": True}) == {}
+    a = {"supported_features": 3, "attribution": "Dienst A"}
+    st = {"weather.a": {"state": "sunny", "attributes": a}, "weather.a2": {"state": "sunny", "attributes": a}, "weather.weg": {"state": "unavailable", "attributes": a},
+          "weather.nur_tage": {"state": "sunny", "attributes": {"supported_features": 1}}}
+    assert [x[2] for x in W.pick(st)] == ["weather.a"]
+
+
+def test_wetter_merkt_sich_vorhersagen(tmp_path):
+    from app import weather as W
+    from app.settings import validate
+
+    with pytest.raises(ValueError):
+        validate({"weather": {"online": 1}})
+    tz, now = _wx_zeit()
+    w = W.Weather(None, None, tmp_path)
+    src = {"a": _wx_reihe(now, 10.0)}
+    assert w.note(src, src["a"], now) and not w.note({"a": _wx_reihe(now, 20.0)}, src["a"], now + 60)     # je Stunde nur einmal
+    w._save()
+    assert W.Weather(None, None, tmp_path).fc == w.fc and w.fc[int(now) + 24 * 3600]["a"] == [None, None, 10.0, None]
+    w.path.write_text("kaputt")
+    assert W.Weather(None, None, tmp_path).fc == {}
