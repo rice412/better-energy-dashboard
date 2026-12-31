@@ -19,6 +19,7 @@ import sys
 import tempfile
 import time
 import urllib.request
+from contextlib import contextmanager
 from pathlib import Path
 
 from playwright.async_api import async_playwright
@@ -86,8 +87,8 @@ async def long_press(pg, selector: str) -> None:
 
 async def run() -> None:
     async with async_playwright() as p:
-        exe = os.environ.get("BED_CHROME")
-        browser = await p.chromium.launch(executable_path=exe or None, args=["--no-sandbox"])
+        exe = find_chrome()
+        browser = await p.chromium.launch(executable_path=exe, args=["--no-sandbox"])
         errs: list[str] = []
 
         def watch(pg):
@@ -333,7 +334,15 @@ async def run() -> None:
         await browser.close()
 
 
-def main() -> int:
+def find_chrome() -> str | None:
+    """BED_CHROME oder ein schon vorhandener Browser; None = der von Playwright installierte."""
+    found = sorted(Path("/opt/pw-browsers").glob("chromium-*/*/chrome"))
+    return os.environ.get("BED_CHROME") or (str(found[-1]) if found else None)
+
+
+@contextmanager
+def servers():
+    """Nachgebautes Home Assistant und App mit leerer Konfiguration, auch für tools/shots.py."""
     cfg = tempfile.mkdtemp(prefix="bed-smoke-")
     env = {**os.environ, "HA_URL": f"http://127.0.0.1:{HA_PORT}", "HA_TOKEN": "test", "BED_CONFIG_DIR": cfg, "NO_PROXY": "127.0.0.1,localhost"}
     procs = [
@@ -347,10 +356,17 @@ def main() -> int:
         # Müllkalender des Test-HA einbinden: morgen Restabfall, ergibt am Vorabend einen Hinweis
         http("api/settings", {"home": {"calendars": ["calendar.muell"]}}, "PUT")
         time.sleep(2)   # Registry und erster Stand von Home Assistant
-        asyncio.run(run())
+        yield
     finally:
         for p in procs:
             p.terminate()
+        for p in procs:
+            p.wait(timeout=10)
+
+
+def main() -> int:
+    with servers():
+        asyncio.run(run())
     print(f"\n{len(failures)} Fehler" + (":\n- " + "\n- ".join(failures) if failures else ""), flush=True)
     return 1 if failures else 0
 
