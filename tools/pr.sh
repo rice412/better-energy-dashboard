@@ -17,8 +17,8 @@ url=$(gh api "repos/$repo/pulls?head=${repo%%/*}:$branch&state=open" --jq '.[0].
 echo "$url"
 
 sha=$(git rev-parse HEAD)
-for _ in $(seq 32); do
-  sleep 15
+for _ in $(seq 100); do
+  sleep 5
   state=$(gh api "repos/$repo/commits/$sha/check-runs" --jq '[.check_runs[] | .conclusion // "läuft"] | unique | join(",")')
   case "$state" in ""|*läuft*) ;; success) echo "GitHub-Prüfung bestanden"; exit 0 ;; *) echo "GitHub-Prüfung: $state"; exit 1 ;; esac
 done

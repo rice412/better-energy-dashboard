@@ -142,14 +142,20 @@ async def set_entity_labels(ha: HAClient, reg: Registry, eid: Any, labels: Any) 
 
 
 async def run(ha: HAClient, reg: Registry) -> None:
-    """Lädt die Registry beim Start und danach jede Minute."""
+    """Lädt die Registry, sobald Home Assistant verbunden ist, und danach jede Minute."""
     while True:
         if ha.connected:
             try:
+                first = not reg.ready
                 await fetch(ha, reg)
+                if first and reg.ready:
+                    ha.changed.set()   # sofort anzeigen, nicht erst bei der nächsten Zustandsänderung
             except Exception as exc:  # noqa: BLE001
                 log.warning("Registry nicht lesbar: %s", exc)
-        await asyncio.sleep(5 if not reg.ready else REFRESH_S)
+                await asyncio.sleep(5)
+                continue
+        # Vor der ersten Registry zeigt die Startseite Beispieldaten: Verbindung deshalb eng abwarten
+        await asyncio.sleep(REFRESH_S if reg.ready else 0.2)
 
 
 # Feste Temperatursensoren je Raum (Raum-Slug -> sensor). Ohne Eintrag zählt der Durchschnitt aller Temperatursensoren des Raums.
