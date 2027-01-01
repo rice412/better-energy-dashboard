@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.79.1
+
+- Die Raum-Badges in zwei Reihen kommen mit weniger Rand aus. Die Karte „Räume“ lässt sich unter Bearbeiten jetzt flacher ziehen, ohne dass die Badges merklich kleiner werden. Den gewonnenen Platz bekommen die anderen Karten.
+
 ## 0.79.0
 
 - **Schneller beim Öffnen:** Der Browser speichert die Dateien der Oberfläche jetzt, bis ein Update kommt. Vorher fragte er bei jedem Laden für jede der rund 50 Dateien einzeln nach. Nach einem Update holt er automatisch alles neu.
