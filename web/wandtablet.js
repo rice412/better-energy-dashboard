@@ -216,6 +216,7 @@ ${row('Bildschirm wach halten', 'Das Tablet geht nicht in den Standby, solange d
 ${row('Klingel-Popup', 'Klingelt es, öffnet sich das Livebild der Klingel mit Ton, egal auf welcher Seite.', sw('bell', 'Klingel-Popup'))}
 ${row('Popup schließt nach', 'Ohne Berührung schließt sich das Klingel-Popup wieder.', sel('bellClose', [[30, '30 Sekunden'], [60, '1 Minute'], [120, '2 Minuten'], [300, '5 Minuten']], 'Popup schließt nach'))}
 ${embedded() ? row('Vollbild', 'Blendet die Kopfzeile und die Seitenleiste von Home Assistant aus. Du öffnest sie über das Menüsymbol oben links.', sw('full', 'Vollbild')) : ''}
+${phone ? '' : row('Räume auf der Startseite', 'In einer Zeile zum Wischen oder in zwei Reihen. Ist es zu eng, zieh die Karte „Räume“ unter Bearbeiten höher.', sel('rows', [[1, 'Eine Zeile'], [2, 'Zwei Reihen']], 'Räume auf der Startseite'))}
 ${phone ? '' : row('Hauptmenü oben', 'Zeigt Start, Energie, Auto, Wärmepumpe und Einstellungen als Leiste. Ohne sie öffnest du die Seiten über den Energiefluss der Startseite.', sw('menu', 'Hauptmenü oben'))}
 ${row('Wischen zwischen Seiten', 'Links oder rechts wischen wechselt zwischen Start, Energie, Auto und Wärmepumpe.', sw('swipe', 'Wischen zwischen Seiten'))}
 </section>`;

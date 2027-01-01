@@ -11,6 +11,7 @@ import { customPages } from './eigene.js';
 import { alarmBadge } from './alarm.js';
 import { wetterCard } from './wetter.js';
 import { haMenuBtn } from './vollbild.js';
+import { devicePrefs } from './device.js';
 
 // Startseite: Personen, Räume, Energiefluss, Preis, Status, Termine, Standorte.
 // Daten aus S.home (Server), solange es die noch nicht gibt, Beispieldaten (DEMO_HOME).
@@ -157,6 +158,21 @@ export function badgeItems(D) {
   return all;
 }
 
+/** Badges auf zwei Reihen verteilen. Eine eigene Anordnung mit genau zwei Zeilen bleibt erhalten, sonst werden beide etwa gleich breit. */
+export function twoRows(list, order = null) {
+  const ys = order ? [...new Set(order.map((c) => c.y))] : [];
+  if (ys.length === 2) {
+    const first = new Set(order.filter((c) => c.y === Math.min(...ys)).map((c) => c.id));
+    const a = list.filter((r) => first.has(r.id) || r.id === 'e-alarm'), b = list.filter((r) => !a.includes(r));
+    if (a.length && b.length) return [a, b];
+  }
+  const w = (r) => r.name.length * 8 + 60;   // ungefähre Breite: Schrift, Symbol und Abstände
+  const total = list.reduce((n, r) => n + w(r), 0);
+  let sum = 0, cut = 0;
+  while (cut < list.length && sum + w(list[cut]) / 2 < total / 2) sum += w(list[cut++]);
+  return [list.slice(0, cut), list.slice(cut)];
+}
+
 export function roomBar(D, cur = null, ctx = null) {
   const all = badgeItems(D);
   const badge = (r, fill = false) => `<a class="nav3d st-b${r.lights ? ' lit' : ''}${r.sp ? ' sp' : ''}${r.cls ? ` ${r.cls}` : ''}" href="${r.href}" aria-current="${r.slug && r.slug === cur ? 'page' : 'false'}"${r.lights ? ` title="${r.lights} Licht${r.lights === 1 ? '' : 'er'} an"` : ''}${fill ? ' style="height:100%;width:100%;justify-content:center;min-width:0;padding:0 6px;box-sizing:border-box;font-size:15px;border-radius:14px"' : ''}><span class="st-bi">${ico(r.icon, fill ? 20 : 15)}</span>${esc(r.name)}</a>`;
@@ -165,17 +181,20 @@ export function roomBar(D, cur = null, ctx = null) {
   const phone = ctx ? ctx.phone : isPhone();
   if (phone) return `<div class="st-bar">${all.map((r) => badge(r)).join('')}</div>`;
   // Tablet: eine Zeile, die man seitlich wischt. Eine eigene Anordnung bestimmt Reihenfolge (zeilenweise gelesen) und Auswahl.
-  let list = all;
+  let list = all, order = null;
   if (hasCustomInner('start.raeume')) {
-    const order = [...innerLayout('start.raeume')].sort((a, b) => a.y - b.y || a.x - b.x);
+    order = [...innerLayout('start.raeume')].sort((a, b) => a.y - b.y || a.x - b.x);
     list = order.map((c) => all.find((r) => r.id === c.id)).filter(Boolean);
     // Neue eigene Ansichten und das Wetter erscheinen auch, wenn die gespeicherte Anordnung sie noch nicht kennt
     if (al0(all) && !order.some((c) => c.id === 'e-alarm')) list.unshift(al0(all));
     all.filter((r) => (r.id.startsWith('p-') || r.id === 'e-wetter') && !order.some((c) => c.id === r.id)).forEach((r) => list.push(r));
   }
+  // Zwei Reihen nur auf der Startseite: auf den Raumseiten fehlte den Karten sonst der Platz. Passt es nicht, wischt man auch hier.
+  const two = !!ctx && devicePrefs().rows === 2 && list.length > 1;
+  const inner = two ? `<div class="st-two">${twoRows(list, order).map((l) => `<div class="st-line">${l.map((r) => badge(r)).join('')}</div>`).join('')}</div>` : list.map((r) => badge(r)).join('');
   // Pfeile für Maus und Touchpad (nur bei Geräten mit Maus sichtbar, siehe start.css)
   const arrow = (dir, label, d) => `<button type="button" class="nav3d st-arr ${dir}" data-rowarr="${dir}" aria-label="${label}" tabindex="-1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg></button>`;
-  return `<div class="st-rowwrap">${arrow('l', 'Räume nach links schieben', 'M15 18l-6-6 6-6')}<div class="st-bar row" data-rowbar role="navigation" aria-label="Räume">${list.map((r) => badge(r)).join('')}</div>${arrow('r', 'Räume nach rechts schieben', 'M9 18l6-6-6-6')}</div>`;
+  return `<div class="st-rowwrap${two ? ' two' : ''}">${arrow('l', 'Räume nach links schieben', 'M15 18l-6-6 6-6')}<div class="st-bar row${two ? ' two' : ''}" data-rowbar role="navigation" aria-label="Räume">${inner}</div>${arrow('r', 'Räume nach rechts schieben', 'M9 18l6-6-6-6')}</div>`;
 }
 
 /** Wischbare Raumleisten: Verlauf an der Seite, an der es weitergeht, und der geöffnete Raum ins Bild. Nach jedem Zeichnen aufgerufen. */
