@@ -318,6 +318,33 @@ async def teil_start(browser, watch, errs: list) -> None:
         await pg.click(".st-top a[href='#/einstellungen']")
         await asyncio.sleep(0.4)
     await page_ok(pg, errs, "#/kameras", ".cam-pair", "Kameras")
+    # Kameraseite bearbeiten: wie auf Android kommt nach langem Drücken kein Klick, der erste Tipp auf „Bearbeiten“ muss trotzdem zählen
+    anzahl = await pg.locator("[data-egrid='kameras'] .cam-card").count()
+    zweite = await pg.locator(".cam-pair").nth(1).get_attribute("data-ent")
+    await pg.evaluate("""async () => { const el = document.querySelector('.cam-card .cam-h'), r = el.getBoundingClientRect();
+        const ev = (t) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, isPrimary: true, pointerType: 'touch', clientX: r.x + 40, clientY: r.y + 8 }));
+        ev('pointerdown'); await new Promise((f) => setTimeout(f, 1000)); ev('pointerup'); }""")
+    await asyncio.sleep(0.3)
+    await pg.click(".em-pen")
+    await asyncio.sleep(0.4)
+    check(await pg.locator(".em-bar").count() == 1, "Kameras: Bearbeiten nach dem ersten Tipp")
+    await pg.locator("[data-em='hide']").first.click()
+    await asyncio.sleep(0.4)
+    check(await pg.locator(".cam-pair").first.get_attribute("data-ent") == zweite, "Kameras: nach dem Ausblenden rückt das richtige Bild nach")
+    if anzahl > 1:
+        await pg.click("[data-em='done']")
+        await asyncio.sleep(1)
+        check(await pg.locator(".em-bar").count() == 0 and await pg.locator(".cam-card").count() == anzahl - 1, "Kameras: eine ausgeblendet und gespeichert")
+        check("1 ausgeblendet" in await pg.inner_text(".st-lhead"), "Kameras: Hinweis auf ausgeblendete")
+        http("api/settings", {"display": {"layout": {"tablet": {"kameras": []}}}}, "PUT")
+    # Langsamer Tipp ohne Klick vom Browser
+    await pg.evaluate("location.hash = '#/start'")
+    await asyncio.sleep(0.6)
+    await pg.evaluate("""async () => { const el = document.querySelector('.st-top a[href="#/einstellungen"]');
+        const ev = (t) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, isPrimary: true, pointerType: 'touch', clientX: 1, clientY: 1 }));
+        ev('pointerdown'); await new Promise((f) => setTimeout(f, 550)); ev('pointerup'); }""")
+    await asyncio.sleep(0.5)
+    check(pg.url.endswith("#/einstellungen"), "Langsamer Tipp zählt auch")
     check(await pg.evaluate("fetch('api/state').then(r => r.json()).then(s => !!s.home.alarm)"), "Alarmanlage in den Daten")
     await page_ok(pg, errs, "#/alarm", "[data-card='melder'] .st-t", "Alarm")
 
@@ -326,13 +353,20 @@ async def teil_start(browser, watch, errs: list) -> None:
             await pg.click(f"[data-act='al:key'][data-val='{d}']")
         await asyncio.sleep(0.6)
 
-    check(await pg.locator("[data-act='al:set']").count() == 0, "Alarm: bei Automatik kein zweiter Schalter")
+    check(await pg.locator("[data-act='al:set']").count() == 0, "Alarm: bei Automatik kein zweiter Einschalter")
     await pg.click("[data-card='status'] [data-act='ctl:toggle']")
     await asyncio.sleep(1.8)
-    await pg.click("[data-act='al:set'][aria-checked='false']")
+    check(await pg.locator("[data-card='status'] [data-act='ctl:toggle'][aria-checked='false']").count() == 1, "Alarm: Automatik aus")
+    await pg.click("[data-act='al:set'][data-val='Wird scharf']")
     await asyncio.sleep(1.8)
-    check("Wird scharf" in await pg.inner_text("[data-card='status']"), "Alarm: von Hand einschalten")
+    check("Geht gleich an" in await pg.inner_text("[data-card='status']"), "Alarm: von Hand einschalten")
     await pg.click("[data-act='al:view']")
+    await asyncio.sleep(0.4)
+    check(await pg.locator("[data-card='nacht'] [data-act='al:time']").count() == 0, "Alarm: Uhrzeiten nur mit Nachtschalter")
+    nacht = pg.locator("[data-card='nacht'] [data-act='ctl:toggle']")
+    await nacht.click()
+    await asyncio.sleep(0.1)
+    check(await nacht.get_attribute("aria-checked") == "true", "Schalter springt sofort um")
     await asyncio.sleep(0.4)
     check(await pg.locator("[data-card='nacht'] [data-act='al:time']").count() == 4, "Alarm: Einstellungen hinter dem Zahnrad")
     await pg.click("[data-act='al:pin'][data-val='toggle']")
@@ -342,12 +376,12 @@ async def teil_start(browser, watch, errs: list) -> None:
     check(await pg.locator("[data-act='al:pin'][aria-checked='true']").count() == 1, "Alarm-PIN: festgelegt und an")
     await pg.click("[data-act='al:view']")
     await asyncio.sleep(0.4)
-    await pg.click("[data-act='al:set'][aria-checked='true']")
+    await pg.click("[data-act='al:set'][data-val='Anwesend']")
     await pin("0000")
     check("Falsche PIN" in await pg.inner_text(".al-pin"), "Alarm-PIN: falsche Eingabe abgelehnt")
     await pin("1357")
     await asyncio.sleep(1.5)
-    check(await pg.locator(".al-pin").count() == 0 and await pg.locator("[data-act='al:set'][aria-checked='false']").count() == 1, "Alarm-PIN: ausschalten mit PIN")
+    check(await pg.locator(".al-pin").count() == 0 and await pg.locator("[data-act='al:set'][data-val='Wird scharf']").count() == 1, "Alarm-PIN: ausschalten mit PIN")
 
 
 async def teil_bearbeiten(browser, watch, errs: list) -> None:

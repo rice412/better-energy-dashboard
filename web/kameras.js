@@ -2,6 +2,7 @@ import { esc, fmt } from './util.js';
 import { homeData, ico } from './start.js';
 import { gearButton, openLabels } from './labels.js';
 import { openEntity } from './entity.js';
+import { camCard, gridHtml, layoutFor, setCameras } from './layout.js';
 
 // Seite „Kameras“: eine Karte je Kamera mit Livebild, ein Tipp öffnet das Popup mit allen Funktionen des Geräts.
 // Livebild per WebRTC über das in Home Assistant eingebaute go2rtc; geht das nicht, Einzelbilder über die App (api/camera/stream).
@@ -155,14 +156,19 @@ export function kamerasHtml(S, ui, profile = 'tablet') {
   const phone = profile === 'phone';
   const cams = D.cameras || [];
   const roomName = (slug) => D.rooms.find((r) => r.slug === slug)?.name || '';
-  const head = `<div class="st-lhead" style="display:flex;align-items:center;gap:12px;flex:none;min-height:36px"><a class="nav3d" href="#/start" style="height:36px;padding:0 12px 0 8px;border-radius:12px">${svg('M15 18l-6-6 6-6', 16)}Start</a><b style="font-size:20px">Kameras</b><span class="k">${cams.length} ${cams.length === 1 ? 'Kamera' : 'Kameras'}</span></div>`;
-  const cards = cams.map((c) => {
+  setCameras(cams);
+  const layout = layoutFor(profile, 'kameras'), byCard = new Map(cams.map((c) => [camCard(c), c]));
+  const shown = layout.filter((x) => byCard.has(x.id)).length, off = cams.length - shown;
+  const head = `<div class="st-lhead" style="display:flex;align-items:center;gap:12px;flex:none;min-height:36px"><a class="nav3d" href="#/start" style="height:36px;padding:0 12px 0 8px;border-radius:12px">${svg('M15 18l-6-6 6-6', 16)}Start</a><b style="font-size:20px">Kameras</b><span class="k">${shown} ${shown === 1 ? 'Kamera' : 'Kameras'}${off > 0 ? ` · ${off} ausgeblendet` : ''}</span></div>`;
+  const card = (id) => {
+    const c = byCard.get(id);
+    if (!c) return '';
     const alarm = c.alarm.length ? `<span class="cam-alarm">${ico('motion', 13)} Erkannt</span>` : '';
     return `<section class="card cam-card" data-act="cam:${esc(c.id)}" role="button" tabindex="0" aria-label="${esc(c.name)} öffnen">
 <div class="cam-h">${ico('camera', 16)}<b>${esc(c.name)}</b><span class="k">${esc(roomName(c.room))}</span>${alarm}</div>
-<div class="cam-view" data-keep>${videoHtml(c.stream)}</div></section>`;
-  }).join('');
-  const body = cams.length ? `<div class="cam-grid${phone ? ' phone' : ''}${cams.length > 4 ? ' many' : ''}">${cards}</div>` : '<section class="card" style="padding:24px"><span class="k">Keine Kameras gefunden.</span></section>';
+<div class="cam-view" data-keep="${esc(c.stream)}">${videoHtml(c.stream)}</div></section>`;
+  };
+  const body = cams.length ? gridHtml(profile, layout, card, { inner: true }) : '<section class="card" style="padding:24px"><span class="k">Keine Kameras gefunden.</span></section>';
   return `<main class="st-lmain cam-main" style="flex:${phone ? '0 0 auto' : '1'};display:flex;flex-direction:column;gap:14px;padding:${phone ? 12 : 14}px;min-height:0">${head}${body}</main>`;
 }
 

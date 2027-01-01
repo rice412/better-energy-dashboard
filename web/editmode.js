@@ -5,7 +5,7 @@
 // Auf dem Tablet ordnet „Inhalt“ die Elemente einer Karte direkt auf der Karte an (display.inner),
 // „Energiefluss“ ordnet Kästen und Leitungen direkt auf der Energiefluss-Karte an (display.flow, display.flow_start).
 import { esc, render } from './util.js';
-import { LAYOUT_PAGES, SUB, defaultFor, phoneFromTablet, isPhone, layoutFor, roomPages, setCardChrome, setCustomLayout, setEditDraft } from './layout.js';
+import { LAYOUT_PAGES, SUB, defaultFor, phoneFromTablet, isPhone, layoutFor, roomPages, setCardChrome, setCustomLayout, setEditDraft, cameraCards } from './layout.js';
 import { INNER_COLS, INNER_ROWS, innerInfo, innerKeyFor, innerLayout, setCustomInner, setInnerEdit, setPartChrome } from './inner.js';
 import { FLOW_DEFAULT, setCustomFlow, setFlowChrome, setFlowEdit } from './flow.js';
 import { beginDrag, flowHidden, flowLineTools, flowOverlayHtml, layoutAction, roomsOf } from './layouteditor.js';
@@ -13,8 +13,9 @@ import { cardLabel, customCards, customPages, isCustom } from './eigene.js';
 import { openCardEditor } from './karteneditor.js';
 
 const PRESS_MS = 600;      // so lange drücken, bis der Stift erscheint
-const PEN_MS = 6000;       // so lange bleibt der Stift sichtbar
-const SLOP = 10;           // so weit darf der Finger beim langen Drücken wandern
+const PRESS_BTN_MS = 800;  // auf Knöpfen länger, sonst verschluckt ein fester, langsamer Tipp die Bedienung
+const PEN_MS = 10000;      // so lange bleibt der Stift sichtbar
+const SLOP = 16;           // so weit darf der Finger beim langen Drücken wandern
 const UNDO_MAX = 50;
 const CONFIRM_MS = 3000;   // "Verwerfen?" muss innerhalb dieser Zeit bestätigt werden
 
@@ -48,6 +49,11 @@ const dirty = () => cardsChanged() || innerChanged().length > 0 || flowChanged()
 /** Namen der Karten einer Seite, wie im Layout-Editor. */
 function pageInfo(page) {
   const rooms = ui ? roomsOf(ui) : [];
+  if (page === 'kameras') {
+    // Gespeicherte Karten von Kameras, die gerade nicht erreichbar sind, behalten einen lesbaren Namen
+    const gone = (EM.draft || []).filter((c) => /^k-/.test(c.id)).map((c) => [c.id, 'Nicht erreichbar']);
+    return [page, 'Kameras', { ...Object.fromEntries(gone), ...cameraCards() }];
+  }
   const own = /^seite-/.test(page) ? customPages().find((p) => `seite-${p.slug}` === page) : null;
   const base = LAYOUT_PAGES.find((p) => p[0] === page) || roomPages(rooms).find((p) => p[0] === page) || [page, own ? own.name : page, {}];
   return base;
@@ -454,12 +460,15 @@ export function initEditMode(appUi, $view, $stage, drawFn) {
   // Langes Drücken: Stift anbieten, wenn die Seite ein Raster hat
   let press = null, swallow = false;
   const cancelPress = () => { if (press) { clearTimeout(press.t); press = null; } };
+  // Android schickt nach langem Drücken keinen Klick. Die nächste Berührung, egal wo (auch auf „Bearbeiten“), zählt deshalb wieder.
+  window.addEventListener('pointerdown', () => { swallow = false; }, true);
   $view.addEventListener('pointerdown', (e) => {
-    swallow = false;
-    if (EM.on || e.button > 0) return;
-    if (e.target.closest('input,select,textarea,[data-chart],.leaflet-container,[contenteditable]')) return;
+    cancelPress();   // zweiter Finger: kein langes Drücken
+    if (EM.on || e.button > 0 || !e.isPrimary) return;
+    if (e.target.closest('input,select,textarea,[role="slider"],[contenteditable]')) return;
+    const onButton = e.target.closest('button,a,[data-act],[role="button"]');
     const x = e.clientX, y = e.clientY;
-    press = { x, y, t: setTimeout(() => {
+    press = { x, y, at: Date.now(), el: onButton ? e.target : null, t: setTimeout(() => {
       press = null;
       const grids = [...$view.querySelectorAll('[data-egrid]')];
       if (!grids.length) return;
@@ -470,10 +479,24 @@ export function initEditMode(appUi, $view, $stage, drawFn) {
       navigator.vibrate?.(15);
       draw();
       setTimeout(draw, PEN_MS + 50);
-    }, PRESS_MS) };
+    }, onButton ? PRESS_BTN_MS : PRESS_MS) };
   });
   $view.addEventListener('pointermove', (e) => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > SLOP) cancelPress(); });
-  ['pointerup', 'pointercancel', 'scroll'].forEach((ev) => $view.addEventListener(ev, cancelPress, true));
+  // Wird gescrollt, meldet der Browser pointercancel. Auf „scroll“ selbst nicht hören: das kommt auch beim Neuzeichnen.
+  window.addEventListener('pointerup', (e) => {
+    // Ab etwa einer halben Sekunde macht Android aus einem Tipp keinen Klick mehr: dann selbst auslösen
+    if (press?.el && e.pointerType === 'touch' && Date.now() - press.at > 350) {
+      const el = press.el;
+      let came = false;
+      const seen = () => { came = true; };
+      window.addEventListener('click', seen, { capture: true, once: true });
+      setTimeout(() => { window.removeEventListener('click', seen, true); if (!came && el.isConnected) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); }, 80);
+    }
+    cancelPress();
+  }, true);
+  window.addEventListener('pointercancel', cancelPress, true);
+  // Android fängt bei langem Drücken auf Links und Bildern an zu ziehen und bricht die Berührung ab
+  $view.addEventListener('dragstart', (e) => { if (press || EM.pen || EM.on) e.preventDefault(); });
   window.addEventListener('click', (e) => { if (swallow) { swallow = false; e.preventDefault(); e.stopPropagation(); } }, true);
   $view.addEventListener('contextmenu', (e) => { if (press || EM.pen || EM.on) e.preventDefault(); });
 

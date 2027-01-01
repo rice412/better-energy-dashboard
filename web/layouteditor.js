@@ -4,13 +4,13 @@
 import { esc } from './util.js';
 import { pagesHtml } from './karteneditor.js';
 import { backupHtml } from './sicherung.js';
-import { SUB, cardPx, setDeviceRooms, setFireplaceRoom, setGateRooms } from './layout.js';
+import { SUB, cardPx, setCameras, setDeviceRooms, setFireplaceRoom, setGateRooms } from './layout.js';
 import { homeData, badgeItems } from './start.js';
 import { FLOW_COLS, FLOW_DEFAULT, FLOW_NODES, FLOW_ROWS, flowPaths } from './flow.js';
 
 const SWAP_MS = 380; // so lange ruhig über einer anderen Karte halten, dann tauschen beide die Plätze
 
-export const roomsOf = (ui) => { const D = ui.S ? homeData(ui.S) : null; setFireplaceRoom(D?.fireplace?.room); setDeviceRooms(D?.devices); setGateRooms(D?.gates); if (D) badgeItems(D); return D?.rooms || []; };
+export const roomsOf = (ui) => { const D = ui.S ? homeData(ui.S) : null; setFireplaceRoom(D?.fireplace?.room); setDeviceRooms(D?.devices); setGateRooms(D?.gates); setCameras(D?.cameras); if (D) badgeItems(D); return D?.rooms || []; };
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
 function state(ui) {

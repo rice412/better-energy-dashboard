@@ -197,7 +197,7 @@ const COARSE_LAYOUT = {
     wetter: [{ id: 'jetzt', x: 1, y: 1, w: 3, h: 4 }, { id: 'stunden', x: 4, y: 1, w: 9, h: 4 }, { id: 'tage', x: 1, y: 5, w: 5, h: 4 }, { id: 'druck', x: 6, y: 5, w: 3, h: 4 }, { id: 'quellen', x: 9, y: 5, w: 4, h: 4 }],
     kalender: [{ id: 'monat', x: 1, y: 1, w: 8, h: 8 }, { id: 'tag', x: 9, y: 1, w: 4, h: 8 }],
     alarm: [{ id: 'status', x: 1, y: 1, w: 4, h: 8 }, { id: 'melder', x: 5, y: 1, w: 8, h: 8 }],
-    'alarm-st': [{ id: 'scharf', x: 1, y: 1, w: 4, h: 4 }, { id: 'pin', x: 1, y: 5, w: 4, h: 4 }, { id: 'nacht', x: 5, y: 1, w: 4, h: 8 }, { id: 'reaktion', x: 9, y: 1, w: 4, h: 8 }],
+    'alarm-st': [{ id: 'reaktion', x: 1, y: 1, w: 6, h: 5 }, { id: 'pin', x: 1, y: 6, w: 6, h: 3 }, { id: 'nacht', x: 7, y: 1, w: 6, h: 4 }, { id: 'scharf', x: 7, y: 5, w: 6, h: 4 }],
     auto: [
       { id: 'fahrzeug', x: 1, y: 1, w: 5, h: 4 },
       { id: 'laden', x: 6, y: 1, w: 7, h: 4 },
@@ -207,7 +207,7 @@ const COARSE_LAYOUT = {
   phone: {
     wetter: [{ id: 'jetzt', x: 1, y: 1, w: 4, h: 2 }, { id: 'stunden', x: 1, y: 3, w: 4, h: 3 }, { id: 'druck', x: 1, y: 6, w: 4, h: 3 }, { id: 'tage', x: 1, y: 9, w: 4, h: 5 }, { id: 'quellen', x: 1, y: 14, w: 4, h: 5 }],
     alarm: [{ id: 'status', x: 1, y: 1, w: 4, h: 4 }, { id: 'melder', x: 1, y: 5, w: 4, h: 5 }],
-    'alarm-st': [{ id: 'scharf', x: 1, y: 1, w: 4, h: 3 }, { id: 'nacht', x: 1, y: 4, w: 4, h: 2 }, { id: 'reaktion', x: 1, y: 6, w: 4, h: 3 }, { id: 'pin', x: 1, y: 9, w: 4, h: 2 }],
+    'alarm-st': [{ id: 'reaktion', x: 1, y: 1, w: 4, h: 3 }, { id: 'nacht', x: 1, y: 4, w: 4, h: 2 }, { id: 'scharf', x: 1, y: 6, w: 4, h: 3 }, { id: 'pin', x: 1, y: 9, w: 4, h: 2 }],
     start: [
       { id: 'personen', x: 1, y: 1, w: 4, h: 1 },
       { id: 'raeume', x: 1, y: 2, w: 4, h: 3 },
@@ -400,6 +400,20 @@ function withAutos(profile, list) {
   return out;
 }
 
+// Kameraseite: je Kamera eine Karte. Welche es gibt, weiß erst Home Assistant, deshalb entsteht der Standard hier.
+let cams = [];
+export const camCard = (c) => `k-${String(c.id).replace(/[^A-Za-z0-9_.-]/g, '_')}`.slice(0, 82);
+export function setCameras(list) { cams = (list || []).map((c) => [camCard(c), c.name]); }
+/** Karten der Kameraseite: {Karten-ID: Name}. */
+export const cameraCards = () => Object.fromEntries(cams);
+function camDefault(profile) {
+  if (profile === 'phone') return cams.map(([id], i) => ({ id, x: 1, y: i * 12 + 1, w: PHONE.cols * SUB, h: 12 }));
+  const n = cams.length, rows = TABLET.rows * SUB, full = TABLET.cols * SUB;
+  const perRow = n <= 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4;
+  const w = full / perRow, h = Math.floor(rows / Math.max(perRow > 1 ? 2 : 1, Math.min(4, Math.ceil(n / perRow))));
+  return cams.slice(0, perRow * 4).map(([id], i) => ({ id, x: (i % perRow) * w + 1, y: Math.floor(i / perRow) * h + 1, w, h }));
+}
+
 /** Standardlayout einer Seite. */
 export function defaultFor(profile, page) {
   if (isRoomPage(page)) {
@@ -411,6 +425,7 @@ export function defaultFor(profile, page) {
   }
   // Eigene Ansicht: anfangs leer; auf dem Handy ohne eigene Anordnung aus der Tablet-Anordnung abgeleitet
   if (/^seite-/.test(String(page))) return profile === 'phone' && custom?.tablet?.[page]?.length ? phoneFromTablet(custom.tablet[page]) : [];
+  if (page === 'kameras') return camDefault(profile);
   return DEFAULT_LAYOUT[profile][page];
 }
 
@@ -448,8 +463,8 @@ export const LAYOUT_PAGES = [
   ['liste-sicherheit', 'Liste · Sicherheit', { unsicher: 'Unsicher', sicher: 'Sicher' }],
   ['liste-batterien', 'Liste · Batterien', { schwach: 'Schwach', ok: 'Ok' }],
   ['kalender', 'Kalender', { monat: 'Monatsansicht', tag: 'Termine des Tages' }],
-  ['alarm', 'Alarmanlage', { status: 'Zustand und Schalter', melder: 'Türen, Fenster und Melder' }],
-  ['alarm-st', 'Alarm · Einstellungen', { scharf: 'Zeiten', pin: 'PIN-Steuerung', nacht: 'Nachtmodus', reaktion: 'Bei Alarm' }],
+  ['alarm', 'Alarmanlage', { status: 'An und aus', melder: 'Was wird überwacht?' }],
+  ['alarm-st', 'Alarm · Einstellungen', { reaktion: 'Was passiert bei Alarm?', nacht: 'Nachts', scharf: 'Zeit beim Gehen und Kommen', pin: 'PIN' }],
 ];
 
 /** Größe einer Karte in px (Tablet oder Handy) laut Layout. Für den Editor der Energiefluss-Elemente. */
@@ -461,7 +476,7 @@ export function cardPx(profile, page, id) {
   return { w: Math.round(c.w * px - m.gap), h: Math.round(c.h * py - m.gap) };
 }
 
-const INNER_PAGES = (page) => String(page).startsWith('wp-') || ['einst-themes', 'uebersicht', 'e-plan', 'e-stat', 'e-einfach', 'e-steuer', 'e-batterie', 'e-laden', 'alarm', 'alarm-st'].includes(page) || isRoomPage(page);
+const INNER_PAGES = (page) => String(page).startsWith('wp-') || ['einst-themes', 'uebersicht', 'e-plan', 'e-stat', 'e-einfach', 'e-steuer', 'e-batterie', 'e-laden', 'alarm', 'alarm-st', 'kameras'].includes(page) || isRoomPage(page);
 /** Maße des feinen Rasters einer Seite in echten px (Bühne 1280 breit, Handy 390): Zellbreite px, Zellhöhe py, Spalten, Zeilen. */
 export function fineGeom(profile, page) {
   if (profile === 'phone') {
