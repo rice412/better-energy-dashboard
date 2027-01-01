@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Alle Prüfungen mit kurzer Ausgabe. "tools/check.sh schnell" lässt den Browser-Rundgang (etwa 3 Minuten) weg.
+# Alle Prüfungen mit kurzer Ausgabe. "tools/check.sh schnell" lässt den Browser-Rundgang (knapp 1 Minute) weg.
 cd "$(dirname "$0")/.." || exit 1
 rc=0
 log=$(mktemp)

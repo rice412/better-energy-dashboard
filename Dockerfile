@@ -1,8 +1,5 @@
 FROM python:3.12-slim
 
-ARG VERSION=dev
-ENV BED_VERSION=${VERSION}
-
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     BED_CONFIG_DIR=/config \
@@ -15,6 +12,10 @@ RUN pip install --no-cache-dir -r app/requirements.txt
 
 COPY app app
 COPY web web
+
+# Erst hier: eine neue Version soll die Installation der Pakete darüber nicht ungültig machen
+ARG VERSION=dev
+ENV BED_VERSION=${VERSION}
 
 # settings.yaml liegt hier (als Volume mounten, damit Einstellungen Updates überleben)
 VOLUME ["/config"]

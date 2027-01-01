@@ -24,6 +24,7 @@ from .settings import Settings
 from .sun_blinds import SunBlinds
 from .wblimit import WbLimit
 from .weather import Weather
+from .webfiles import WebFiles
 from .ww_auto import WwAuto
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -38,6 +39,7 @@ battery = BatteryPlan(ha, settings, config.CONFIG_DIR, pv)
 wb_limit = WbLimit(config.CONFIG_DIR)
 alarm_pin = AlarmPin(config.CONFIG_DIR)
 registry = home.Registry()
+web = WebFiles(config.WEB_DIR)
 sunblinds = SunBlinds(ha, settings, registry, config.CONFIG_DIR)
 plan = agenda.Agenda()
 clients: set[WebSocket] = set()
@@ -126,10 +128,11 @@ app = FastAPI(title="Better Energy Dashboard", lifespan=lifespan)
 
 @app.middleware("http")
 async def no_cache(request, call_next):
-    """Oberfläche nie aus dem Zwischenspeicher zeigen: Browser fragen bei jedem Laden nach (ETag spart die Übertragung)."""
+    """Startseite nie aus dem Zwischenspeicher zeigen, die Dateien mit Prüfsumme im Pfad dagegen dauerhaft (siehe webfiles.py)."""
     resp = await call_next(request)
     if not request.url.path.startswith(("/api", "/ws")):
-        resp.headers["Cache-Control"] = "no-cache"
+        # Fehler nie merken, sonst bliebe eine fehlende Datei ein Jahr lang „weg“
+        resp.headers["Cache-Control"] = web.cache_control(request.url.path) if resp.status_code in (200, 304) else "no-cache"
     return resp
 
 
@@ -598,7 +601,15 @@ async def ws_endpoint(ws: WebSocket) -> None:
         clients.discard(ws)
 
 
+@app.get("/")
+@app.get("/index.html")
+async def index() -> Response:
+    web.refresh()
+    return Response(web.index, media_type="text/html")
+
+
 # Oberfläche zuletzt einbinden, damit /api und /ws Vorrang haben.
+app.mount("/v/{version}", StaticFiles(directory=config.WEB_DIR), name="web-versioned")
 app.mount("/", StaticFiles(directory=config.WEB_DIR, html=True), name="web")
 
 # Als HA-App nur Anfragen vom Ingress annehmen (außer allow_direct_access ist gesetzt).

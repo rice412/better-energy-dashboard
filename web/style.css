@@ -55,6 +55,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 
 /* Lichtstrahl auf den Flusslinien: kurzer heller Abschnitt, der in Flussrichtung läuft. */
 .beam path { stroke-dasharray: var(--p) 100; stroke-dashoffset: var(--p); animation: beam 1.7s linear infinite; }
+/* Im Ruhemodus liegt alles unter einer schwarzen Fläche: nichts bewegen, was niemand sieht */
+.idle-on :is(#top, #view, #bottom) * { animation-play-state: paused !important; }
 @keyframes beam { from { stroke-dashoffset: var(--p); } to { stroke-dashoffset: -100; } }
 .no-anim .beam path { animation: none; stroke-dashoffset: -50; }
 

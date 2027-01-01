@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.79.0
+
+- **Schneller beim Öffnen:** Der Browser speichert die Dateien der Oberfläche jetzt, bis ein Update kommt. Vorher fragte er bei jedem Laden für jede der rund 50 Dateien einzeln nach. Nach einem Update holt er automatisch alles neu.
+- **Schneller nach einem Neustart:** Räume, Personen und Termine erscheinen, sobald Home Assistant verbunden ist. Vorher waren bis zu 15 Sekunden lang Beispieldaten zu sehen.
+- **Ruhemodus schont das Tablet:** Die Animationen der verdeckten Seite halten an, solange der Ruhemodus läuft.
+
 ## 0.78.1
 
 - Behoben: In zwei Reihen passen die Raum-Badges jetzt ohne Wischen auf den Bildschirm. Sind es viele, werden Abstände und Schrift gerade so weit kleiner, bis alle Platz haben.

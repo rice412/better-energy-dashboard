@@ -53,14 +53,16 @@ Reine Dokumentation und `tools/` ändern die Version nicht.
 ## Prüfen
 
 ```bash
-tools/check.sh             # Tests, Syntax, Browser-Rundgang (etwa 2 Minuten), neue Entity-IDs, Version
+tools/check.sh             # Tests, Syntax, Browser-Rundgang (knapp 1 Minute), neue Entity-IDs, Version
 tools/check.sh schnell     # ohne Browser-Rundgang, für zwischendurch
+python tools/ui_smoke.py start   # nur ein Teil des Rundgangs: energie, auto, start oder bearbeiten
 python tools/shots.py auto uebersicht:steuerung waermepumpe:ctl+mehr
 ```
 
 `shots.py` legt alle Seiten auf je ein Bild für Tablet und Handy (`/tmp/shots`). „:“ wählt den Reiter, „+mehr“
 öffnet „Weitere Einstellungen“. Externe Kartenkacheln sind in der Testumgebung nicht erreichbar, leere Karten
-sind dort normal. Neue Bedienwege bekommen eine Station in `tools/ui_smoke.py`.
+sind dort normal. Neue Bedienwege bekommen eine Station in `tools/ui_smoke.py`,
+in dem Teil (`teil_…`), der thematisch passt. Die Teile laufen gleichzeitig, jeder mit eigenem Home Assistant.
 
 ## Pull Requests
 
@@ -78,7 +80,7 @@ Den Link zum PR immer mitteilen.
 Ist die GitHub-Prüfung bestanden, den Benutzer mit einer Ja/Nein-Auswahl zum Antippen fragen (`AskUserQuestion`), mit PR-Nummer,
 Version und kurz dem Inhalt. Ein Ja gilt nur für diesen PR. Ohne Ja weder mergen noch installieren. Nach einem Ja:
 
-1. PR mergen, auf „Build image“ für `main` warten und prüfen, ob `origin/main` die neue Version hat.
+1. `tools/release.sh <PR-Nummer>`: mergt, wartet auf „Build image“ und prüft die Version auf `main`.
 2. `ha_manage_app` mit `check_updates`, dann `update` für `54420bf0_better_energy_dashboard`.
 3. `/api/health` der App: Version stimmt, `ha_connected` ist true. Danach soll der Benutzer die Seite neu laden.
 
@@ -119,6 +121,8 @@ Version und kurz dem Inhalt. Ein Ja gilt nur für diesen PR. Ohne Ja weder merge
 - Entfällt eine Seite, gehört sie in `RETIRED_PAGES`, sonst scheitert das Laden gespeicherter Layouts.
 - Ein fehlender Import in einem Modul legt die ganze Oberfläche lahm; `node --check` merkt das nicht, der Rundgang schon.
 - `ui_smoke.py`: nach einem Klick kurz warten (`asyncio.sleep(0.4)`), gezeichnet wird erst im nächsten Bild.
+- Die Oberfläche liegt unter `/v/<Prüfsumme>/` (`app/webfiles.py`). Wer im Browser ein Modul nachlädt, braucht denselben Pfad
+  (`MOD` in `ui_smoke.py`), sonst entsteht eine zweite Instanz mit eigenem Zustand.
 - Node-Tests mit `process.exit(0)` beenden, `kameras.js` hält den Prozess sonst offen.
 
 ## Sparsam arbeiten

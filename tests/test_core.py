@@ -1,4 +1,6 @@
+import asyncio
 import copy
+import re
 
 import pytest
 
@@ -2525,3 +2527,54 @@ def test_auto_meldet_sich_selbst():
               "binary_sensor.auto_laedt": _st("on"), "binary_sensor.auto_stecker": _st("off"), "binary_sensor.auto_online": _st("on")}
     car = compute.build(states, cfg, True)["car"]
     assert (car["soc"], car["range_km"], car["limit"], car["charging"], car["plugged"], car["online"]) == (74, 255, 80, True, False, True)
+
+
+def test_webfiles_version_im_pfad(tmp_path):
+    """Dateien der Oberfläche liegen unter ihrer Prüfsumme, nur dort dürfen Browser sie dauerhaft speichern."""
+    from app.webfiles import WebFiles
+    (tmp_path / "index.html").write_text('<head><link rel="stylesheet" href="style.css"></head><script type="module" src="app.js"></script>', encoding="utf-8")
+    (tmp_path / "style.css").write_text("a{}", encoding="utf-8")
+    (tmp_path / "app.js").write_text("import { b } from './b.js';", encoding="utf-8")
+    (tmp_path / "b.js").write_text("import {\n  a,\n} from './app.js';\nexport const b = 1;", encoding="utf-8")
+    web = WebFiles(tmp_path)
+    web.refresh()
+    old = web.version
+    assert f'href="v/{old}/style.css"' in web.index and f'src="v/{old}/app.js"' in web.index
+    assert web.index.count("modulepreload") == 2
+    assert "immutable" in web.cache_control(f"/v/{old}/app.js")
+    assert web.cache_control("/") == web.cache_control("/v/alt/app.js") == "no-cache"
+    (tmp_path / "b.js").write_text("export const b = 22;", encoding="utf-8")
+    web.refresh()
+    assert web.version != old and web.cache_control(f"/v/{old}/app.js") == "no-cache"
+
+
+def test_oberflaeche_vollstaendig_vorgeladen():
+    from app import config
+    from app.webfiles import WebFiles
+    web = WebFiles(config.WEB_DIR)
+    web.refresh()
+    assert {p.name for p in config.WEB_DIR.glob("*.js")} == set(re.findall(r'modulepreload" href="v/\w+/([\w-]+\.js)"', web.index))
+
+
+def test_registry_sofort_nach_verbindung():
+    """Nach dem Verbinden kommen Räume und Personen gleich, nicht erst nach Sekunden."""
+    from app import home
+
+    class Fake:
+        connected = False
+        changed = None
+
+        async def command(self, msg):
+            return [{"area_id": "kueche"}] if "area" in msg["type"] else []
+
+    async def go():
+        fake, reg = Fake(), home.Registry()
+        fake.changed = asyncio.Event()
+        task = asyncio.create_task(home.run(fake, reg))
+        await asyncio.sleep(0.05)
+        assert not reg.ready
+        fake.connected = True
+        await asyncio.wait_for(fake.changed.wait(), 2)
+        task.cancel()
+        assert reg.ready and "kueche" in reg.areas
+    asyncio.run(go())
