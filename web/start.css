@@ -596,7 +596,8 @@ html.phone .em-sub { position: fixed; top: calc(60px + env(safe-area-inset-top))
 .st-bar.row .st-bi svg { width: 18px; height: 18px; }
 /* Zwei Reihen (Einstellungen → Dieses Gerät): die Badges teilen sich die Höhe der Karte und füllen die Breite */
 .st-two { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 8px; min-width: 100%; box-sizing: border-box; }
-.st-rowwrap.two { align-self: stretch; }
+/* Die Badges haben keinen Kartenrahmen: oben und unten in den Abstand zwischen den Karten hineinreichen, das spart eine Rasterzeile */
+.st-rowwrap.two { align-self: stretch; margin: -6px 0; }
 .st-bar.row.two { padding: 2px; align-items: stretch; }
 .st-line { display: flex; gap: calc(7px * var(--k, 1)); flex: 1 1 0; min-height: 0; max-height: 44px; }
 .st-bar.row .st-line .st-b { flex: 1 0 auto; height: 100%; box-sizing: border-box; justify-content: center; padding: 0 calc(9px * var(--k, 1)); gap: calc(7px * var(--k, 1)); font-size: calc(14px * var(--k, 1)); }
