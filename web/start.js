@@ -158,12 +158,19 @@ export function badgeItems(D) {
   return all;
 }
 
-/** Badges auf zwei Reihen verteilen. Eine eigene Anordnung mit genau zwei Zeilen bleibt erhalten, sonst werden beide etwa gleich breit. */
+/** Badges auf zwei Reihen verteilen. Eine eigene Anordnung in zwei Zeilen bleibt erhalten, sonst werden beide etwa gleich breit. */
 export function twoRows(list, order = null) {
-  const ys = order ? [...new Set(order.map((c) => c.y))] : [];
-  if (ys.length === 2) {
-    const first = new Set(order.filter((c) => c.y === Math.min(...ys)).map((c) => c.id));
-    const a = list.filter((r) => first.has(r.id) || r.id === 'e-alarm'), b = list.filter((r) => !a.includes(r));
+  const lines = [];
+  // Was ungefähr auf gleicher Höhe liegt, ist eine Zeile, auch wenn es nicht genau ausgerichtet ist
+  (order || []).forEach((c) => {
+    const l = lines[lines.length - 1];
+    if (l && c.y < l[0].y + Math.max(1, l[0].h / 2)) l.push(c); else lines.push([c]);
+  });
+  if (lines.length === 2) {
+    const pick = (l) => l.sort((a, b) => a.x - b.x).map((c) => list.find((r) => r.id === c.id)).filter(Boolean);
+    const a = pick(lines[0]), b = pick(lines[1]);
+    // Was die Anordnung noch nicht kennt: Alarmanlage nach vorn, alles andere hinten an die zweite Zeile
+    list.filter((r) => !a.includes(r) && !b.includes(r)).forEach((r) => (r.id === 'e-alarm' ? a.unshift(r) : b.push(r)));
     if (a.length && b.length) return [a, b];
   }
   const w = (r) => r.name.length * 8 + 60;   // ungefähre Breite: Schrift, Symbol und Abstände
@@ -189,7 +196,7 @@ export function roomBar(D, cur = null, ctx = null) {
     if (al0(all) && !order.some((c) => c.id === 'e-alarm')) list.unshift(al0(all));
     all.filter((r) => (r.id.startsWith('p-') || r.id === 'e-wetter') && !order.some((c) => c.id === r.id)).forEach((r) => list.push(r));
   }
-  // Zwei Reihen nur auf der Startseite: auf den Raumseiten fehlte den Karten sonst der Platz. Passt es nicht, wischt man auch hier.
+  // Zwei Reihen nur auf der Startseite: auf den Raumseiten fehlte den Karten sonst der Platz. Die Größe passt fitRows an.
   const two = !!ctx && devicePrefs().rows === 2 && list.length > 1;
   const inner = two ? `<div class="st-two">${twoRows(list, order).map((l) => `<div class="st-line">${l.map((r) => badge(r)).join('')}</div>`).join('')}</div>` : list.map((r) => badge(r)).join('');
   // Pfeile für Maus und Touchpad (nur bei Geräten mit Maus sichtbar, siehe start.css)
@@ -197,11 +204,27 @@ export function roomBar(D, cur = null, ctx = null) {
   return `<div class="st-rowwrap${two ? ' two' : ''}">${arrow('l', 'Räume nach links schieben', 'M15 18l-6-6 6-6')}<div class="st-bar row${two ? ' two' : ''}" data-rowbar role="navigation" aria-label="Räume">${inner}</div>${arrow('r', 'Räume nach rechts schieben', 'M9 18l6-6-6-6')}</div>`;
 }
 
+/** Zwei Reihen sollen ohne Wischen auf den Bildschirm passen: Schrift und Abstände so weit verkleinern, wie nötig.
+ *  Unter 70 % wäre es nicht mehr lesbar, dann bleibt das Wischen. Gemessen wird nur, wenn sich Inhalt oder Breite ändern. */
+const fitted = new WeakMap();
+function fitRows(bar) {
+  const key = `${bar.clientWidth}|${bar.textContent}`;
+  const old = fitted.get(bar);
+  let k = old?.key === key ? old.k : 1;
+  bar.style.setProperty('--k', k);
+  if (old?.key === key || !bar.clientWidth) return;
+  while (k > 0.7 && bar.scrollWidth > bar.clientWidth + 1) { k = Math.round((k - 0.03) * 100) / 100; bar.style.setProperty('--k', k); }
+  fitted.set(bar, { key, k });
+}
+
 /** Wischbare Raumleisten: Verlauf an der Seite, an der es weitergeht, und der geöffnete Raum ins Bild. Nach jedem Zeichnen aufgerufen. */
 export function syncRoomBars(root) {
   root.querySelectorAll('[data-rowbar]').forEach((bar) => {
+    if (bar.classList.contains('two')) fitRows(bar); else bar.style.removeProperty('--k');
     if (!bar.dataset.init) {
       bar.dataset.init = '1';
+      // Mit der endgültigen Schrift noch einmal messen
+      document.fonts?.ready.then(() => { fitted.delete(bar); if (bar.classList.contains('two')) fitRows(bar); fades(bar); });
       bar.addEventListener('scroll', () => fades(bar), { passive: true });
       // Mausrad am Rechner: senkrecht drehen schiebt die Leiste seitlich
       bar.addEventListener('wheel', (e) => {

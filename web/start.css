@@ -598,8 +598,9 @@ html.phone .em-sub { position: fixed; top: calc(60px + env(safe-area-inset-top))
 .st-two { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 8px; min-width: 100%; box-sizing: border-box; }
 .st-rowwrap.two { align-self: stretch; }
 .st-bar.row.two { padding: 2px; align-items: stretch; }
-.st-line { display: flex; gap: 8px; flex: 1 1 0; min-height: 0; max-height: 44px; }
-.st-bar.row .st-line .st-b { flex: 1 0 auto; height: 100%; box-sizing: border-box; justify-content: center; }
+.st-line { display: flex; gap: calc(7px * var(--k, 1)); flex: 1 1 0; min-height: 0; max-height: 44px; }
+.st-bar.row .st-line .st-b { flex: 1 0 auto; height: 100%; box-sizing: border-box; justify-content: center; padding: 0 calc(9px * var(--k, 1)); gap: calc(7px * var(--k, 1)); font-size: calc(14px * var(--k, 1)); }
+.st-bar.row .st-line .st-bi svg { width: calc(18px * var(--k, 1)); height: calc(18px * var(--k, 1)); }
 .st-rowwrap { position: relative; flex: 1 1 0; min-height: 0; min-width: 0; display: flex; align-items: center; }
 .st-rowwrap > .st-bar.row { flex: 1 1 auto; min-width: 0; align-self: stretch; }
 .st-top { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; align-items: center; gap: 10px; }

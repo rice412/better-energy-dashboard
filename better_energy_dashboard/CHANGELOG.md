@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.78.1
+
+- Behoben: In zwei Reihen passen die Raum-Badges jetzt ohne Wischen auf den Bildschirm. Sind es viele, werden Abstände und Schrift gerade so weit kleiner, bis alle Platz haben.
+- Behoben: Das Badge der Alarmanlage steht in der Reihe, in die du es unter Bearbeiten gelegt hast. Vorher rutschte es immer in die erste.
+
 ## 0.78.0
 
 - Neu: **Räume in zwei Reihen.** Unter Einstellungen → Dieses Gerät → „Räume auf der Startseite“ wählst du, ob die Raum-Badges in einer Zeile zum Wischen oder in zwei Reihen stehen. Die Wahl gilt nur für dieses Gerät.
