@@ -235,6 +235,21 @@ async def run() -> None:
             await pg.click("[data-devt='menu']")
             await asyncio.sleep(0.4)
             check(await pg.locator("#top nav").count() == soll, f"Hauptmenü {'ein' if soll else 'aus'}")
+        # Räume auf der Startseite: zwei Reihen und zurück
+        for reihen in (2, 1):
+            await pg.select_option("[data-dev='rows']", str(reihen))
+            await asyncio.sleep(0.4)
+            await pg.click("#top a[href='#/start']")
+            await asyncio.sleep(0.6)
+            check(await pg.locator(".st-line").count() == (2 if reihen == 2 else 0), f"Räume: {reihen} Reihe(n)")
+            if reihen == 2:
+                check(await pg.evaluate("""() => { const b = document.querySelector('.st-bar.two').getBoundingClientRect();
+                    return [...document.querySelectorAll('.st-line .st-b')].every((x) => { const r = x.getBoundingClientRect();
+                        return r.height >= 24 && r.top >= b.top - 1 && r.bottom <= b.bottom + 1; }); }"""), "Räume: beide Reihen ganz sichtbar")
+                if os.environ.get("BED_SHOT"):
+                    await pg.screenshot(path=os.environ["BED_SHOT"] + "-reihen.png")
+            await pg.click(".st-top a[href='#/einstellungen']")
+            await asyncio.sleep(0.4)
         await page_ok(pg, errs, "#/kameras", ".cam-pair", "Kameras")
         check(await pg.evaluate("fetch('api/state').then(r => r.json()).then(s => !!s.home.alarm)"), "Alarmanlage in den Daten")
         await page_ok(pg, errs, "#/alarm", "[data-card='melder'] .st-t", "Alarm")

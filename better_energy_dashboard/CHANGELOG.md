@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.78.0
+
+- Neu: **Räume in zwei Reihen.** Unter Einstellungen → Dieses Gerät → „Räume auf der Startseite“ wählst du, ob die Raum-Badges in einer Zeile zum Wischen oder in zwei Reihen stehen. Die Wahl gilt nur für dieses Gerät.
+- In zwei Reihen füllen die Badges die ganze Breite und teilen sich die Höhe der Karte „Räume“. Passen sie nicht alle hinein, lassen sich beide Reihen zusammen wischen.
+- Hast du die Badges selbst in genau zwei Zeilen angeordnet, bleibt diese Aufteilung erhalten. Auf den Raumseiten bleibt es bei einer Zeile.
+
 ## 0.77.2
 
 - Zurückgenommen: Das Dashboard startet in Chrome nicht mehr bei jeder Berührung das Vollbild des Browsers. Chrome zeigte dabei jedes Mal einen großen Hinweis an, der sich nicht abschalten lässt.
