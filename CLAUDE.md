@@ -123,6 +123,9 @@ Version und kurz dem Inhalt. Ein Ja gilt nur für diesen PR. Ohne Ja weder merge
 - `ui_smoke.py`: nach einem Klick kurz warten (`asyncio.sleep(0.4)`), gezeichnet wird erst im nächsten Bild.
 - Die Oberfläche liegt unter `/v/<Prüfsumme>/` (`app/webfiles.py`). Wer im Browser ein Modul nachlädt, braucht denselben Pfad
   (`MOD` in `ui_smoke.py`), sonst entsteht eine zweite Instanz mit eigenem Zustand.
+- Seiten ohne feste Kartenliste (`kameras`): Standard und Namen entstehen in `layout.js` aus den Daten (`setCameras`, `camDefault`).
+- `data-keep` braucht einen Wert, der den Inhalt benennt (z. B. die Kamera), sonst bleibt beim Umsortieren der alte Inhalt stehen.
+- Android schickt nach langem Drücken keinen Klick, Playwright schon. Langes Drücken deshalb mit eigenen Pointer-Ereignissen testen.
 - Node-Tests mit `process.exit(0)` beenden, `kameras.js` hält den Prozess sonst offen.
 
 ## Sparsam arbeiten

@@ -133,7 +133,8 @@ export function row(c, U, locked, over = {}, H = {}) {
   const dis = locked || busy ? 'disabled' : '';
   let ctl = '';
   if (isSwitch(c.domain)) {
-    const on = shownOn(c, c.state === 'on');
+    // Gleich nach dem Tipp den neuen Stand zeigen, nicht erst nach der Rückmeldung
+    const on = shownOn(c, U.drafts[c.id] ?? c.state === 'on');
     ctl = `<button type="button" data-act="ctl:toggle" data-id="${c.id}" ${dis} role="switch" aria-checked="${on}" aria-label="${esc(nm)}" style="flex:none;width:52px;height:30px;border-radius:15px;border:0;padding:3px;display:flex;align-items:center;justify-content:${on ? 'flex-end' : 'flex-start'};background:${on ? 'var(--accent)' : 'var(--track, rgba(255,255,255,.14))'}"><i style="width:24px;height:24px;border-radius:50%;background:#fff;display:block"></i></button>`;
   } else if (isNumber(c.domain)) {
     const cur = Number(c.state);
@@ -149,14 +150,14 @@ export function row(c, U, locked, over = {}, H = {}) {
 </div>`;
   } else {
     const opts = (c.options || []).map((o) => {
-      const on = o === c.state;
+      const on = o === (U.drafts[c.id] ?? c.state);
       return `<button type="button" class="nav3d" data-act="ctl:pick" data-id="${c.id}" data-val="${esc(o)}" ${dis} aria-pressed="${on}" style="justify-content:center;border-radius:10px;height:34px;padding:0 12px;font-size:12px">${esc(optionText(o))}</button>`;
     }).join('');
     return `<div style="display:flex;flex-direction:column;gap:6px;padding:7px 0;border-top:1px solid var(--line);opacity:${busy ? 0.6 : 1}">
 <div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:13px;font-weight:600">${esc(nm)}</span>${helpBtn(c.role || c.id, nm)}<span class="k">${esc(hn)}</span></div>
 <div style="display:flex;flex-wrap:wrap;gap:5px">${opts}</div></div>`;
   }
-  return `<div style="display:flex;align-items:center;gap:10px;min-height:48px;padding:5px 0;border-top:1px solid var(--line);opacity:${busy && !isNumber(c.domain) ? 0.6 : 1}">
+  return `<div style="display:flex;align-items:center;gap:10px;min-height:48px;padding:5px 0;border-top:1px solid var(--line);opacity:1">
 <div style="display:flex;flex-direction:column;min-width:0;flex:1"><span style="font-size:13px;font-weight:600">${helpLabel(c.role || c.id, nm)}</span><span class="k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(hn)}</span></div>${ctl}</div>`;
 }
 
@@ -207,7 +208,7 @@ export function controlNote(U) {
 // Zahlen gehen erst raus, wenn einen Moment nicht mehr getippt wurde: mehrere Tipps ergeben einen Befehl
 const SEND_AFTER = 900;
 // So lange bleibt der gewählte Wert stehen, falls das Gerät ihn erst verzögert zurückmeldet
-const HOLD = 15000;
+const HOLD = 15000, HOLD_SWITCH = 4000;
 const timers = {}, holds = {};
 
 /** Verarbeitet einen Tipp auf einen Regler. send(id, value, text) schickt den Befehl ab, draw zeichnet neu. */
@@ -222,11 +223,12 @@ export function controlAction(U, S, op, ds, send, draw = () => {}) {
   // Der gewählte Wert bleibt sichtbar, bis die Rückmeldung da ist. Ging es schief, gilt sofort wieder der alte.
   const sendNum = async (id, value, note) => {
     const t0 = Date.now();
+    U.drafts[id] = value;
     await send(id, value, note);
     if (U.drafts[id] !== value) return;   // inzwischen weiter getippt
     const drop = () => { if (U.drafts[id] === value && !timers[id]) { delete U.drafts[id]; draw(); } };
     if (U.pin || U.ctlErr?.at >= t0) drop();
-    else { clearTimeout(holds[id]); holds[id] = setTimeout(drop, HOLD); }
+    else { clearTimeout(holds[id]); holds[id] = setTimeout(drop, typeof value === 'number' ? HOLD : HOLD_SWITCH); }
   };
   if (op === 'cancel') { if (U.confirm) delete U.drafts[U.confirm.id]; U.confirm = null; return; }
   if (op === 'confirm') {
@@ -235,7 +237,7 @@ export function controlAction(U, S, op, ds, send, draw = () => {}) {
     return;
   }
   if (!c) return;
-  if (op === 'toggle') ask(c.state !== 'on');
+  if (op === 'toggle') ask(!(U.drafts[c.id] ?? c.state === 'on'));
   else if (op === 'pick') { if (ds.val !== c.state) ask(ds.val); }
   else if (op === 'step') {
     const cur = U.drafts[c.id] != null ? U.drafts[c.id] : Number(c.state);

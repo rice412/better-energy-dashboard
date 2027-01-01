@@ -348,11 +348,14 @@ LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
     "liste-sicherheit": (8, ("unsicher", "sicher")),
     "liste-batterien": (8, ("schwach", "ok")),
     "kalender": (8, ("monat", "tag")),
+    "kameras": (8, ()),      # Karten k-<Kamera>, siehe CAM_CARD_RE
     "alarm": (8, ("status", "melder")),
     "alarm-st": (8, ("scharf", "pin", "nacht", "reaktion")),
 }
 # Seiten, die es nicht mehr gibt (0.62.0). Eine gespeicherte Anordnung davon fällt still weg.
 RETIRED_PAGES = {"alarm-an", "alarm-ab"}
+# Je Kamera eine Karte, die ID kommt von Home Assistant. Muss zu camCard in web/layout.js passen.
+CAM_CARD_RE = re.compile(r"^k-[A-Za-z0-9_.-]{1,80}$")
 ROOM_PAGE_RE = re.compile(r"^raum-[a-z0-9-]{1,40}$")
 # Eigene Karten und Ansichten. Muss zu web/eigene.js passen.
 CUSTOM_ID_RE = re.compile(r"^c-[a-z0-9]{4,12}$")
@@ -640,7 +643,9 @@ def _layout(val: Any) -> dict:
             for c in cards:
                 if not isinstance(c, dict) or set(c) != {"id", "x", "y", "w", "h"}:
                     raise ValueError(f"layout.{page}: Karte braucht id, x, y, w, h")
-                if (c["id"] not in ids and not (isinstance(c["id"], str) and CUSTOM_ID_RE.match(c["id"]))) or c["id"] in seen:
+                cid = c["id"] if isinstance(c["id"], str) else ""
+                known = cid in ids or CUSTOM_ID_RE.match(cid) or (page == "kameras" and CAM_CARD_RE.match(cid))
+                if not known or cid in seen:
                     raise ValueError(f"layout.{page}: unbekannte oder doppelte Karte")
                 vals = [c[k] for k in ("x", "y", "w", "h")]
                 if any(isinstance(v, bool) or not isinstance(v, int) for v in vals):

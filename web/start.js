@@ -355,10 +355,18 @@ export function startHtml(S, H, U, profile = 'tablet') {
 export const hasPopup = (l) => !!(l.can && (l.can.bri || l.can.color || l.can.ct || l.can.fx));
 
 /** Schalten in der Listenseite. Mit Beispieldaten ändert sich nur die Vorschau, echte Steuerung folgt mit der Raum-Strategie. */
-export function listAction(ui, S, id, ds) {
+export function listAction(ui, S, id, ds, draw = () => {}) {
   const D = homeData(S);
   const op = ds.do;
-  if (!D.demo) { sendAction(ui, D, id, op, ds.room); return; }
+  if (!D.demo) {
+    sendAction(ui, D, id, op, ds.room);
+    // Licht sofort umschalten. Kommt die Rückmeldung nicht, gilt nach 4 s wieder der echte Stand.
+    const want = op !== 'toggle' ? false : null;
+    const hit = D.lights.filter((l) => (op === 'toggle' ? l.id === id : l.on && (op === 'alloff' || (op === 'roomoff' && l.room === ds.room))));
+    hit.forEach((l) => { l.on = want ?? !l.on; });
+    if (hit.length) setTimeout(() => { const now = homeData(ui.S).lights; const back = hit.filter((l) => now.includes(l)); back.forEach((l) => { l.on = !l.on; }); if (back.length) draw(); }, 4000);
+    return;
+  }
   if (op === 'alloff') D.lights.forEach((l) => { l.on = false; });
   else if (op === 'roomoff') D.lights.filter((l) => l.room === ds.room).forEach((l) => { l.on = false; });
   else if (op === 'allclose') D.covers.forEach((c) => { c.pos = 0; });

@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.80.0
+
+- Neu: **Die Kameraseite lässt sich bearbeiten.** Langes Drücken, dann „Bearbeiten“: Kameras verschieben, größer oder kleiner ziehen und mit dem Kreuz ausblenden. Über „+ Karte“ kommen sie zurück. Oben steht, wie viele ausgeblendet sind.
+- **Bearbeiten klappt zuverlässiger.** Der erste Tipp auf „Bearbeiten“ ging auf Android-Tablets oft verloren, das ist behoben. Der Knopf erscheint jetzt auch nach langem Drücken auf Diagramme und Karten, verträgt einen wackelnden Finger und bleibt 10 Sekunden stehen.
+- **Knöpfe reagieren sofort.** Schalter und Lichter springen gleich beim Tippen um, und der echte Stand kommt schneller zurück. Langsame Tipps zählen jetzt auch, und Schalter haben eine größere Trefferfläche.
+- **Alarmanlage übersichtlicher.** Oben steht einfach „Aus“, „An“ oder „An für die Nacht“, darunter ein großer Knopf zum Ein- und Ausschalten und was bei Alarm passiert. Die Einstellungen sind nach Fragen sortiert: Was passiert bei Alarm, was gilt nachts, wie viel Zeit habe ich, und die PIN. Was gerade nichts bewirkt, ist ausgeblendet.
+- Das Badge auf der Startseite heißt jetzt „Alarm aus“ oder „Alarm an“ statt „Anwesend“ oder „Abwesend“.
+
 ## 0.79.1
 
 - Die Raum-Badges in zwei Reihen kommen mit weniger Rand aus. Die Karte „Räume“ lässt sich unter Bearbeiten jetzt flacher ziehen, ohne dass die Badges merklich kleiner werden. Den gewonnenen Platz bekommen die anderen Karten.

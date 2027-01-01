@@ -1,5 +1,5 @@
 // Alarmanlage: Badge auf der Startseite und eine Ansicht: links schalten, rechts die Melder.
-// Was man nur einmal einstellt (Zeiten, Nacht, Sirenen, PIN), liegt hinter dem Zahnrad.
+// Was man nur einmal einstellt (Reaktion, Nacht, Zeiten, PIN), liegt hinter „Einstellungen“.
 // Die Logik läuft in Home Assistant (Automationen „Alarmanlage: …“), hier wird angezeigt und geschaltet.
 // Welche Melder, Sirenen, Lichter und Kameras dazugehören, bestimmt dort das Label „Alarmanlage“ (app/alarm.py).
 import { esc, snAttr } from './util.js';
@@ -8,40 +8,42 @@ import { controlModal, controlNote, row } from './steuerung.js';
 import { homeData, ico } from './start.js';
 import { helpLabel } from './hilfe.js';
 
-// Zustand in Home Assistant: [Farbe, Symbol, Erklärung]
+// Zustand in Home Assistant: [Farbe, Symbol, Überschrift, Erklärung, Name des Badges].
+// Die Namen in Home Assistant („Anwesend“, „Wird scharf“ …) bleiben, hier steht, was sie bedeuten.
 const STATES = {
-  Anwesend: ['#3DD68C', 'house', 'Die Melder lösen nichts aus.'],
-  'Wird scharf': ['#F5B73B', 'clock', 'Zeit zum Verlassen des Hauses.'],
-  Nacht: ['#8C9BFF', 'shield', 'Türen, Fenster und Tore werden überwacht, Bewegung im Haus nicht.'],
-  Abwesend: ['#5AA9FF', 'shield', 'Alle Melder werden überwacht.'],
-  Alarm: ['#EF5350', 'bell', ''],
+  Anwesend: ['#3DD68C', 'house', 'Aus', 'Türen, Fenster und Bewegung lösen keinen Alarm aus.', 'Alarm aus'],
+  'Wird scharf': ['#F5B73B', 'clock', 'Geht gleich an', 'Jetzt das Haus verlassen.', 'Alarm startet'],
+  Nacht: ['#8C9BFF', 'shield', 'An für die Nacht', 'Türen, Fenster und Tore werden überwacht. Im Haus kannst du dich frei bewegen.', 'Alarm Nacht'],
+  Abwesend: ['#5AA9FF', 'shield', 'An', 'Türen, Fenster und Bewegung werden überwacht.', 'Alarm an'],
+  Alarm: ['#EF5350', 'bell', 'Alarm', '', 'Alarm!'],
 };
-const look = (s) => STATES[s] || ['var(--mute)', 'shield', 'Zustand unbekannt'];
+const look = (s) => STATES[s] || ['var(--mute)', 'shield', 'Nicht erreichbar', 'Home Assistant meldet gerade keinen Zustand.', 'Alarm'];
 
-/** Badge für die Raumleiste. Der Name ist der Zustand, bei Alarm blinkt es rot. */
+/** Badge für die Raumleiste. Der Name sagt, ob sie an ist, bei Alarm blinkt es rot. */
 export function alarmBadge(D) {
   const A = D.alarm;
   if (!A) return null;
-  return { id: 'e-alarm', name: A.state === 'unavailable' || A.state === 'unknown' ? 'Alarm' : A.state, icon: look(A.state)[1], href: '#/alarm', cls: `al-b al-${A.state.toLowerCase().replace(/[^a-z]/g, '')}` };
+  return { id: 'e-alarm', name: look(A.state)[4], icon: look(A.state)[1], href: '#/alarm', cls: `al-b al-${A.state.toLowerCase().replace(/[^a-z]/g, '')}` };
 }
 
-// Regler je Karte: Rolle, Beschriftung, Hinweis. „haupt“ steht in der Ansicht, der Rest hinter dem Zahnrad.
+// Regler je Karte: Rolle, Beschriftung, Hinweis, nur sichtbar wenn dieser Schalter an ist.
+// „haupt“ steht in der Ansicht, der Rest hinter „Einstellungen“.
 const CTL = {
-  haupt: ['', [['automatik', 'Automatisch', 'ein, wenn alle weg sind']]],
-  scharf: ['Zeiten', [
-    ['ausgang', 'Zeit zum Gehen', 'bis alles überwacht wird'],
-    ['eingang', 'Zeit beim Heimkommen', 'bis ein Melder Alarm auslöst'],
-  ]],
-  nacht: ['Nachtmodus', [
-    ['nachtmodus', 'Nachts überwachen', 'nur bei „Automatisch“'],
-    ['nacht_beginn', 'Beginn', 'wenn jemand zu Hause ist'],
-    ['nacht_ende', 'Ende', ''],
-  ]],
-  reaktion: ['Bei Alarm', [
+  haupt: ['', [['automatik', 'Automatisch ein und aus', 'an, wenn alle weg sind']]],
+  reaktion: ['Was passiert bei Alarm?', [
     ['nachrichten', 'Nachricht aufs Handy', 'mit Kamerabild'],
-    ['sirenen', 'Sirenen', ''],
-    ['sirenendauer', 'Dauer der Sirenen', ''],
-    ['licht', 'Licht einschalten', 'danach wieder wie vorher'],
+    ['licht', 'Licht geht an', 'danach wieder wie vorher'],
+    ['sirenen', 'Sirenen heulen', 'drinnen und draußen'],
+    ['sirenendauer', 'Sirenen hören auf nach', '', 'sirenen'],
+  ]],
+  nacht: ['Nachts, wenn jemand da ist', [
+    ['nachtmodus', 'Nachts einschalten', 'nur Türen, Fenster und Tore'],
+    ['nacht_beginn', 'Von', '', 'nachtmodus'],
+    ['nacht_ende', 'Bis', '', 'nachtmodus'],
+  ]],
+  scharf: ['Zeit beim Gehen und Kommen', [
+    ['ausgang', 'Beim Gehen', 'so lange hast du, bis sie an ist'],
+    ['eingang', 'Beim Heimkommen', 'so lange hast du zum Ausschalten'],
   ]],
 };
 
@@ -68,26 +70,35 @@ const okLine = (text) => `<div class="al-ok">${ico('check', 18)}<span>${text}</s
 const line = (label, hint, ctl) => `<div style="display:flex;align-items:center;gap:10px;min-height:48px;padding:5px 0;border-top:1px solid var(--line)"><div style="display:flex;flex-direction:column;min-width:0;flex:1"><span style="font-size:13px;font-weight:600">${label}</span><span class="k">${hint}</span></div>${ctl}</div>`;
 const toggle = (act, on, label, dis) => `<button type="button" ${act}${dis} role="switch" aria-checked="${on}" aria-label="${label}" style="flex:none;width:52px;height:30px;border-radius:15px;border:0;padding:3px;display:flex;align-items:center;justify-content:${on ? 'flex-end' : 'flex-start'};background:${on ? 'var(--accent)' : 'var(--track, rgba(255,255,255,.14))'}"><i style="width:24px;height:24px;border-radius:50%;background:#fff;display:block"></i></button>`;
 
-/** Zustand und Schalter: „Automatisch“, im Handbetrieb zusätzlich „Alarm“ ein/aus. */
+const isOn = (c, U) => !!c && (U.drafts[c.id] ?? c.state === 'on');
+
+/** Ist sie an, wann geht sie an, und was passiert dann: in dieser Reihenfolge. */
 function statusCard(S, U, D, A) {
-  const [color, icon, text] = look(A.state);
+  const [color, icon, title, text] = look(A.state);
   const off = S.control?.enabled === false || !U.wsOpen;
-  const dis = off || U.ctlBusy === A.id ? ' disabled' : '';
+  const busy = U.ctlBusy === A.id, dis = off || busy ? ' disabled' : '';
   const alarm = A.state === 'Alarm', armed = ['Abwesend', 'Wird scharf', 'Nacht'].includes(A.state);
   const auto = alarmControls(S).find((c) => c.role === 'al-automatik');
-  const isAuto = auto?.state === 'on';
-  const sub = alarm ? `Ausgelöst: ${esc(A.trigger || 'unbekannt')}` : A.state === 'Wird scharf' && A.ctl.ausgang ? `Scharf nach ${Number(A.ctl.ausgang.state)} Min.` : text;
+  const isAuto = isOn(auto, U);
+  const night = isAuto && isOn(A.ctl.nachtmodus, U) && A.ctl.nacht_beginn;
+  const sub = alarm ? `Ausgelöst: ${esc(A.trigger || 'unbekannt')}`
+    : A.state === 'Wird scharf' && A.ctl.ausgang ? `${text} In ${Number(A.ctl.ausgang.state)} Min. wird alles überwacht.`
+      : A.state === 'Anwesend' && isAuto ? `Geht an, sobald alle weg sind${night ? `, und nachts ab ${esc(String(A.ctl.nacht_beginn.state).slice(0, 5))} Uhr` : ''}.` : text;
   const btn = (act, label, cls = '') => `<button type="button" class="nav3d al-m${cls}" ${act}${dis}>${label}</button>`;
-  const main = alarm ? btn('data-act="al:quit"', 'Alarm quittieren', ' al-q')
-    : !isAuto ? line('Alarm', armed ? 'eingeschaltet' : 'ausgeschaltet', toggle(`data-act="al:set" data-val="${armed ? 'Anwesend' : 'Wird scharf'}"`, armed, 'Alarm', dis))
-      : armed ? btn('data-act="al:set" data-val="Anwesend"', 'Jetzt ausschalten') : '';
+  // Bei „Automatisch“ gibt es keinen zweiten Einschalter, ausschalten geht immer
+  const main = alarm ? btn('data-act="al:quit"', 'Alarm beenden', ' al-q')
+    : armed ? btn('data-act="al:set" data-val="Anwesend"', busy ? 'Wird ausgeschaltet …' : 'Ausschalten')
+      : !isAuto && A.state === 'Anwesend' ? btn('data-act="al:set" data-val="Wird scharf"', busy ? 'Wird eingeschaltet …' : 'Einschalten', ' al-on') : '';
   const who = D.persons.filter((p) => A.persons.includes(p.entity_id));
   const names = (home) => who.filter((p) => p.home === home).map((p) => esc(p.name)).join(', ');
-  const does = [['nachrichten', 'Nachricht'], ['sirenen', 'Sirenen'], ['licht', 'Licht']].filter(([r]) => A.ctl[r]?.state === 'on').map((x) => x[1]).join(', ');
+  const does = [['nachrichten', 'Nachricht aufs Handy'], ['licht', 'Licht geht an'], ['sirenen', 'Sirenen heulen']].filter(([r]) => A.ctl[r]);
+  const any = does.some(([r]) => isOn(A.ctl[r], U));
+  const todo = does.map(([r, label]) => { const on = isOn(A.ctl[r], U); return `<span class="al-do${on ? ' on' : ''}">${on ? ico('check', 16) : '<i>–</i>'}${label}${on ? '' : '<span class="k">aus</span>'}</span>`; }).join('');
   const info = (k, v) => (v ? `<span class="k">${k}</span><span>${v}</span>` : '');
-  return `<section class="card al-s${alarm ? ' alarm' : ''}" style="flex:1 1 0;min-width:0;--c:${color}"><div class="al-h"><span class="al-i">${ico(icon, 26)}</span><span class="al-t"><b>${esc(A.state)}</b><span class="k">${[since(A.since), A.pin?.on ? 'PIN aktiv' : ''].filter(Boolean).join(' · ')}</span></span></div>
-<span class="al-x">${sub}</span>${off && S.control?.enabled === false ? '<span class="k">Die Steuerung ist in den Einstellungen ausgeschaltet.</span>' : ''}<div class="al-sw">${auto ? row(auto, U, off, { label: auto.label, hint: auto.hint }) : ''}${main}</div>
-<div class="al-in">${info('Zu Hause', names(true))}${info('Unterwegs', names(false))}${info('Bei Alarm', does || '<b style="color:#F5B73B">nichts eingeschaltet, siehe Einstellungen</b>')}${alarm ? '' : info('Letzter Alarm', esc(A.trigger))}</div></section>`;
+  return `<section class="card al-s${alarm ? ' alarm' : ''}" style="flex:1 1 0;min-width:0;--c:${color}"><div class="al-h"><span class="al-i">${ico(icon, 26)}</span><span class="al-t"><span class="k">Alarmanlage</span><b>${title}</b></span></div>
+<span class="al-x">${sub}</span>${off && S.control?.enabled === false ? '<span class="k">Die Steuerung ist in den Einstellungen ausgeschaltet.</span>' : ''}<div class="al-sw">${main}${auto ? row(auto, U, off, { label: auto.label, hint: auto.hint }) : ''}</div>
+<div class="al-w"><span class="lbl">Was passiert bei Alarm?</span>${any || !does.length ? '' : '<span class="al-warn">Noch nichts: alles ist ausgeschaltet.</span>'}${todo}${any ? '' : '<button type="button" class="nav3d al-m" style="margin-top:4px" data-act="al:view">Jetzt einrichten</button>'}</div>
+<div class="al-in">${info('Zu Hause', names(true))}${info('Unterwegs', names(false))}${info(title, since(A.since))}${alarm ? '' : info('Letzter Alarm', esc(A.trigger))}</div></section>`;
 }
 
 const NAMES = { contact: ['Offen', 'Zu'], lock: ['Entriegelt', 'Verriegelt'], motion: ['Bewegung', 'Ruhig'], siren: ['An', 'Bereit'], light: ['An', 'Bereit'], camera: ['Bereit', 'Bereit'], other: ['An', 'Aus'] };
@@ -105,15 +116,16 @@ function tile(x) {
 const rank = (x) => (!x.ok ? 0 : x.on ? 1 : 2);
 const order = (a, b) => rank(a) - rank(b) || a.room.localeCompare(b.room, 'de') || a.name.localeCompare(b.name, 'de');
 
-/** Eine Liste für alles Überwachte: was Aufmerksamkeit braucht zuerst. */
+/** Was überwacht wird: zuerst, was Aufmerksamkeit braucht, dann Türen und Fenster, dann Bewegung. */
 function melderCard(A) {
   const list = A.items.filter((x) => ['contact', 'lock', 'motion', 'other'].includes(x.kind)).sort(order);
   const care = list.filter((x) => !x.ok || (x.on && ['contact', 'lock'].includes(x.kind)));
   const rest = list.filter((x) => !care.includes(x));
+  const move = rest.filter((x) => x.kind === 'motion'), doors = rest.filter((x) => x.kind !== 'motion');
   const group = (name, g) => (g.length ? `<span class="k al-g">${name}</span>${g.map(tile).join('')}` : '');
   const open = care.filter((x) => x.ok).length, lost = care.length - open;
-  const body = list.length ? `${group('Bitte prüfen', care)}${group('In Ordnung', rest)}` : '<span class="k">Noch nichts hat das Label Alarmanlage.</span>';
-  return box('Türen, Fenster und Melder', `${care.length || !list.length ? '' : okLine('Alles geschlossen und verriegelt')}<div class="st-tiles">${body}</div>`, `${open ? count(`${open} offen`, 'rgba(245,183,59,.28)') : ''}${lost ? count(`${lost} ohne Verbindung`, 'rgba(239,83,80,.30)') : ''}`);
+  const body = list.length ? `${group('Bitte prüfen', care)}${group('Türen, Fenster und Schlösser', doors)}${group('Bewegung (nachts nicht überwacht)', move)}` : '<span class="k">Noch nichts hat in Home Assistant das Label Alarmanlage.</span>';
+  return box('Was wird überwacht?', `${care.length || !list.length ? '' : okLine('Alles geschlossen und verriegelt')}<div class="st-tiles">${body}</div>`, `${open ? count(`${open} offen`, 'rgba(245,183,59,.28)') : ''}${lost ? count(`${lost} ohne Verbindung`, 'rgba(239,83,80,.30)') : ''}`);
 }
 
 /** Uhrzeit mit Minus und Plus in Schritten von 15 Minuten. */
@@ -127,18 +139,16 @@ function ctlCard(S, U, A, id, phone) {
   const locked = S.control?.enabled === false || !U.wsOpen;
   const list = alarmControls(S);
   const [title, rows] = CTL[id];
-  const html = rows.map(([r]) => {
+  const html = rows.map(([r, , , needs]) => {
     const c = list.find((x) => x.role === `al-${r}`);
-    if (!c) return '';
+    // Was ohne den Schalter darüber nichts bewirkt, erscheint erst mit ihm
+    if (!c || (needs && !isOn(A.ctl[needs], U))) return '';
     return c.domain === 'input_datetime' ? timeRow(c, U, locked) : row(c, U, locked, { label: c.label, hint: c.hint });
   }).join('');
-  const foot = {
-    scharf: '',
-    nacht: 'Überwacht werden nachts nur Türen, Fenster und Tore, keine Bewegung im Haus.',
-    reaktion: '',
-  }[id];
-  const test = id === 'reaktion' && A.ctl.test ? `<button type="button" class="nav3d" data-act="al:test"${locked || A.ctl.nachrichten?.state !== 'on' ? ' disabled' : ''} style="justify-content:center;height:40px;border-radius:12px;margin-top:8px;flex:none">Testnachricht schicken</button>` : '';
-  return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;min-height:0;overflow-y:${phone ? 'visible' : 'auto'}"><span class="lbl" style="margin-bottom:4px">${title}</span>${html || '<span class="k" style="padding:12px 0">In Home Assistant nicht gefunden.</span>'}${test}${foot ? `<span class="k" style="line-height:1.5;padding-top:8px">${foot}</span>` : ''}</section>`;
+  const warn = id === 'nacht' && isOn(A.ctl.nachtmodus, U) && A.ctl.automatik && !isOn(A.ctl.automatik, U) ? 'Wirkt nur, wenn „Automatisch ein und aus“ an ist.' : '';
+  const foot = id === 'nacht' ? 'Bewegung im Haus löst nachts keinen Alarm aus.' : '';
+  const test = id === 'reaktion' && A.ctl.test ? `<button type="button" class="nav3d" data-act="al:test"${locked || !isOn(A.ctl.nachrichten, U) ? ' disabled' : ''} style="justify-content:center;height:40px;border-radius:12px;margin-top:8px;flex:none">Nachricht jetzt testen</button>` : '';
+  return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;min-height:0;overflow-y:${phone ? 'visible' : 'auto'}"><span class="lbl" style="margin-bottom:4px">${title}</span>${html || '<span class="k" style="padding:12px 0">In Home Assistant nicht gefunden.</span>'}${test}${warn ? `<span class="al-warn" style="padding-top:8px">${warn}</span>` : ''}${foot ? `<span class="k" style="line-height:1.5;padding-top:8px">${foot}</span>` : ''}</section>`;
 }
 
 // --- PIN --------------------------------------------------------------------------------------
@@ -183,7 +193,7 @@ function pinSetup(U, A, what) {
   const pin = A.pin || {};
   if (what === 'toggle' && pin.set) {
     const op = pin.on ? 'disable' : 'enable';
-    U.pin = { title: `PIN-Steuerung ${pin.on ? 'ausschalten' : 'einschalten'}`, hint: 'PIN eingeben', digits: '', err: '', busy: false, run: async (p) => (await pinCall(U, op, p)) || done(U, `PIN-Steuerung ${pin.on ? 'aus' : 'ein'}`) };
+    U.pin = { title: pin.on ? 'PIN nicht mehr verlangen' : 'PIN verlangen', hint: 'PIN eingeben', digits: '', err: '', busy: false, run: async (p) => (await pinCall(U, op, p)) || done(U, `PIN ${pin.on ? 'aus' : 'ein'}`) };
   } else if (pin.on) {
     U.pin = { title: 'PIN ändern', hint: 'Bisherige PIN eingeben', digits: '', err: '', busy: false, run: async (p) => { const e = await pinCall(U, 'check', p); if (!e) newPin(U, p); return e; } };
   } else newPin(U);
@@ -226,9 +236,9 @@ function pinPad(U) {
 
 function pinCard(U, A, phone) {
   const on = !!A.pin?.on, dis = U.wsOpen ? '' : ' disabled';
-  const sw = toggle('data-act="al:pin" data-val="toggle"', on, 'PIN-Steuerung', dis);
+  const sw = toggle('data-act="al:pin" data-val="toggle"', on, 'PIN verlangen', dis);
   const change = A.pin?.set ? `<button type="button" class="nav3d" data-act="al:pin" data-val="change"${dis} style="justify-content:center;height:36px;padding:0 14px;border-radius:10px;font-size:13px;flex:none">Ändern</button>` : '';
-  return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;min-height:0;overflow-y:${phone ? 'visible' : 'auto'}"><span class="lbl" style="margin-bottom:4px">PIN-Steuerung</span>${line('PIN abfragen', 'beim Ausschalten und Ändern', sw)}${change ? line('PIN', '4 Ziffern', change) : ''}<span class="k" style="line-height:1.5;padding-top:8px">${on ? 'Einschalten geht ohne PIN.' : A.pin?.set ? 'PIN vergessen? Mit „Ändern“ eine neue wählen.' : 'Beim Einschalten wählst du deine PIN.'}</span></section>`;
+  return `<section class="card" style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;min-height:0;overflow-y:${phone ? 'visible' : 'auto'}"><span class="lbl" style="margin-bottom:4px">PIN</span>${line('PIN verlangen', 'zum Ausschalten und für Änderungen', sw)}${change ? line('PIN ändern', '4 Ziffern', change) : ''}<span class="k" style="line-height:1.5;padding-top:8px">${on ? 'Einschalten geht ohne PIN.' : A.pin?.set ? 'PIN vergessen? Mit „Ändern“ eine neue wählen.' : 'Beim Einschalten wählst du deine PIN.'}</span></section>`;
 }
 
 // --- Seite ------------------------------------------------------------------------------------
@@ -257,7 +267,7 @@ export function alarmAction(U, S, op, ds, send, draw) {
   if (!A) return;
   if (op === 'set') send(A.id, ds.val, ds.val === 'Anwesend' ? 'Alarm aus' : 'Alarm ein');
   // Ist niemand da, geht es nach dem Quittieren gleich wieder scharf
-  else if (op === 'quit') { const home = D.persons.some((p) => A.persons.includes(p.entity_id) && p.home); send(A.id, home ? 'Anwesend' : 'Wird scharf', 'Alarm quittiert'); }
+  else if (op === 'quit') { const home = D.persons.some((p) => A.persons.includes(p.entity_id) && p.home); send(A.id, home ? 'Anwesend' : 'Wird scharf', 'Alarm beendet'); }
   else if (op === 'pin') pinSetup(U, A, ds.val, draw);
   else if (op === 'test') send(A.ctl.test.id, true, 'Testnachricht');
   else if (op === 'time') {

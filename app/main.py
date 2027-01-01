@@ -6,6 +6,7 @@ import contextlib
 import json
 import os
 import logging
+import time
 from pathlib import Path
 
 import aiohttp
@@ -89,13 +90,30 @@ def delta_message(old: dict[str, str], new: dict[str, str], ts: float) -> str | 
     return f'{{"delta":{{{body}}},"removed":{json.dumps(removed)},"ts":{json.dumps(ts)}}}'
 
 
+# Nach einer Bedienung soll die Rückmeldung schnell auf dem Bildschirm sein: dann wird kurz häufiger geschickt
+_kick = asyncio.Event()
+_fast_until = 0.0
+
+
+def kick() -> None:
+    global _fast_until
+    _fast_until = time.monotonic() + 3
+    _kick.set()
+    ha.changed.set()
+
+
 async def _broadcast_loop() -> None:
     """Schickt bei Änderungen (höchstens ~1x pro Sekunde) die geänderten Teile an alle Clients."""
     while True:
         with contextlib.suppress(asyncio.TimeoutError):
             await asyncio.wait_for(ha.changed.wait(), timeout=15)
         ha.changed.clear()
-        await asyncio.sleep(0.7)
+        if time.monotonic() >= _fast_until:
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(_kick.wait(), timeout=0.7)
+        _kick.clear()
+        if time.monotonic() < _fast_until:
+            await asyncio.sleep(0.15)
         ha.changed.clear()
         # Auch ohne Clients berechnen: das gelernte Wallbox-Limit (wb_limit) hängt am laufenden Stand
         data = snapshot()
@@ -130,6 +148,8 @@ app = FastAPI(title="Better Energy Dashboard", lifespan=lifespan)
 async def no_cache(request, call_next):
     """Startseite nie aus dem Zwischenspeicher zeigen, die Dateien mit Prüfsumme im Pfad dagegen dauerhaft (siehe webfiles.py)."""
     resp = await call_next(request)
+    if request.method == "POST" and resp.status_code < 300:
+        kick()
     if not request.url.path.startswith(("/api", "/ws")):
         # Fehler nie merken, sonst bliebe eine fehlende Datei ein Jahr lang „weg“
         resp.headers["Cache-Control"] = web.cache_control(request.url.path) if resp.status_code in (200, 304) else "no-cache"

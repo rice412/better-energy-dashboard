@@ -49,7 +49,8 @@ function patch(parent, ref) {
       // Wechselt ein Platz zwischen Skript-Inhalt und normalem Inhalt, wird der Knoten ersetzt statt umgebaut:
       // sonst würde z. B. das Element der Karte zur Raumleiste umgebaut und beim nächsten Öffnen wieder eingehängt.
       const ok = o.hasAttribute('data-keep'), nk = n.hasAttribute('data-keep');
-      if (ok !== nk) { parent.replaceChild(n.cloneNode(true), o); continue; }
+      // Auch ein anderer Inhalt (z. B. die nächste Kamera rückt auf diesen Platz) braucht einen neuen Knoten
+      if (ok !== nk || (ok && o.getAttribute('data-keep') !== n.getAttribute('data-keep'))) { parent.replaceChild(n.cloneNode(true), o); continue; }
       syncAttrs(o, n);
       if (!ok) patch(o, n);
     }

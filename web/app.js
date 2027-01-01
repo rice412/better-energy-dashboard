@@ -190,6 +190,12 @@ function viewHtml(cur) {
   return `<main style="flex:1;display:flex;align-items:center;justify-content:center"><section class="card" style="width:520px;display:flex;flex-direction:column;gap:8px;text-align:center;padding:28px"><span class="lbl">${label}</span><b style="font-size:20px">Kommt als Nächstes</b><span style="font-size:14px;color:var(--soft);line-height:1.5">${SOON[cur]}</span></section></main>`;
 }
 
+// Neue Daten zeichnen wir nicht, solange ein Finger auf dem Bildschirm liegt: verschiebt sich dabei etwas, geht der Tipp sonst verloren
+let pressing = 0, late = false;
+window.addEventListener('pointerdown', () => { clearTimeout(pressing); pressing = setTimeout(pressEnd, 1500); }, true);
+const pressEnd = () => { clearTimeout(pressing); pressing = 0; if (late) { late = false; draw(); } };
+['pointerup', 'pointercancel'].forEach((ev) => window.addEventListener(ev, () => setTimeout(pressEnd, 60), true));   // der Klick kommt kurz danach
+
 let queued = false;
 function draw() {
   if (queued) return;
@@ -411,7 +417,7 @@ $view.addEventListener('click', (e) => {
     return;
   }
   if (kind === 'fp') { fireplaceAction(ui, ui.S, id, a.dataset, draw); draw(); return; }
-  if (kind === 'lst') { listAction(ui, ui.S, id, a.dataset); draw(); return; }
+  if (kind === 'lst') { listAction(ui, ui.S, id, a.dataset, draw); draw(); return; }
   if (kind === 'au') { autoRun(ui, ui.S, id); draw(); setTimeout(draw, 4100); return; }
   if (kind === 'ww') { autoAction(ui, ui.S, id, a.dataset, sendWw); draw(); return; }
   if (kind === 'wx') { weatherAction(ui, { weather: { online: id === '1' } }, draw); return; }
@@ -556,7 +562,8 @@ function connect() {
       if (!ui.S) return;
       applyDelta(ui.S, m);
     } else ui.S = m;
-    draw(); syncWandtablet();
+    if (pressing) late = true; else draw();
+    syncWandtablet();
   };
   ws.onclose = () => { ui.wsOpen = false; draw(); setTimeout(connect, 2000); };
   ws.onerror = () => ws.close();

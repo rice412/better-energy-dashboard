@@ -2578,3 +2578,14 @@ def test_registry_sofort_nach_verbindung():
         task.cancel()
         assert reg.ready and "kueche" in reg.areas
     asyncio.run(go())
+
+
+def test_kameraseite_anordnen():
+    """Karten der Kameraseite heißen nach der Kamera; anderswo gelten diese Karten nicht."""
+    from app.settings import validate
+    card = {"id": "k-0123abcdef", "x": 1, "y": 1, "w": 24, "h": 16}
+    got = validate({"display": {"layout": {"tablet": {"kameras": [card]}}}})
+    assert got["display"]["layout"]["tablet"]["kameras"] == [card]
+    for page, cid in (("start", "k-0123abcdef"), ("kameras", "k-<b>"), ("kameras", "fluss"), ("kameras", 5)):
+        with pytest.raises(ValueError):
+            validate({"display": {"layout": {"tablet": {page: [{**card, "id": cid}]}}}})
