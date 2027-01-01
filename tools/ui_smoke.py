@@ -246,8 +246,32 @@ async def run() -> None:
                 check(await pg.evaluate("""() => { const b = document.querySelector('.st-bar.two').getBoundingClientRect();
                     return [...document.querySelectorAll('.st-line .st-b')].every((x) => { const r = x.getBoundingClientRect();
                         return r.height >= 24 && r.top >= b.top - 1 && r.bottom <= b.bottom + 1; }); }"""), "Räume: beide Reihen ganz sichtbar")
+                # Viele Räume: Schrift und Abstände schrumpfen, bis alles ohne Wischen passt
+                viele = await pg.evaluate("""async () => {
+                    const m = await import(new URL('start.js', [...document.scripts].find((s) => s.type === 'module' && s.src).src).href);
+                    const wrap = document.querySelector('.st-rowwrap.two'), box = document.createElement('div');
+                    box.style.cssText = 'position:absolute;left:80px;top:250px;width:1060px;height:92px;display:flex;z-index:99;background:#000';
+                    box.id = 'probe'; box.append(wrap.cloneNode(true));
+                    const bar = box.querySelector('[data-rowbar]'); delete bar.dataset.init;
+                    const proto = bar.querySelector('.st-b');
+                    const rows = [['Wohnen', 'Schlafen', 'Kind', 'Küche', 'Büro', 'Flur', 'Masterbad', 'Gäste Bad', 'Ankleide', 'Garage', 'Basteln'],
+                                  ['HWR', 'Vorgarten', 'Garten', 'Kameras', 'Wetter', 'Energie', 'Anwesend']];
+                    bar.querySelectorAll('.st-line').forEach((l, i) => l.replaceChildren(...rows[i].map((n) => { const b = proto.cloneNode(true); b.lastChild.textContent = n; return b; })));
+                    wrap.closest('#stage, body').append(box);
+                    m.syncRoomBars(box);
+                    await new Promise((r) => setTimeout(r, 300));
+                    // Eigene Anordnung: nicht ganz gerade ausgerichtet, Alarmanlage in der zweiten Zeile
+                    const L = ['a', 'b', 'c', 'e-alarm'].map((id) => ({ id, name: id }));
+                    const O = [{ id: 'b', x: 5, y: 1, h: 10 }, { id: 'a', x: 1, y: 2, h: 10 }, { id: 'c', x: 1, y: 11, h: 10 }, { id: 'e-alarm', x: 9, y: 12, h: 10 }];
+                    const zeilen = m.twoRows(L, O).map((l) => l.map((r) => r.id).join(',')).join('|');
+                    return { zeilen, passt: bar.scrollWidth <= bar.clientWidth + 1, k: Number(bar.style.getPropertyValue('--k')) };
+                }""")
+                print("  18 Räume:", viele, flush=True)
+                check(viele["zeilen"] == "a,b|c,e-alarm", "Räume: eigene Anordnung in zwei Zeilen bleibt")
+                check(viele["passt"], "Räume: 18 Badges in zwei Reihen ohne Wischen")
                 if os.environ.get("BED_SHOT"):
                     await pg.screenshot(path=os.environ["BED_SHOT"] + "-reihen.png")
+                await pg.evaluate("document.getElementById('probe')?.remove()")
             await pg.click(".st-top a[href='#/einstellungen']")
             await asyncio.sleep(0.4)
         await page_ok(pg, errs, "#/kameras", ".cam-pair", "Kameras")
