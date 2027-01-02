@@ -318,6 +318,7 @@ def days(mix: dict[int, dict], obs: dict[int, float], tz, now: float) -> list[di
 class Weather:
     def __init__(self, ha: Any, settings: Any, config_dir: Any):
         self.ha = ha
+        self._choice: tuple = (None, [])
         self.settings = settings
         self.path = Path(config_dir) / "wetter_vergleich.json"
         self.fc: dict[int, dict] = self._load()      # {Zielstunde: {Quelle: [Wert je Vorlauf]}}
@@ -355,6 +356,9 @@ class Weather:
     def sensors(self, cfg: dict) -> list[dict]:
         """Auswahl für den Außensensor: Temperaturen, die nach draußen klingen, und der eingestellte."""
         cur, out = self.sensor(cfg), []
+        key = (cur, id(self.ha.states), len(self.ha.states), int(time.time() // 60))
+        if key == self._choice[0]:   # die Auswahl ändert sich selten, einmal je Minute suchen genügt
+            return self._choice[1]
         for eid in {cur, *ids_of(self.ha.states, "sensor")}:
             st = self.ha.states.get(eid)
             if st is None:
@@ -364,7 +368,8 @@ class Weather:
             if eid == cur or (a.get("device_class") == "temperature" and a.get("state_class")
                               and any(w in f"{eid} {name}".lower() for w in SENSOR_WORDS)):
                 out.append({"id": eid, "name": name})
-        return sorted(out, key=lambda x: x["name"].lower())[:40]
+        self._choice = (key, sorted(out, key=lambda x: x["name"].lower())[:40])
+        return self._choice[1]
 
     def barometer(self, cfg: dict) -> str:
         """Sensor für den Verlauf des Luftdrucks: der eingestellte, sonst der erste mit Langzeitstatistik in hPa."""

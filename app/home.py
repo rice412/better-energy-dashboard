@@ -64,6 +64,7 @@ class Registry:
         self.ready = False
         self._area: dict[str, str | None] = {}      # gemerkte Antworten von area_of und excluded, bis neu geladen wird
         self._excl: dict[str, bool] = {}
+        self._dev: dict[str, list[str]] | None = None
 
     def load(self, areas: list, devices: list, entities: list, labels: list | None = None) -> None:
         self.areas = {a["area_id"]: a for a in areas if a.get("area_id")}
@@ -77,6 +78,16 @@ class Registry:
     def forget(self) -> None:
         self._area.clear()
         self._excl.clear()
+        self._dev = None
+
+    def of_device(self, device_id: str | None) -> list[str]:
+        """Alle Entitäten eines Geräts. Aus einem Verzeichnis, statt jedes Mal die ganze Liste zu durchsuchen."""
+        if self._dev is None:
+            self._dev = {}
+            for eid, ent in self.entities.items():
+                if ent.get("device_id"):
+                    self._dev.setdefault(ent["device_id"], []).append(eid)
+        return self._dev.get(device_id or "", [])
 
     def area_of(self, entity_id: str) -> str | None:
         if entity_id not in self._area:
@@ -431,7 +442,7 @@ def _cameras(states: dict[str, dict], reg: Registry, slugs: dict[str, str]) -> l
         d = reg.devices.get(dev) or {}
         name = d.get("name_by_user") or d.get("name") or (states[low].get("attributes") or {}).get("friendly_name") or low
         aid = reg.area_of(low)
-        funcs = sorted(e for e, ent in reg.entities.items() if ent.get("device_id") == dev and dev in reg.devices
+        funcs = sorted(e for e in reg.of_device(dev) if dev in reg.devices
                        and e.split(".", 1)[0] in CAM_FUNC_DOMAINS and e in states and not reg.excluded(e))
         alarm = [e for e in funcs if e.startswith("binary_sensor.") and states[e].get("state") == "on"]
         bell = _bell_sensor(funcs, reg)
@@ -486,6 +497,9 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
 
     for eid in ids_of(states, "light", "cover", "lock", "binary_sensor", "sensor", "climate", "automation"):
         st, domain = states[eid], eid.split(".", 1)[0]
+        # Die meisten Sensoren (Leistung, Spannung, Zähler …) kommen hier nicht vor: gleich weiter
+        if domain == "sensor" and (st.get("attributes") or {}).get("device_class") not in ("battery", "temperature", "humidity"):
+            continue
         if reg.excluded(eid):
             continue
         aid = reg.area_of(eid)
@@ -677,7 +691,7 @@ def _fireplace_ids(states: dict[str, dict], reg: Registry, cfg: dict) -> set[str
     ids = {v for v in fp.values() if isinstance(v, str) and "." in v}
     dev = (reg.entities.get(fp["power"] or "") or {}).get("device_id")
     if dev:
-        ids |= {eid for eid, e in reg.entities.items() if e.get("device_id") == dev}
+        ids |= set(reg.of_device(dev))
     return ids
 
 
@@ -867,8 +881,8 @@ def _gates(states: dict[str, dict], reg: Registry, slugs: dict[str, str]) -> lis
         extras = []
         dev = (reg.entities.get(eid) or {}).get("device_id")
         if dev:
-            for beid, ent in reg.entities.items():
-                if beid.startswith("button.") and ent.get("device_id") == dev and not reg.excluded(beid) and (states.get(beid) or {}).get("state") not in (None, "unavailable"):
+            for beid in reg.of_device(dev):
+                if beid.startswith("button.") and not reg.excluded(beid) and (states.get(beid) or {}).get("state") not in (None, "unavailable"):
                     key = beid.rsplit("_", 1)[-1]
                     if key in GATE_EXTRAS:
                         extras.append({"op": key, "label": GATE_EXTRAS[key]})
@@ -898,7 +912,7 @@ async def gate_act(ha: HAClient, reg: Registry, cfg: dict, eid: Any, op: Any) ->
         domain, service, data = "cover", {"open": "open_cover", "close": "close_cover", "stop": "stop_cover"}[op], {"entity_id": eid}
     elif op in GATE_EXTRAS and any(x["op"] == op for x in g["extras"]):
         dev = (reg.entities.get(eid) or {}).get("device_id")
-        target = next((b for b, e in reg.entities.items() if b.startswith("button.") and e.get("device_id") == dev and b.rsplit("_", 1)[-1] == op), None)
+        target = next((b for b in reg.of_device(dev) if b.startswith("button.") and b.rsplit("_", 1)[-1] == op), None)
         if not target:
             raise HomeError(403, "Diese Taste ist nicht freigegeben")
         domain, service, data = "button", "press", {"entity_id": target}

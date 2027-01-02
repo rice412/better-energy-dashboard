@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.82.2
+
+- **Noch weniger Last für Home Assistant:** Die App durchsuchte für jede Kamera, das Garagentor und den Kamin jedes Mal die komplette Liste aller Entitäten. Jetzt schlägt sie die Geräte direkt nach.
+
 ## 0.82.1
 
 - **Weniger Last am Tablet:** Die laufenden Linien im Energiefluss brauchen nur noch etwa halb so viel Rechenleistung. Sie waren der mit Abstand größte Verbraucher, solange die Startseite oder Energie zu sehen ist.
