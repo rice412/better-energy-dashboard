@@ -48,7 +48,9 @@ DEFAULTS: dict[str, Any] = {
     "home": {"persons": {}, "battery_low": 20, "hints": {"wallbox": True, "window": True, "battery": True, "price": True, "snow": True, "car": True, "fishing": True, "riding": True,
                                                           "window_min": 10, "price_h": 2, "ride_temp": 10, "idle_max": 3,
                                                           # Element „Günstige Zeitfenster“ im Ruhemodus: welche Geräte, und das Preisband darüber
-                                                          "idle_wasch": True, "idle_spuel": True, "idle_auto": True, "idle_band": True}, "school": {}, "fuel": {}, "calendars": [], "map_tiles": "", "fireplace": {}, "room_temp": {}, "rooms": {},
+                                                          "idle_wasch": True, "idle_spuel": True, "idle_auto": True, "idle_band": True,
+                                                          # dieselben Zeiten als Zeilen in der Hinweisliste des Ruhemodus
+                                                          "idle_inlist": True}, "school": {}, "fuel": {}, "calendars": [], "map_tiles": "", "fireplace": {}, "room_temp": {}, "rooms": {},
              # Erinnerungen aus dem Kalender: Termin mit Stichwort im Titel erscheint lead Stunden vorher in den Hinweisen
              "reminders": [{"word": w, "lead": 8, "say": "rausstellen"} for w in ("müll", "abfall", "tonne", "papier", "gelber sack", "wertstoff")]},
     "system": {

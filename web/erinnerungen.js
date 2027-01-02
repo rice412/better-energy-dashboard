@@ -19,12 +19,13 @@ const AUTO = [
   ['fishing', 'Angelwetter', 'nach Luftdruck, für zwei Tage'],
   ['riding', 'Motorradwetter', 'Sonne und trocken', 'ride_temp', [0, 5, 8, 10, 12, 15, 18, 20], (v) => `ab ${v} °C`],
 ];
-// Element „Günstige Zeitfenster“ im Ruhemodus: was es zeigt
+// Günstige Zeitfenster im Ruhemodus: was sie zeigen, im eigenen Element und in der Hinweisliste
 const IDLE_WIN = [
   ['idle_wasch', 'Waschmaschine', 'günstigste 2 Stunden'],
   ['idle_spuel', 'Spülmaschine', 'günstigste 3 Stunden'],
   ['idle_auto', 'Auto laden', 'nur wenn Ladung fehlt'],
-  ['idle_band', 'Preisband', 'farbige Leiste über den Zeiten'],
+  ['idle_band', 'Preisband', 'nur im eigenen Element'],
+  ['idle_inlist', 'In der Hinweisliste zeigen', 'ohne eigenes Element'],
 ];
 let hn = {}, hnErr = '';     // gerade geänderte Werte, bis der Server sie bestätigt
 

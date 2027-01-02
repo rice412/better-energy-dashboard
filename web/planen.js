@@ -180,6 +180,15 @@ export function idleWindows(S, width) {
   };
 }
 
+/** Dieselben Zeitfenster als Zeilen für die Hinweisliste im Ruhemodus. Fürs Auto reicht „Auto nicht eingesteckt“, da steht die Zeit schon dabei. */
+export function idleWindowHints(S, list) {
+  const C = hintCfg(S);
+  if (!C.idle_inlist) return [];
+  return deviceWindows(S).filter((d) => C[`idle_${d.key}`] && d.w && !(d.key === 'auto' && list.some((h) => h.icon === 'plug'))).map(({ name, icon, w, extra }) => ({
+    level: w.isNow ? 'good' : 'info', icon, text: w.isNow ? (icon === 'car' ? 'Auto jetzt laden' : `${name} jetzt starten`) : `${name} ${dayWord(w.start)} ${hm(w.start)}–${hm(w.end)}`, sub: `${extra}Ø ${fmt(w.ct, 1)} ct/kWh`,
+  }));
+}
+
 export function fensterCard(S, ctx = {}) {
   const wins = deviceWindows(S);
   const need = carNeed(S);
@@ -199,6 +208,9 @@ export function fensterCard(S, ctx = {}) {
 
 const MORNING_H = 10;   // ganztägige Termine (Abfuhr) bleiben am Tag selbst bis 10 Uhr als Hinweis stehen
 
+/** Kommt das Stichwort im Termintitel vor? „müll“ meint die Abfuhr (Müll, Restmüll, Mülltonne), nicht den Nachnamen Müller. */
+const hasWord = (title, word) => (word.endsWith('müll') ? title.split(word).slice(1).some((rest) => !rest.startsWith('er')) : title.includes(word));
+
 /** Erinnerungen aus dem Kalender: Termin enthält ein Stichwort einer Regel -> Hinweis ab „lead“ Stunden vor Beginn. */
 export function calendarHints(D, now = Date.now()) {
   const rules = D.reminders || [];
@@ -207,7 +219,7 @@ export function calendarHints(D, now = Date.now()) {
   (D.calendar || []).forEach((ev) => {
     const title = String(ev.title || '');
     const low = title.toLowerCase();
-    const rule = rules.find((r) => r.word && low.includes(r.word));
+    const rule = rules.find((r) => r.word && hasWord(low, r.word));
     if (!rule) return;
     // Ganztägig ("2026-12-29"): Beginn ist Mitternacht in Ortszeit, nicht UTC
     const start = ev.all_day || /^\d{4}-\d{2}-\d{2}$/.test(ev.start) ? new Date(`${String(ev.start).slice(0, 10)}T00:00:00`).getTime() : Date.parse(ev.start);
@@ -227,7 +239,7 @@ export function calendarHints(D, now = Date.now()) {
 const WALLBOX_OFF_MIN = 5;   // so lange darf die Wallbox schweigen, bevor ein Hinweis kommt
 
 // Vorgaben, solange der Server nichts schickt (Beispielmodus). Muss zu home.hints in app/settings.py passen.
-const HINT_DEF = { wallbox: true, window: true, battery: true, price: true, snow: true, car: true, fishing: true, riding: true, window_min: 10, price_h: 2, ride_temp: 10, idle_max: 3, idle_wasch: true, idle_spuel: true, idle_auto: true, idle_band: true };
+const HINT_DEF = { wallbox: true, window: true, battery: true, price: true, snow: true, car: true, fishing: true, riding: true, window_min: 10, price_h: 2, ride_temp: 10, idle_max: 3, idle_wasch: true, idle_spuel: true, idle_auto: true, idle_band: true, idle_inlist: true };
 export const hintCfg = (S) => ({ ...HINT_DEF, ...(homeData(S)?.hints || {}) });
 
 /** Liste der Hinweise: {level: 'warn'|'info'|'good', icon, text, sub, href}. */

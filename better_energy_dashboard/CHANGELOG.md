@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.82.0
+
+- Neu: **Günstige Zeiten in der Hinweisliste des Ruhemodus.** Waschmaschine, Spülmaschine und Auto stehen mit ihrer günstigsten Zeit jetzt auch in der Liste „Hinweise“, ohne dass du ein eigenes Element brauchst. Warnungen und andere Hinweise kommen zuerst, Angel- und Motorradwetter zuletzt.
+- Die Zeiten zählen bei „Anzahl im Ruhemodus“ mit. Unter Einstellungen → Hinweise wählst du die Geräte oder schaltest die Zeiten in der Liste ganz aus. Hast du das Element „Günstige Zeitfenster“ eingefügt, stehen sie nur dort.
+- Behoben: Das Stichwort „müll“ für die Abfuhr passte auch auf den Nachnamen Müller. Ein Geburtstag erschien dann mit „rausstellen“.
+
 ## 0.81.1
 
 - **Mehr Platz am Tablet:** Auf den Seiten Kameras, Kalender, Wetter, Alarmanlage und in den Listen steht der Titel jetzt oben in der Leiste neben „Start“. Die zweite Zeile mit dem doppelten Knopf „Start“ ist weg, der Platz gehört den Karten.
