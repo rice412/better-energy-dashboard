@@ -2693,3 +2693,45 @@ def test_einstellungen_lesen_aendert_nichts(tmp_path):
     compute.build({}, s.view(), True)
     home.build({}, reg, s.view(), [])
     assert s.view() == before and s.view() is s.view() and s.get() is not s.view()
+
+
+def test_kosten_je_monat_aus_tagesstaenden():
+    """Ohne last_reset ist "change" der Kosten fast null: gezählt werden die Endstände der Tage."""
+    import asyncio
+    from datetime import date, datetime, timedelta, timezone
+    from types import SimpleNamespace
+
+    from app import energy_stats as es
+
+    tz = timezone.utc
+    ms = lambda *a: int(datetime(*a, tzinfo=tz).timestamp() * 1000)  # noqa: E731
+    days = es.day_values([{"start": ms(2026, 6, 29), "state": 4.5}, {"start": ms(2026, 6, 30), "state": 5.5}, {"start": ms(2026, 7, 1), "state": 2.0},
+                          {"start": ms(2026, 7, 2), "state": None}], tz)
+    assert days == {date(2026, 6, 29): 4.5, date(2026, 6, 30): 5.5, date(2026, 7, 1): 2.0}
+    raw = {"sensor.cost": [{"start": ms(2026, 6, 1), "change": 0.3}], "sensor.imp": [{"start": ms(2026, 6, 1), "change": -4800}, {"start": ms(2026, 7, 1), "change": 70}]}
+    ids = {"imp": ["sensor.imp"], "exp": [], "pv": [], "house": [], "cost": ["sensor.cost"]}
+    jun, jul = es.months_from(raw, ids, tz, {"sensor.cost": days, "sensor.imp": {date(2026, 6, 30): 12.0, date(2026, 7, 1): 9.0}})
+    assert jun["cost"] == 10.0 and jul["cost"] == 2.0
+    assert jun["imp"] == 12.0 and jul["imp"] == 70.0   # nur der unmögliche Wert wird ersetzt
+
+    now = datetime.now(tz)
+    first = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    rows = [{"start": int((first + timedelta(days=i)).timestamp() * 1000), "state": 2.0} for i in range(now.day)]
+
+    async def command(msg, timeout=0):
+        return {"sensor.cost": rows}
+
+    ha = SimpleNamespace(states={"sensor.cost": {"state": "3.5", "attributes": {}}}, command=command)
+    mc = es.MonthCost(ha, SimpleNamespace(get=lambda: {"entities": {"cost_today": "sensor.cost"}}))
+    assert mc.value() is None
+    old, es._tz["tz"] = es._tz["tz"], tz
+    try:
+        asyncio.run(mc.refresh())
+    finally:
+        es._tz["tz"] = old
+    same = datetime.combine(mc.day, datetime.min.time(), tz) + timedelta(hours=12)
+    assert mc.value(same) == round((mc.day.day - 1) * 2.0 + 3.5, 2)
+    ha.states["sensor.cost"]["state"] = "0.1"   # Mitternacht: erst nach dem Nachrechnen ändert sich die Summe
+    assert mc.value(same + timedelta(days=1)) == round((mc.day.day - 1) * 2.0 + 3.5, 2)
+    ha.states["sensor.cost"]["state"] = "unavailable"
+    assert mc.value(same) == mc.day.day * 2.0

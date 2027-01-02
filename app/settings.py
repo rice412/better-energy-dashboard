@@ -336,7 +336,7 @@ LAYOUT_PAGES: dict[str, tuple[int, tuple[str, ...]]] = {
     "e-laden": (8, ("summe", "liste")),
     "e-einfach": (8, ("batterie", "schritte")),
     "e-steuer": (8, ("arbitrage", "batterie", "lastmanagement")),
-    "ruhe": (8, ("uhr", "datum", "preis", "haus", "solar", "batterie", "netz", "kosten", "aussen", "auto", "termin", "preisband", "hinweise", "fenster")),
+    "ruhe": (8, ("uhr", "datum", "preis", "haus", "solar", "batterie", "netz", "kosten", "monat", "aussen", "auto", "termin", "preisband", "hinweise", "fenster")),
     "e-stat": (8, ("jahr", "monate", "tabelle", "prognose")),
     "auto": (8, ("fahrzeug", "laden", "vorschau")),
     "wp-live": (12, ("status", "verlauf")),

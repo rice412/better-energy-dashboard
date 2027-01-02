@@ -37,6 +37,7 @@ ww = WwAuto(ha, settings, config.CONFIG_DIR)
 pv = PvForecast(ha, settings)
 weather = Weather(ha, settings, config.CONFIG_DIR)
 battery = BatteryPlan(ha, settings, config.CONFIG_DIR, pv)
+month_cost = energy_stats.MonthCost(ha, settings)
 wb_limit = WbLimit(config.CONFIG_DIR)
 alarm_pin = AlarmPin(config.CONFIG_DIR)
 registry = home.Registry()
@@ -54,6 +55,7 @@ def snapshot() -> dict:
     data = compute.build(ha.states, cfg, ha.connected)
     pv.apply(data, cfg)
     weather.apply(data, cfg)
+    data["energy"]["cost_month"] = month_cost.value()
     data["ww_auto"] = {**cfg["ww_auto"], **ww.status()}
     data["battery_plan"] = battery.status()
     data["wallbox"]["limit_a"] = wb_limit.update(data)
@@ -140,7 +142,7 @@ async def _broadcast_loop() -> None:
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI):
-    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(_broadcast_loop()), asyncio.create_task(ww.run()), asyncio.create_task(sunblinds.run()), asyncio.create_task(battery.run()), asyncio.create_task(pv.run()), asyncio.create_task(weather.run()), asyncio.create_task(home.run(ha, registry)), asyncio.create_task(agenda.run(ha, plan, settings.get, home._today))]
+    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(_broadcast_loop()), asyncio.create_task(ww.run()), asyncio.create_task(sunblinds.run()), asyncio.create_task(battery.run()), asyncio.create_task(pv.run()), asyncio.create_task(weather.run()), asyncio.create_task(month_cost.run()), asyncio.create_task(home.run(ha, registry)), asyncio.create_task(agenda.run(ha, plan, settings.get, home._today))]
     log.info("Einstellungen: %s", settings.path)
     try:
         yield

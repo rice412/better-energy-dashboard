@@ -254,6 +254,11 @@ def _statistics(req: dict) -> dict:
         return _month_stats(req)
     start = datetime.fromisoformat(req["start_time"])
     end = datetime.fromisoformat(req["end_time"])
+    if req.get("period") == "day" and req.get("types") == ["state"]:   # Endstände der Tageszähler
+        months = _month_stats({**req, "start_time": start.replace(day=1).isoformat()})
+        by = {sid: {datetime.fromtimestamp(r["start"] / 1000, start.tzinfo).strftime("%Y-%m"): r["change"] / 30 for r in rows} for sid, rows in months.items()}
+        days = [start + timedelta(days=n) for n in range((end - start).days + 1)]
+        return {sid: [{"start": int(t.timestamp() * 1000), "state": round(v[t.strftime("%Y-%m")], 3)} for t in days] for sid, v in by.items()}
     if req["statistic_ids"] == ["sensor.wetter_luftdruck"]:
         t0 = start.replace(minute=0, second=0, microsecond=0)
         rows = [t0 + timedelta(hours=n) for n in range(int((end - t0).total_seconds() // 3600))]
