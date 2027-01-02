@@ -2519,6 +2519,37 @@ def test_angel_und_motorradwetter():
         "Motorradwetter am Samstag", None, None]
 
 
+def test_muell_und_zeiten_in_der_hinweisliste():
+    import json
+    import os
+    import shutil
+    import subprocess
+    from pathlib import Path
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node fehlt")
+    js = """
+    globalThis.localStorage = { getItem: () => null, setItem() {} };
+    globalThis.addEventListener = () => {}; globalThis.window = globalThis; globalThis.location = { hash: '', search: '', pathname: '/' };
+    globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
+    const el = () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {} }, addEventListener() {}, setAttribute() {}, appendChild() {} });
+    globalThis.document = { documentElement: el(), body: el(), createElement: el, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] };
+    import('./web/planen.js').then(({ calendarHints, idleWindowHints }) => {
+      const now = new Date(2026, 5, 10, 18, 0).getTime();
+      const cal = (title) => calendarHints({ reminders: [{ word: 'müll', lead: 8, say: 'raus' }], calendar: [{ title, start: '2026-06-11', all_day: true }] }, now).length;
+      const price = { today: Array(24).fill(30), tomorrow: Array(24).fill(20) };
+      const S = (hints, car = {}) => ({ price, car, home: { hints } });
+      const ids = (s, list = []) => idleWindowHints(s, list).map((h) => h.icon).join();
+      const auto = { battery_kwh: 77, soc: 50, target_soc: 80 };
+      console.log(JSON.stringify([['Restmüll', 'Müll', 'Mülltonne', 'Mülleimer leeren', 'Geburtstag Müller', 'Müllers zu Besuch', 'Müller: Müll'].map(cal),
+        ids(S({})), ids(S({ idle_wasch: false })), ids(S({ idle_inlist: false })), ids(S({}, auto)), ids(S({}, auto), [{ icon: 'plug' }])]));
+      process.exit(0);
+    });"""
+    root = Path(__file__).resolve().parent.parent
+    out = subprocess.run([node, "-e", js], cwd=root, capture_output=True, text=True, check=True, env={**os.environ, "TZ": "Europe/Berlin"}).stdout
+    assert json.loads(out) == [[1, 1, 1, 1, 0, 0, 1], "wash,dish", "dish", "", "wash,dish,car", "wash,dish"]
+
+
 def test_auto_meldet_sich_selbst():
     cfg = copy.deepcopy(DEFAULTS)
     car = compute.build({}, cfg, True)["car"]

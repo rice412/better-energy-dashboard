@@ -4,7 +4,7 @@ import { esc, fmt } from './util.js';
 import { gridHtml, layoutFor } from './layout.js';
 import { batColor, icon, priceLevel } from './flow.js';
 import { homeData } from './start.js';
-import { hintCfg, hintIcon, hints, idleWindows, priceSlots } from './planen.js';
+import { hintCfg, hintIcon, hints, idleWindowHints, idleWindows, priceSlots } from './planen.js';
 import { axisOf } from './charts.js';
 import { PO, priceColorer, nowColor } from './preisopts.js';
 
@@ -77,7 +77,10 @@ export function ruheCard(id, S, ctx) {
     }
     case 'hinweise': {
       // Warnungen zuerst, sonst fällt bei wenigen Zeilen gerade das Wichtige weg
-      const all = hints(S).sort((a, b) => (b.level === 'warn') - (a.level === 'warn'));
+      const list = hints(S), rank = (h) => (h.level === 'warn' ? 0 : h.icon === 'fish' || h.icon === 'moto' ? 3 : 1);
+      // Günstige Zeiten nach den echten Hinweisen, aber vor Angel- und Motorradwetter. Steht das eigene Element daneben, nicht doppelt zeigen
+      const own = layoutFor(ctx.phone ? 'phone' : 'tablet', 'ruhe').some((c) => c.id === 'fenster');
+      const all = [...list.map((h) => [rank(h), h]), ...(own ? [] : idleWindowHints(S, list)).map((h) => [2, h])].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
       if (!all.length) return '<div class="rh-v"><span class="rh-l">Hinweise</span><span class="rh-s">nichts zu tun</span></div>';
       const room = Math.max(24, (ctx.h || 120) - 34), MINH = 24;
       const n = Math.max(1, Math.min(hintCfg(S).idle_max, all.length, Math.floor(room / MINH)));
