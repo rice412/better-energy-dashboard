@@ -1,4 +1,4 @@
-import { snAttr, esc, fmt } from './util.js';
+import { pageHead, snAttr, esc, fmt } from './util.js';
 import { layoutFor, gridHtml, isPhone } from './layout.js';
 import { sonneCard } from './sonne.js';
 import { hasCustomInner, innerEditing, innerGrid, innerLayout, setBadgeParts } from './inner.js';
@@ -409,15 +409,15 @@ function listCol(label, list, tone, tile) {
 }
 
 /** Kopfzeile fest, darunter die Karten der Seite im Layout-Raster (Seite "liste-<art>", im Layout-Editor änderbar). */
-function listShell(page, profile, title, summary, demo, bulk, parts) {
+function listShell(ui, page, profile, title, summary, demo, bulk, parts) {
   const phone = profile === 'phone';
-  const head = `<div class="st-lhead" style="display:flex;align-items:center;gap:12px;flex:none;min-height:36px"><a class="nav3d" href="#/start" style="height:36px;padding:0 12px 0 8px;border-radius:12px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</a><b style="font-size:20px">${title}</b><span class="k">${summary}</span>${demo ? '<span class="k" style="opacity:.7">· Beispieldaten</span>' : ''}${bulk}</div>`;
+  const head = pageHead(ui, phone, title, `<span class="k">${summary}</span>${demo ? '<span class="k" style="opacity:.7">· Beispieldaten</span>' : ''}`, bulk);
   const grid = gridHtml(profile, layoutFor(profile, page), (id) => parts[id] || '', { inner: true });
   return `<main class="st-lmain" style="flex:${phone ? '0 0 auto' : '1'};display:flex;flex-direction:column;gap:${phone ? 12 : 14}px;padding:${phone ? 12 : 14}px;min-height:0">${head}${grid}</main>`;
 }
 
 /** Nur lesende Listen: Sicherheit (Fenster, Türen, Schlösser, Tore) und Batterien. */
-function listeInfoHtml(kind, S, profile) {
+function listeInfoHtml(kind, S, profile, ui) {
   const D = homeData(S);
   const roomName = (slug) => D.rooms.find((r) => r.slug === slug)?.name || slug;
   const byRoom = (a, b) => roomName(a.room).localeCompare(roomName(b.room), 'de') || a.name.localeCompare(b.name, 'de');
@@ -429,7 +429,7 @@ function listeInfoHtml(kind, S, profile) {
       const pill = x.open ? 'background:rgba(245,183,59,.25);color:#F5B73B' : 'background:rgba(61,214,140,.18);color:#3DD68C';
       return `<div class="st-t${x.open ? ' on' : ''}"${x.id.startsWith('binary_sensor.') ? snAttr([x.id], `${x.name} · ${roomName(x.room)}`) : ` data-act="ent:${esc(x.id)}" style="cursor:pointer"`}><span class="st-ti${x.open ? ' warn' : ''}">${ico(x.type === 'door' ? 'door' : x.type, 16)}</span><span class="st-tt"><b>${esc(x.name)}</b><span class="k">${esc(roomName(x.room))}</span></span><span class="pill" style="${pill}">${txt}</span></div>`;
     };
-    return listShell('liste-sicherheit', profile, 'Sicherheit', `${A.length} unsicher · ${B.length} sicher`, D.demo, '', { unsicher: listCol('Unsicher', A, 'rgba(245,183,59,.28)', tile), sicher: listCol('Sicher', B, 'var(--tile)', tile) });
+    return listShell(ui, 'liste-sicherheit', profile, 'Sicherheit', `${A.length} unsicher · ${B.length} sicher`, D.demo, '', { unsicher: listCol('Unsicher', A, 'rgba(245,183,59,.28)', tile), sicher: listCol('Sicher', B, 'var(--tile)', tile) });
   }
   const low = D.battery_low ?? 20;
   const asc = (a, b) => a.pct - b.pct || byRoom(a, b);
@@ -439,12 +439,12 @@ function listeInfoHtml(kind, S, profile) {
     const c = weak ? '#EF5350' : x.pct <= 40 ? '#F5B73B' : '#3DD68C';
     return `<div class="st-t${weak ? ' on' : ''}"${snAttr([x.id], `${x.name} · ${roomName(x.room)}`)}><span class="st-ti${weak ? ' bad' : ''}">${ico('battery', 16)}</span><span class="st-tt"><b>${esc(x.name)}</b><span class="k">${esc(roomName(x.room))}</span></span><span class="st-bat"><b class="num" style="color:${c}">${x.pct} %</b><i style="--p:${x.pct}%;--c:${c}"></i></span></div>`;
   };
-  return listShell('liste-batterien', profile, 'Batterien', `${A.length} schwach (bis ${low} %) · ${B.length} ok`, D.demo, '', { schwach: listCol('Schwach', A, 'rgba(239,83,80,.30)', tile), ok: listCol('Ok', B, 'var(--tile)', tile) });
+  return listShell(ui, 'liste-batterien', profile, 'Batterien', `${A.length} schwach (bis ${low} %) · ${B.length} ok`, D.demo, '', { schwach: listCol('Schwach', A, 'rgba(239,83,80,.30)', tile), ok: listCol('Ok', B, 'var(--tile)', tile) });
 }
 
 /** Seite mit allen Lichtern bzw. Rollos, getrennt nach An/Aus bzw. Offen/Geschlossen. */
 export function listeHtml(kind, S, profile = 'tablet', ui = null) {
-  if (kind === 'sicherheit' || kind === 'batterien') return listeInfoHtml(kind, S, profile);
+  if (kind === 'sicherheit' || kind === 'batterien') return listeInfoHtml(kind, S, profile, ui);
   const D = homeData(S);
   const isL = kind !== 'rollos';
   const groups = isL ? [] : D.covers.filter((x) => x.group);
@@ -467,12 +467,12 @@ export function listeHtml(kind, S, profile = 'tablet', ui = null) {
     return `<div class="st-t${on ? ' on' : ''}"${pop ? ` data-act="${pop}" style="cursor:pointer"` : ''}>${head}${ctl}</div>`;
   };
   const bulk = isL
-    ? `<button class="nav3d" data-act="lst:all" data-do="alloff" ${A.length ? '' : 'disabled'} style="height:36px;padding:0 14px;border-radius:12px;margin-left:auto">Alle ausschalten</button>`
-    : `<button class="nav3d" data-act="lst:all" data-do="allopen" ${B.length ? '' : 'disabled'} style="height:36px;padding:0 14px;border-radius:12px;margin-left:auto">Alle öffnen</button><button class="nav3d" data-act="lst:all" data-do="allclose" ${A.length ? '' : 'disabled'} style="height:36px;padding:0 14px;border-radius:12px">Alle schließen</button>`;
+    ? `<button class="nav3d" data-act="lst:all" data-do="alloff" ${A.length ? '' : 'disabled'} style="height:36px;padding:0 14px;border-radius:12px">Alle ausschalten</button>`
+    : `<button class="nav3d" data-act="lst:all" data-do="allopen" ${B.length ? '' : 'disabled'} style="height:36px;padding:0 14px;border-radius:12px">Alle öffnen</button><button class="nav3d" data-act="lst:all" data-do="allclose" ${A.length ? '' : 'disabled'} style="height:36px;padding:0 14px;border-radius:12px">Alle schließen</button>`;
   const arrow = (d) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   const gtile = (g) => `<div class="st-t${g.pos > 0 ? ' on' : ''}" data-act="cv:${esc(g.id)}" style="flex:1 1 260px;min-width:0;cursor:pointer"><span class="st-ti${g.pos > 0 ? ' on' : ''} cv">${ico('blind', 16)}</span><span class="st-tt"><b>${esc(g.name)}</b><span class="k">${g.members ? `${g.members} Rollos · ` : ''}${g.pos > 0 ? (g.pos < 100 ? `${g.pos} % offen` : 'offen') : 'geschlossen'}</span></span><span class="st-cb"><button class="nav3d" aria-label="Öffnen" data-act="lst:${g.id}" data-do="open" ${g.pos >= 100 ? 'disabled' : ''}>${arrow('M6 15l6-6 6 6')}</button><button class="nav3d" aria-label="Schließen" data-act="lst:${g.id}" data-do="close" ${g.pos <= 0 ? 'disabled' : ''}>${arrow('M6 9l6 6 6-6')}</button></span></div>`;
   const top = groups.length ? `<section class="card st-lgroups" style="flex:1 1 0;min-height:0;overflow:auto;display:flex;flex-wrap:wrap;align-content:flex-start;gap:10px;padding:10px">${groups.sort((a, b) => a.name.localeCompare(b.name, 'de')).map(gtile).join('')}</section>` : '';
   const colA = listCol(lblA, A, isL ? 'rgba(245,183,59,.28)' : 'rgba(90,169,255,.28)', tile), colB = listCol(lblB, B, 'var(--tile)', tile);
-  return listShell(isL ? 'liste-lichter' : 'liste-rollos', profile, isL ? 'Lichter' : 'Rollos', `${A.length} ${lblA.toLowerCase()} · ${B.length} ${lblB.toLowerCase()}`, D.demo, bulk,
+  return listShell(ui, isL ? 'liste-lichter' : 'liste-rollos', profile, isL ? 'Lichter' : 'Rollos', `${A.length} ${lblA.toLowerCase()} · ${B.length} ${lblB.toLowerCase()}`, D.demo, bulk,
     isL ? { an: colA, aus: colB } : { gruppen: top, offen: colA, zu: colB, steuerung: sonneCard(D, ui) });
 }

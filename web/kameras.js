@@ -1,4 +1,4 @@
-import { esc, fmt } from './util.js';
+import { pageHead, esc, fmt } from './util.js';
 import { homeData, ico } from './start.js';
 import { gearButton, openLabels } from './labels.js';
 import { openEntity } from './entity.js';
@@ -159,7 +159,7 @@ export function kamerasHtml(S, ui, profile = 'tablet') {
   setCameras(cams);
   const layout = layoutFor(profile, 'kameras'), byCard = new Map(cams.map((c) => [camCard(c), c]));
   const shown = layout.filter((x) => byCard.has(x.id)).length, off = cams.length - shown;
-  const head = `<div class="st-lhead" style="display:flex;align-items:center;gap:12px;flex:none;min-height:36px"><a class="nav3d" href="#/start" style="height:36px;padding:0 12px 0 8px;border-radius:12px">${svg('M15 18l-6-6 6-6', 16)}Start</a><b style="font-size:20px">Kameras</b><span class="k">${shown} ${shown === 1 ? 'Kamera' : 'Kameras'}${off > 0 ? ` · ${off} ausgeblendet` : ''}</span></div>`;
+  const head = pageHead(ui, profile === 'phone', 'Kameras', `<span class="k">${shown} ${shown === 1 ? 'Kamera' : 'Kameras'}${off > 0 ? ` · ${off} ausgeblendet` : ''}</span>`);
   const card = (id) => {
     const c = byCard.get(id);
     if (!c) return '';

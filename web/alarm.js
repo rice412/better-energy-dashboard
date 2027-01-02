@@ -2,7 +2,7 @@
 // Was man nur einmal einstellt (Reaktion, Nacht, Zeiten, PIN), liegt hinter „Einstellungen“.
 // Die Logik läuft in Home Assistant (Automationen „Alarmanlage: …“), hier wird angezeigt und geschaltet.
 // Welche Melder, Sirenen, Lichter und Kameras dazugehören, bestimmt dort das Label „Alarmanlage“ (app/alarm.py).
-import { esc, snAttr } from './util.js';
+import { pageHead, esc, snAttr } from './util.js';
 import { layoutFor, gridHtml } from './layout.js';
 import { controlModal, controlNote, row } from './steuerung.js';
 import { homeData, ico } from './start.js';
@@ -245,11 +245,10 @@ function pinCard(U, A, phone) {
 
 export function alarmHtml(S, U, profile = 'tablet') {
   const D = homeData(S), A = D.alarm, phone = profile === 'phone';
-  const back = `<a class="nav3d" href="#/start" aria-label="Zurück zur Startseite" style="height:38px;padding:0 12px 0 8px;border-radius:12px;flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>${phone ? '' : 'Start'}</a>`;
-  if (!A) return `<main style="flex:1;display:flex;flex-direction:column;gap:14px;padding:14px"><div>${back}</div><section class="card" style="padding:26px;text-align:center"><b style="font-size:18px">Keine Alarmanlage gefunden</b><p class="k">In Home Assistant fehlt der Helfer für den Zustand (entities.alarm_zustand in settings.yaml).</p></section></main>`;
+  if (!A) return `<main style="flex:1;display:flex;flex-direction:column;gap:14px;padding:14px">${pageHead(U, phone, 'Alarmanlage')}<section class="card" style="padding:26px;text-align:center"><b style="font-size:18px">Keine Alarmanlage gefunden</b><p class="k">In Home Assistant fehlt der Helfer für den Zustand (entities.alarm_zustand in settings.yaml).</p></section></main>`;
   const set = !!U.alSet;
-  const gear = `<button type="button" class="nav3d" data-act="al:view" aria-pressed="${set}" aria-label="Alarm-Einstellungen" style="height:38px;padding:0 14px;border-radius:12px;flex:none;margin-left:${!phone && controlNote(U) ? '0' : 'auto'}">${set ? 'Fertig' : `${ico('gear', 16)}Einstellungen`}</button>`;
-  const bar = `<div style="flex:0 0 ${phone ? 'auto' : '50px'};display:flex;align-items:center;gap:${phone ? 8 : 12}px">${back}<b style="font-size:17px">${set ? 'Alarm-Einstellungen' : 'Alarmanlage'}</b>${phone ? '' : controlNote(U)}${gear}</div>`;
+  const gear = `<button type="button" class="nav3d" data-act="al:view" aria-pressed="${set}" aria-label="Alarm-Einstellungen" style="height:38px;padding:0 14px;border-radius:12px;flex:none">${set ? 'Fertig' : `${ico('gear', phone ? 20 : 16)}${phone ? '' : 'Alarm-Einstellungen'}`}</button>`;
+  const bar = pageHead(U, phone, set ? 'Alarm-Einstellungen' : 'Alarmanlage', '', (phone ? '' : controlNote(U)) + gear);
   const cards = {
     status: () => statusCard(S, U, D, A), melder: () => melderCard(A), pin: () => pinCard(U, A, phone),
     scharf: () => ctlCard(S, U, A, 'scharf', phone), nacht: () => ctlCard(S, U, A, 'nacht', phone), reaktion: () => ctlCard(S, U, A, 'reaktion', phone),
