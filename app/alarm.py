@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .states import ids_of
 from .compute import _BAD, _ids, alarm_control_ids, control_spec, ALARM_CTL  # noqa: F401
 
 LABEL = "alarmanlage"
@@ -62,10 +63,8 @@ def block(states: dict[str, dict], reg: Any, cfg: dict, persons: list[dict]) -> 
                 spec["upd"] = None
                 ctl[role] = spec
     items, home_ids = [], set()
-    for eid in sorted(states):
+    for eid in ids_of(states, "binary_sensor", "cover", "lock", "siren", "camera", "light", "person"):
         domain = eid.split(".", 1)[0]
-        if domain not in ("binary_sensor", "cover", "lock", "siren", "camera", "light", "person"):
-            continue
         labels = _labels(reg, eid)
         if LABEL not in labels:
             continue

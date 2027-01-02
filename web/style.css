@@ -59,8 +59,9 @@ button[role="switch"]::before { content: ''; position: absolute; inset: -9px -12
 .zt-no { background: color-mix(in srgb, var(--z-no) 11%, var(--tile)) !important; }
 button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Lichtstrahl auf den Flusslinien: kurzer heller Abschnitt, der in Flussrichtung läuft. */
-.beam path { stroke-dasharray: var(--p) 100; stroke-dashoffset: var(--p); animation: beam 1.7s linear infinite; }
+/* Lichtstrahl auf den Flusslinien: kurzer heller Abschnitt, der in Flussrichtung läuft.
+   In 34 Stufen (20 Bilder je Sekunde) statt fließend: jedes Bild muss neu gemalt werden, das war der größte Teil der Last am Tablet. */
+.beam path { stroke-dasharray: var(--p) 100; stroke-dashoffset: var(--p); animation: beam 1.7s steps(34) infinite; }
 /* Im Ruhemodus liegt alles unter einer schwarzen Fläche: nichts bewegen, was niemand sieht */
 .idle-on :is(#top, #view, #bottom) * { animation-play-state: paused !important; }
 @keyframes beam { from { stroke-dashoffset: var(--p); } to { stroke-dashoffset: -100; } }

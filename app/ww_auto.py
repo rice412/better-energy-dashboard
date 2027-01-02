@@ -105,7 +105,7 @@ class WwAuto:
         return {"t0": day_start_ms(self.ha.states, spec) if codes else None, "codes": codes}
 
     def status(self) -> dict:
-        cfg = self.settings.get()
+        cfg = self.settings.view()
         w = cfg["ww_auto"]
         plan = self.plan(cfg)
         on = bool(w["enabled"]) and self.boost is not None

@@ -7,19 +7,24 @@ und nie geschaltet. Geschaltet werden können nur Lichter und Rollos, die hier i
 from __future__ import annotations
 
 import asyncio
+import gc
 import logging
 import re
+import time
 import unicodedata
 from datetime import date, datetime, timedelta
 from typing import Any
 
 from . import alarm
 from .ha import HAClient
+from .states import ids_of
 
 log = logging.getLogger("bed.home")
 
 EXCLUDE_LABEL = "no_dboard"
 REFRESH_S = 60
+GATHER_S = 2
+FULL_S = 1800   # zur Sicherheit auch ohne Meldung neu laden
 BATTERY_LOW = 20
 COVER_SKIP = {"garage", "gate", "door"}  # Tore zählen als Kontakt (Sicherheit), nicht als Rollo
 CONTACT_CLASSES = {"door", "window", "opening", "garage_door"}
@@ -57,6 +62,8 @@ class Registry:
         self.entities: dict[str, dict] = {}
         self.labels: dict[str, dict] = {}
         self.ready = False
+        self._area: dict[str, str | None] = {}      # gemerkte Antworten von area_of und excluded, bis neu geladen wird
+        self._excl: dict[str, bool] = {}
 
     def load(self, areas: list, devices: list, entities: list, labels: list | None = None) -> None:
         self.areas = {a["area_id"]: a for a in areas if a.get("area_id")}
@@ -64,9 +71,24 @@ class Registry:
         self.entities = {e["entity_id"]: e for e in entities if e.get("entity_id")}
         if labels is not None:
             self.labels = {lb["label_id"]: lb for lb in labels if lb.get("label_id")}
+        self.forget()
         self.ready = True
 
+    def forget(self) -> None:
+        self._area.clear()
+        self._excl.clear()
+
     def area_of(self, entity_id: str) -> str | None:
+        if entity_id not in self._area:
+            self._area[entity_id] = self._find_area(entity_id)
+        return self._area[entity_id]
+
+    def excluded(self, entity_id: str) -> bool:
+        if entity_id not in self._excl:
+            self._excl[entity_id] = self._is_excluded(entity_id)
+        return self._excl[entity_id]
+
+    def _find_area(self, entity_id: str) -> str | None:
         ent = self.entities.get(entity_id)
         if not ent:
             return None
@@ -75,7 +97,7 @@ class Registry:
         dev = self.devices.get(ent.get("device_id") or "")
         return dev.get("area_id") if dev else None
 
-    def excluded(self, entity_id: str) -> bool:
+    def _is_excluded(self, entity_id: str) -> bool:
         ent = self.entities.get(entity_id)
         if not ent:
             return False
@@ -138,24 +160,59 @@ async def set_entity_labels(ha: HAClient, reg: Registry, eid: Any, labels: Any) 
     res = await ha.command({"type": "config/entity_registry/update", "entity_id": eid, "labels": new})
     entry = (res or {}).get("entity_entry") if isinstance(res, dict) else None
     reg.entities[eid] = entry if isinstance(entry, dict) and entry.get("entity_id") == eid else {**ent, "labels": new}
+    reg.forget()
     return entity_labels(ha.states, reg, eid)
 
 
+async def _follow(ha: HAClient) -> asyncio.Queue | None:
+    """Meldungen von Home Assistant, wenn sich Bereiche, Geräte, Entitäten oder Labels ändern. None, wenn das nicht geht."""
+    q: asyncio.Queue = asyncio.Queue()
+    try:
+        for kind in ("area", "device", "entity", "label"):
+            await ha.subscribe({"type": "subscribe_events", "event_type": f"{kind}_registry_updated"}, queue=q)
+    except Exception as exc:  # noqa: BLE001
+        log.info("Änderungen der Registry kommen nicht von allein, lade sie jede Minute: %s", exc)
+        return None
+    return q
+
+
 async def run(ha: HAClient, reg: Registry) -> None:
-    """Lädt die Registry, sobald Home Assistant verbunden ist, und danach jede Minute."""
+    """Lädt die Registry, sobald Home Assistant verbunden ist, und danach nur noch, wenn sich darin etwas ändert.
+
+    Die Listen sind bei ein paar tausend Entitäten mehrere MB groß, sie jede Minute zu holen war unnötige Arbeit."""
+    q: asyncio.Queue | None = None
     while True:
         if ha.connected:
             try:
+                if q is None:
+                    q = await _follow(ha)   # vor dem Laden, damit dazwischen keine Änderung verloren geht
                 first = not reg.ready
                 await fetch(ha, reg)
                 if first and reg.ready:
-                    ha.changed.set()   # sofort anzeigen, nicht erst bei der nächsten Zustandsänderung
+                    gc.collect()
+                    gc.freeze()   # der große, bleibende Bestand muss bei der Speicherbereinigung nicht jedes Mal durchsucht werden
+                ha.changed.set()   # sofort anzeigen, nicht erst bei der nächsten Zustandsänderung
             except Exception as exc:  # noqa: BLE001
                 log.warning("Registry nicht lesbar: %s", exc)
+                q = None
                 await asyncio.sleep(5)
                 continue
-        # Vor der ersten Registry zeigt die Startseite Beispieldaten: Verbindung deshalb eng abwarten
-        await asyncio.sleep(REFRESH_S if reg.ready else 0.2)
+        if q is None:
+            # Vor der ersten Registry zeigt die Startseite Beispieldaten: Verbindung deshalb eng abwarten
+            await asyncio.sleep(REFRESH_S if reg.ready and ha.connected else 0.2)
+            continue
+        loaded = time.monotonic()
+        try:
+            event = await asyncio.wait_for(q.get(), FULL_S)
+        except asyncio.TimeoutError:
+            continue
+        # Oft ändert sich vieles auf einmal (neues Gerät): kurz sammeln, und nie öfter als einmal je Minute laden
+        if event is not None:
+            await asyncio.sleep(max(GATHER_S, REFRESH_S - (time.monotonic() - loaded)))
+        while event is not None and not q.empty():
+            event = q.get_nowait()
+        if event is None:   # Verbindung war weg: neu anmelden
+            q = None
 
 
 # Feste Temperatursensoren je Raum (Raum-Slug -> sensor). Ohne Eintrag zählt der Durchschnitt aller Temperatursensoren des Raums.
@@ -216,7 +273,7 @@ def _person_state(state: str) -> tuple[str, bool]:
 def _persons(states: dict[str, dict], cfg: dict) -> list[dict]:
     own = (cfg.get("home") or {}).get("persons") or {}
     out = []
-    ids = sorted(e for e in states if e.startswith("person."))
+    ids = list(ids_of(states, "person"))
     order = [e for e in own if e in states] + [e for e in ids if e not in own]
     for i, eid in enumerate(order):
         st = states[eid]
@@ -360,8 +417,9 @@ CAM_STREAM = 2   # supported_features: Livestream
 def _cameras(states: dict[str, dict], reg: Registry, slugs: dict[str, str]) -> list[dict]:
     """Eine Karte je Kamera-Gerät: niedrige Auflösung für die Karte, hohe fürs Popup, dazu alle Funktionen des Geräts."""
     groups: dict[str, list[str]] = {}
-    for eid, st in states.items():
-        if not eid.startswith("camera.") or reg.excluded(eid) or st.get("state") == "unavailable" or "snapshot" in eid:
+    for eid in ids_of(states, "camera"):
+        st = states[eid]
+        if reg.excluded(eid) or st.get("state") == "unavailable" or "snapshot" in eid:
             continue
         dev = (reg.entities.get(eid) or {}).get("device_id") or eid
         groups.setdefault(dev, []).append(eid)
@@ -426,10 +484,8 @@ def build(states: dict[str, dict], reg: Registry, cfg: dict, events: list[dict] 
     rooms: dict[str, dict] = {aid: {"slug": slugs[aid], "name": area_names[aid], "icon": room_icon(area_names[aid]), "temps": [], "hums": [], "temp_ids": [], "hum_ids": [], "lights": 0, "heating": False} for aid in reg.areas}
     lights, covers, contacts, batteries, automations = [], [], [], [], []
 
-    for eid, st in sorted(states.items()):
-        domain = eid.split(".", 1)[0]
-        if domain not in ("light", "cover", "lock", "binary_sensor", "sensor", "climate", "automation"):
-            continue
+    for eid in ids_of(states, "light", "cover", "lock", "binary_sensor", "sensor", "climate", "automation"):
+        st, domain = states[eid], eid.split(".", 1)[0]
         if reg.excluded(eid):
             continue
         aid = reg.area_of(eid)
@@ -672,8 +728,9 @@ def _device(eid: str, st: dict, room: str, aname: str) -> dict | None:
 def _devices(states: dict[str, dict], reg: Registry, cfg: dict, area_names: dict[str, str], slugs: dict[str, str]) -> list[dict]:
     skip = _fireplace_ids(states, reg, cfg)
     out: list[dict] = []
-    for eid, st in sorted(states.items()):
-        if eid.split(".", 1)[0] not in DEVICE_DOMAINS or eid in skip or reg.excluded(eid):
+    for eid in ids_of(states, *DEVICE_DOMAINS):
+        st = states[eid]
+        if eid in skip or reg.excluded(eid):
             continue
         ent = reg.entities.get(eid) or {}
         if ent.get("entity_category"):  # Konfiguration und Diagnose (Neustart, Firmware, Empfindlichkeit …) gehören nicht auf die Raumseite
@@ -798,9 +855,8 @@ _GATE_STATES = {"open", "closed", "opening", "closing"}
 
 def _gates(states: dict[str, dict], reg: Registry, slugs: dict[str, str]) -> list[dict]:
     out = []
-    for eid, st in sorted(states.items()):
-        if not eid.startswith("cover."):
-            continue
+    for eid in ids_of(states, "cover"):
+        st = states[eid]
         attrs = st.get("attributes") or {}
         state = str(st.get("state"))
         if attrs.get("device_class") not in GATE_CLASSES or isinstance(attrs.get("entity_id"), list) or reg.excluded(eid):

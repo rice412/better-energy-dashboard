@@ -1165,6 +1165,12 @@ class Settings:
         except OSError as exc:
             print(f"[settings] Speichern nicht möglich ({self.path}): {exc}", flush=True)
 
+    def view(self) -> dict:
+        """Einstellungen nur zum Lesen, ohne sie zu kopieren: für den Stand, der rund einmal pro Sekunde entsteht."""
+        with self._lock:
+            self._load()
+            return self._data
+
     def get(self) -> dict:
         with self._lock:
             self._load()

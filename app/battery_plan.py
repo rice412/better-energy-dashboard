@@ -230,7 +230,7 @@ class BatteryPlan:
             log.warning("Zustand nicht speicherbar: %s", exc)
 
     def status(self) -> dict:
-        on = bool(self.settings.get()["battery_plan"]["learn_load"])
+        on = bool(self.settings.view()["battery_plan"]["learn_load"])
         return {"learn": on, "value": self.value if on else None, "error": self.error if on else ""}
 
     async def forecast(self, cfg: dict, now: float | None = None) -> dict:

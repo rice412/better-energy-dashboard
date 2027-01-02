@@ -11,7 +11,7 @@ import { settingsHtml } from './einstellungen.js';
 import { layoutAction, layoutPointer } from './layouteditor.js';
 import { EM, initEditMode, syncEditMode } from './editmode.js';
 import { haMenuBtn, initVollbild } from './vollbild.js';
-import { initWandtablet, syncWandtablet } from './wandtablet.js';
+import { initWandtablet, isIdle, syncWandtablet } from './wandtablet.js';
 import { learnAction, loadBattery } from './batterie.js';
 import { pvAdjust } from './planen.js';
 import { loadStats } from './statistik.js';
@@ -196,12 +196,16 @@ window.addEventListener('pointerdown', () => { clearTimeout(pressing); pressing 
 const pressEnd = () => { clearTimeout(pressing); pressing = 0; if (late) { late = false; draw(); } };
 ['pointerup', 'pointercancel'].forEach((ev) => window.addEventListener(ev, () => setTimeout(pressEnd, 60), true));   // der Klick kommt kurz danach
 
-let queued = false;
+let queued = false, drawnHash = null;
+/** Sieht gerade niemand die Seite (Ruhemodus, Browser im Hintergrund)? Ein Seitenwechsel wird trotzdem gezeichnet, damit z. B. Kamerabilder enden. */
+const unseen = () => (isIdle() || document.hidden) && drawnHash === location.hash;
+document.addEventListener('visibilitychange', () => { if (!document.hidden) draw(); });
 function draw() {
-  if (queued) return;
+  if (queued || unseen()) return;
   queued = true;
   requestAnimationFrame(() => {
     queued = false;
+    drawnHash = location.hash;
     const cur = route();
     // Auch beim Anordnen bleibt der Seitenkopf oben (verdeckt von der Bearbeitungsleiste), sonst verschieben sich die Karten
     ui.headUp = withoutMenu();
