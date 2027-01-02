@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.81.1
+
+- **Mehr Platz am Tablet:** Auf den Seiten Kameras, Kalender, Wetter, Alarmanlage und in den Listen steht der Titel jetzt oben in der Leiste neben „Start“. Die zweite Zeile mit dem doppelten Knopf „Start“ ist weg, der Platz gehört den Karten.
+- Angaben wie „3 Kameras · 2 ausgeblendet“ und Knöpfe wie „Alle ausschalten“ stehen ebenfalls oben. Auch Räume und eigene Ansichten zeigen dort ihren Namen.
+- Mit eingeschaltetem Hauptmenü und am Smartphone bleibt der Titel in einer eigenen Zeile, weil oben kein Platz ist.
+
 ## 0.81.0
 
 - Neu: **Günstige Zeitfenster im Ruhemodus.** Der Ruhemodus kann jetzt zeigen, wann Waschmaschine, Spülmaschine und Auto am günstigsten laufen, auf Wunsch mit dem farbigen Preisband darüber. Du fügst das Element unter Einstellungen → Dieses Gerät → „Ruhemodus gestalten“ über „+ Karte“ hinzu und ordnest es wie gewohnt an.

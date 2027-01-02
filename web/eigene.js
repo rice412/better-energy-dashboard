@@ -356,6 +356,7 @@ export function quickService(S, eid) {
 export function customPageHtml(slug, S, ui, profile, gridHtml, layoutFor) {
   const p = pages.find((x) => x.slug === slug);
   if (!p) return `<main style="flex:1;display:flex;align-items:center;justify-content:center"><section class="card" style="padding:26px;text-align:center"><b>Diese Ansicht gibt es nicht mehr</b></section></main>`;
+  if (ui?.headUp) ui.head = { title: esc(p.name), info: '', end: '' };
   const page = `seite-${slug}`;
   const list = layoutFor(profile, page) || [];
   const grid = gridHtml(profile, list, () => '', {});

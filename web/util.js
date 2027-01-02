@@ -73,3 +73,12 @@ export const tierLegend = () => ['lo', 'mid', 'hi'].map((k, i) => `<span style="
 export const snAttr = (ids, title = '') => (ids && ids.length
   ? ` data-act="sn:${esc(ids.join(','))}" data-title="${esc(title)}" role="button" tabindex="0" aria-label="Verlauf ${esc(title)}"`
   : '');
+
+const BACK = `<a class="nav3d" href="#/start" aria-label="Zurück zur Startseite" style="height:36px;padding:0 12px 0 8px;border-radius:12px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</a>`;
+/** Seitenkopf: Titel, Angaben dahinter (info) und Knöpfe am rechten Rand (end).
+ *  Am Tablet ohne Hauptmenü steht er in der Kopfleiste (topSlimHtml in app.js) und hier bleibt nichts stehen. Mit Hauptmenü ist dort
+ *  kein Platz, dann bleibt es eine eigene Zeile. Nur am Smartphone gehört „Start“ dazu, sonst hat ihn die Leiste. */
+export function pageHead(ui, phone, title, info = '', end = '') {
+  if (!phone && ui?.headUp) { ui.head = { title, info, end }; return ''; }
+  return `<div class="st-lhead" style="display:flex;align-items:center;gap:12px;flex:none;min-height:36px">${phone ? BACK : ''}<b style="font-size:20px">${title}</b>${info}${end ? `<span class="st-lend">${end}</span>` : ''}</div>`;
+}

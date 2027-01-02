@@ -1,5 +1,5 @@
 // Wetter: Karte für die Startseite und die Seite #/wetter. Der Server (app/weather.py) mischt die Quellen zu S.weather.
-import { esc, fmt, snAttr } from './util.js';
+import { pageHead, esc, fmt, snAttr } from './util.js';
 import { gridHtml, layoutFor } from './layout.js';
 import { helpBtn } from './hilfe.js';
 import { WX } from './eigene.js';
@@ -144,9 +144,8 @@ ${W.online ? '<a class="k" href="https://open-meteo.com/" target="_blank" rel="n
 
 export function wetterHtml(S, U, profile = 'tablet') {
   const phone = profile === 'phone', ok = S.weather?.ready;
-  const back = '<a class="nav3d" href="#/start" style="height:36px;padding:0 12px 0 8px;border-radius:12px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Start</a>';
   const n = (S.weather?.sources || []).filter((q) => q.ok).length;
-  const head = `<div class="st-lhead" style="display:flex;align-items:center;gap:12px;flex:none;min-height:36px">${back}<b style="font-size:20px">Wetter</b>${ok ? `<span class="k">${n === 1 ? 'aus einer Quelle' : `gemischt aus ${n} Quellen`}</span>` : ''}</div>`;
+  const head = pageHead(U, phone, 'Wetter', ok ? `<span class="k">${n === 1 ? 'aus einer Quelle' : `gemischt aus ${n} Quellen`}</span>` : '');
   const parts = { jetzt, stunden, tage, druck, quellen: (s) => quellen(s, U) };
   const grid = gridHtml(profile, layoutFor(profile, 'wetter'), (id, ctx) => (!parts[id] ? '' : id === 'quellen' ? (S.weather ? parts[id](S, ctx) : box(empty(S))) : ok ? parts[id](S, ctx) : box(empty(S))), { inner: true });
   return `<main class="st-lmain" style="flex:${phone ? '0 0 auto' : '1'};display:flex;flex-direction:column;gap:${phone ? 12 : 14}px;padding:${phone ? 12 : 14}px;min-height:0">${head}${grid}</main>`;

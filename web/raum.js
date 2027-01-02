@@ -199,6 +199,7 @@ export function raumHtml(slug, S, ui, profile = 'tablet') {
   const room = D.rooms.find((x) => x.slug === slug);
   const phone = profile === 'phone';
   const pop = ui?.fpPop && D.fireplace && room && D.fireplace.room === room.slug ? kaminPopup(D.fireplace) : '';
+  if (ui?.headUp && room) ui.head = { title: esc(room.name), info: '', end: '' };
   const bar = `<div style="flex:none">${roomBar(D, slug)}</div>`;
   if (!room) {
     return `<main style="flex:1;display:flex;flex-direction:column;padding:14px;gap:14px;min-height:0">${bar}<section class="card" style="margin:auto;padding:24px"><span class="k">Diesen Raum gibt es nicht.</span></section></main>`;

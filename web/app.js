@@ -131,19 +131,19 @@ ${haMenuBtn('', 'height:40px;width:40px;padding:0;margin-right:6px;border-radius
 
 /** Kopfzeile ohne Hauptmenü: zurück zur Startseite, Titel, Störungen, Einstellungen. */
 function topSlimHtml(cur) {
-  const label = (NAV.find((n) => n[0] === cur) || [])[1] || '';
+  const h = ui.head || { title: (NAV.find((n) => n[0] === cur) || [])[1] || '', info: '', end: '' };
   const i = (d) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   const css = 'gap:8px;height:40px;padding:0 14px;border-radius:12px;color:var(--text)';
   const bad = troubles(ui).map((n) => `<span class="pill" style="background:rgba(239,83,80,.16);color:#EF5350">${esc(n)}</span>`).join('');
   return `<div style="height:52px;display:flex;align-items:center;gap:14px;padding:0 14px;background:var(--bar);border-bottom:1px solid var(--line)">
-${haMenuBtn('', `${css};width:40px;padding:0;justify-content:center`)}<a href="#/start" class="nav3d" aria-label="Zurück zur Startseite" style="${css};padding-left:8px">${i('M15 18l-6-6 6-6')}Start</a><b style="font-size:16px">${label}</b>
-<div style="margin-left:auto;display:flex;align-items:center;gap:10px">${bad}<span class="k" title="Installierte Version">v${esc(ui.S?.system?.version || '?')}</span>${cur === 'einstellungen' ? '' : `<a href="#/einstellungen" class="nav3d" aria-label="Einstellungen" style="${css};width:40px;padding:0;justify-content:center">${i(NAV[4][2])}</a>`}</div></div>`;
+${haMenuBtn('', `${css};width:40px;padding:0;justify-content:center`)}<a href="#/start" class="nav3d" aria-label="Zurück zur Startseite" style="${css};padding-left:8px">${i('M15 18l-6-6 6-6')}Start</a><b style="font-size:18px;white-space:nowrap">${h.title}</b>${h.info}
+<div class="st-lend">${h.end}${bad}<span class="k" title="Installierte Version">v${esc(ui.S?.system?.version || '?')}</span>${cur === 'einstellungen' ? '' : `<a href="#/einstellungen" class="nav3d" aria-label="Einstellungen" style="${css};width:40px;padding:0;justify-content:center">${i(NAV[4][2])}</a>`}</div></div>`;
 }
 
 /** Das Hauptmenü entfällt nur, wenn die Startseite Ersatz bietet: Raumleiste (Einstellungen) und Energiefluss (Seiten).
- *  Beim Anordnen bleibt der Platz oben frei, dort liegt die Bearbeitungsleiste. */
+ */
 function withoutMenu() {
-  if (phone || !ui.S || EM.on || devicePrefs().menu) return false;
+  if (phone || !ui.S || devicePrefs().menu) return false;
   const ids = layoutFor('tablet', 'start').map((c) => c.id);
   return ids.includes('raeume') && ids.includes('fluss');
 }
@@ -203,14 +203,18 @@ function draw() {
   requestAnimationFrame(() => {
     queued = false;
     const cur = route();
-    ui.noMenu = withoutMenu();
+    // Auch beim Anordnen bleibt der Seitenkopf oben (verdeckt von der Bearbeitungsleiste), sonst verschieben sich die Karten
+    ui.headUp = withoutMenu();
+    ui.noMenu = ui.headUp && !EM.on;
+    ui.head = null;
     // Ohne Kopfzeile bekommt die Startseite deren Höhe dazu, die Karten rechnen mit TABLET.h
     const bare = cur === 'start' && ui.noMenu;
     TABLET.h = bare ? DESIGN_H : DESIGN_H - 52;
+    const view = viewHtml(cur) + helpHtml(ui);   // vor der Kopfleiste: legt Titel und Knöpfe dafür in ui.head ab
     // Vollbildkarte: ohne Kopf- und Fußleiste
     render($top, cur === 'karte' || bare ? '' : phone ? topPhoneHtml(cur) : ui.noMenu ? topSlimHtml(cur) : topHtml(cur));
     render($bottom, phone && cur !== 'karte' ? bottomHtml(cur) : '');
-    render($view, viewHtml(cur) + helpHtml(ui));
+    render($view, view);
     if (ui.S) syncMaps(homeData(ui.S));
     syncRollo();
     syncCams();
@@ -354,7 +358,8 @@ window.addEventListener('keydown', (e) => { if (ui.pin && pinKey(ui, e.key, draw
 $view.addEventListener('keydown', (e) => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-act][role="button"], [data-fn][role="button"]')) { e.preventDefault(); e.target.click(); }
 });
-$view.addEventListener('click', (e) => {
+// Auch in der Kopfleiste: dort stehen die Knöpfe der Seite, z. B. „Alle ausschalten“
+[$view, $top].forEach((el) => el.addEventListener('click', (e) => {
   const fn = !e.target.closest('[data-act]') && route() !== 'einstellungen' && e.target.closest('[data-fn]');
   if (fn && route() === 'start' && FLOW_PAGES[fn.dataset.fn]) {
     const [page, tab] = FLOW_PAGES[fn.dataset.fn];
@@ -451,7 +456,7 @@ $view.addEventListener('click', (e) => {
   if (kind === 'le') { layoutAction(ui, id, a.dataset, draw); return; }
   if (kind === 'day') { ui.priceDay = id; ui.sel.price = null; }
   draw();
-});
+}));
 
 // --- Einpassen auf das Display ----------------------------------------------
 function fit() {
