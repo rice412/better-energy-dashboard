@@ -10,7 +10,7 @@ import { openCamera } from './kameras.js';
 import { EM, startEdit } from './editmode.js';
 import { priceDraftDirty } from './preiseinstellungen.js';
 
-let ui = null, view = null, layer = null;
+let ui = null, view = null, layer = null, redraw = () => {};
 let lastAct = Date.now(), lastTouch = Date.now(), idle = false, swallow = false;
 
 // --- Ruhemodus --------------------------------------------------------------------------------
@@ -39,6 +39,9 @@ function showIdle() {
   paintIdle();
 }
 
+/** Liegt gerade der Ruhemodus über der Seite? Dann muss sie nicht gezeichnet werden (app.js). */
+export const isIdle = () => idle;
+
 export function wake() {
   lastAct = Date.now();
   if (!idle) return;
@@ -46,6 +49,7 @@ export function wake() {
   layer.hidden = true;
   document.documentElement.classList.remove('idle-on');
   layer.innerHTML = '';
+  redraw();   // die Seite darunter stand still
 }
 
 function paintIdle() {
@@ -155,7 +159,7 @@ function swipeEnd(e) {
 
 // --- Einbinden ----------------------------------------------------------------------------------
 export function initWandtablet(appUi, $view, $stage, draw) {
-  ui = appUi; view = $view;
+  ui = appUi; view = $view; redraw = draw;
   layer = document.createElement('div');
   layer.className = 'idl';
   layer.hidden = true;

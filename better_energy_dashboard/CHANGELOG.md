@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.82.1
+
+- **Weniger Last am Tablet:** Die laufenden Linien im Energiefluss brauchen nur noch etwa halb so viel Rechenleistung. Sie waren der mit Abstand größte Verbraucher, solange die Startseite oder Energie zu sehen ist.
+- Im Ruhemodus und wenn der Browser im Hintergrund ist, wird die verdeckte Seite nicht mehr mitgezeichnet. Beim Wecken ist sie sofort aktuell.
+- **Weniger Last für Home Assistant:** Die App bekommt von Home Assistant nur noch, was sich geändert hat, statt jedes Mal den ganzen Zustand mit allen Angaben. Die Listen der Geräte, Räume und Labels lädt sie nur noch bei Änderungen statt jede Minute.
+- Ohne geöffnetes Dashboard rechnet die App nur noch alle 10 Sekunden statt ungefähr jede Sekunde.
+
 ## 0.82.0
 
 - Neu: **Günstige Zeiten in der Hinweisliste des Ruhemodus.** Waschmaschine, Spülmaschine und Auto stehen mit ihrer günstigsten Zeit jetzt auch in der Liste „Hinweise“, ohne dass du ein eigenes Element brauchst. Warnungen und andere Hinweise kommen zuerst, Angel- und Motorradwetter zuletzt.

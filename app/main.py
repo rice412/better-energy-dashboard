@@ -50,7 +50,7 @@ _last_parts: dict[str, str] = {}
 
 
 def snapshot() -> dict:
-    cfg = settings.get()
+    cfg = settings.view()
     data = compute.build(ha.states, cfg, ha.connected)
     pv.apply(data, cfg)
     weather.apply(data, cfg)
@@ -102,6 +102,11 @@ def kick() -> None:
     ha.changed.set()
 
 
+PAUSE_S = 1.0     # so oft geht der Stand höchstens raus; nach einer Bedienung sofort (kick)
+IDLE_S = 10.0     # ohne offenes Dashboard reicht das für das gelernte Wallbox-Limit
+_load = {"since": time.time(), "cpu": time.process_time(), "builds": 0, "build_ms": 0.0}   # für /api/health
+
+
 async def _broadcast_loop() -> None:
     """Schickt bei Änderungen (höchstens ~1x pro Sekunde) die geänderten Teile an alle Clients."""
     while True:
@@ -110,14 +115,17 @@ async def _broadcast_loop() -> None:
         ha.changed.clear()
         if time.monotonic() >= _fast_until:
             with contextlib.suppress(asyncio.TimeoutError):
-                await asyncio.wait_for(_kick.wait(), timeout=0.7)
+                await asyncio.wait_for(_kick.wait(), timeout=PAUSE_S if clients else IDLE_S)
         _kick.clear()
         if time.monotonic() < _fast_until:
             await asyncio.sleep(0.15)
         ha.changed.clear()
         # Auch ohne Clients berechnen: das gelernte Wallbox-Limit (wb_limit) hängt am laufenden Stand
+        began = time.perf_counter()
         data = snapshot()
         parts = split_parts(data)
+        _load["builds"] += 1
+        _load["build_ms"] += (time.perf_counter() - began) * 1000
         message = delta_message(_last_parts, parts, data.get("ts", 0))
         _last_parts.clear()
         _last_parts.update(parts)
@@ -158,7 +166,9 @@ async def no_cache(request, call_next):
 
 @app.get("/api/health")
 async def health() -> dict:
-    return {"ok": True, "version": os.environ.get("BED_VERSION", "dev"), "ha_connected": ha.connected, "entities": len(ha.states)}
+    return {"ok": True, "version": os.environ.get("BED_VERSION", "dev"), "ha_connected": ha.connected, "entities": len(ha.states),
+            "load": {"cpu_pct": round(100 * (time.process_time() - _load["cpu"]) / max(1.0, time.time() - _load["since"]), 2), "minutes": round((time.time() - _load["since"]) / 60, 1),
+                     "builds": _load["builds"], "build_ms": round(_load["build_ms"] / max(1, _load["builds"]), 1), "clients": len(clients)}}
 
 
 @app.get("/api/state")
@@ -613,6 +623,7 @@ async def ws_endpoint(ws: WebSocket) -> None:
     clients.add(ws)
     try:
         await ws.send_text(json.dumps(snapshot(), ensure_ascii=False))
+        kick()   # die Schleife wartet ohne Dashboard länger, jetzt soll es gleich weitergehen
         while True:
             await ws.receive_text()  # hält die Verbindung offen, Eingaben werden ignoriert
     except WebSocketDisconnect:

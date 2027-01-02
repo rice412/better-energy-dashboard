@@ -126,6 +126,9 @@ Version und kurz dem Inhalt. Ein Ja gilt nur für diesen PR. Ohne Ja weder merge
 - Seiten ohne feste Kartenliste (`kameras`): Standard und Namen entstehen in `layout.js` aus den Daten (`setCameras`, `camDefault`).
 - `data-keep` braucht einen Wert, der den Inhalt benennt (z. B. die Kamera), sonst bleibt beim Umsortieren der alte Inhalt stehen.
 - Android schickt nach langem Drücken keinen Klick, Playwright schon. Langes Drücken deshalb mit eigenen Pointer-Ereignissen testen.
+- Im Stand fürs Display (`snapshot` in `app/main.py`) nie über alle Entitäten laufen, sondern `ids_of(states, "light", …)` aus `app/states.py` nehmen,
+  und Einstellungen mit `settings.view()` lesen (nicht verändern). `/api/health` zeigt unter `load`, was die App an Rechenzeit braucht.
+- Im Ruhemodus wird die Seite darunter nicht gezeichnet (`unseen` in `app.js`).
 - Node-Tests mit `process.exit(0)` beenden, `kameras.js` hält den Prozess sonst offen.
 
 ## Sparsam arbeiten

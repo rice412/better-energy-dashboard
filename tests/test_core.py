@@ -2622,3 +2622,74 @@ def test_kameraseite_anordnen():
     for page, cid in (("start", "k-0123abcdef"), ("kameras", "k-<b>"), ("kameras", "fluss"), ("kameras", 5)):
         with pytest.raises(ValueError):
             validate({"display": {"layout": {"tablet": {page: [{**card, "id": cid}]}}}})
+
+
+def test_zustaende_in_kurzform():
+    """subscribe_entities: neu, geändert (nur Unterschiede), entfernt; die Auswahl nach Art bleibt dabei aktuell."""
+    from app.ha import apply_compressed
+    from app.states import States, ids_of
+
+    s = States()
+    apply_compressed(s, {"a": {"sensor.b": {"s": "1", "a": {"unit_of_measurement": "W", "alt": 1}, "c": "x", "lc": 0}, "light.a": {"s": "off", "a": {}, "c": "x", "lc": 0, "lu": 60}}})
+    assert s["light.a"]["last_changed"] == "1970-01-01T00:00:00+00:00" and s["light.a"]["last_updated"] == "1970-01-01T00:01:00+00:00"
+    before = s["sensor.b"]
+    apply_compressed(s, {"c": {"sensor.b": {"+": {"s": "2", "lc": 3600, "a": {"neu": 5}}, "-": {"a": ["alt"]}}, "sensor.fremd": {"+": {"s": "9"}}}})
+    assert s["sensor.b"] == {"entity_id": "sensor.b", "state": "2", "attributes": {"unit_of_measurement": "W", "neu": 5},
+                             "last_changed": "1970-01-01T01:00:00+00:00", "last_updated": "1970-01-01T01:00:00+00:00"}
+    assert before["state"] == "1" and before["attributes"]["alt"] == 1 and "sensor.fremd" not in s
+    apply_compressed(s, {"c": {"sensor.b": {"+": {"lu": 7200}}}})
+    assert s["sensor.b"]["last_changed"].startswith("1970-01-01T01") and s["sensor.b"]["last_updated"].startswith("1970-01-01T02")
+    assert list(ids_of(s, "sensor", "light")) == ["light.a", "sensor.b"]
+    apply_compressed(s, {"a": {"sensor.a": {"s": "1", "a": {}, "lc": 0}}, "r": ["sensor.b", "sensor.gibtsnicht"]})
+    assert list(ids_of(s, "sensor")) == ["sensor.a"] and list(ids_of(dict(s), "sensor", "light")) == sorted(s)
+
+
+def test_registry_laedt_nur_bei_aenderung(monkeypatch):
+    from app import home
+
+    class Fake:
+        connected = True
+        loads = 0
+        abos: list = []
+
+        def __init__(self):
+            self.changed = asyncio.Event()
+
+        async def command(self, msg):
+            self.loads += "entity_registry" in msg["type"]
+            return []
+
+        async def subscribe(self, msg, queue=None):
+            self.q = queue
+            self.abos.append(msg["event_type"])
+
+    async def go():
+        monkeypatch.setattr(home, "REFRESH_S", 0)
+        monkeypatch.setattr(home, "GATHER_S", 0.02)
+        real = asyncio.sleep
+        fake = Fake()
+        task = asyncio.create_task(home.run(fake, home.Registry()))
+        await real(0.1)
+        assert fake.loads == 1 and len(fake.abos) == 4
+        for _ in range(3):
+            fake.q.put_nowait({"data": {}})   # mehrere Meldungen auf einmal: einmal laden
+        await real(0.1)
+        assert fake.loads == 2
+        fake.q.put_nowait(None)               # Verbindung weg: neu anmelden und laden
+        await real(0.1)
+        assert fake.loads == 3 and len(fake.abos) == 8
+        task.cancel()
+    asyncio.run(go())
+
+
+def test_einstellungen_lesen_aendert_nichts(tmp_path):
+    """Der Stand fürs Display liest die Einstellungen ohne Kopie und darf sie deshalb nicht verändern."""
+    from app import compute, home
+    from app.settings import Settings
+    s = Settings(tmp_path)
+    before = s.get()
+    reg = home.Registry()
+    reg.load([{"area_id": "kueche", "name": "Küche"}], [], [])
+    compute.build({}, s.view(), True)
+    home.build({}, reg, s.view(), [])
+    assert s.view() == before and s.view() is s.view() and s.get() is not s.view()

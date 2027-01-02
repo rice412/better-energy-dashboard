@@ -122,7 +122,7 @@ class SunBlinds:
         self._poke.set()
 
     def status(self) -> dict:
-        cfg = self.settings.get()
+        cfg = self.settings.view()
         sun = sun_state(self.ha.states)
         opening = closing = None
         if sun:

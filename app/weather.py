@@ -24,6 +24,7 @@ import aiohttp
 
 from .compute import _ids
 from .energy_stats import _timezone
+from .states import ids_of
 from .tiles import USER_AGENT
 
 log = logging.getLogger("bed.weather")
@@ -126,7 +127,7 @@ def from_online(j: dict) -> dict[int, dict]:
 def pick(states: dict) -> list[tuple[str, str, str]]:
     """Wetter-Einträge als (Kennung, Name, Entität). Mehrere vom selben Dienst zählen nur einmal, sonst hätte er doppelt Stimme."""
     out, seen = [], set()
-    for eid in sorted(e for e in states if e.startswith("weather.")):
+    for eid in ids_of(states, "weather"):
         st = states[eid]
         a = st.get("attributes") or {}
         if st.get("state") in ("unavailable", "unknown", None) or not int(a.get("supported_features") or 0) & 2:   # 2 = stündlich
@@ -354,10 +355,13 @@ class Weather:
     def sensors(self, cfg: dict) -> list[dict]:
         """Auswahl für den Außensensor: Temperaturen, die nach draußen klingen, und der eingestellte."""
         cur, out = self.sensor(cfg), []
-        for eid, st in self.ha.states.items():
+        for eid in {cur, *ids_of(self.ha.states, "sensor")}:
+            st = self.ha.states.get(eid)
+            if st is None:
+                continue
             a = st.get("attributes") or {}
             name = str(a.get("friendly_name") or eid)
-            if eid == cur or (eid.startswith("sensor.") and a.get("device_class") == "temperature" and a.get("state_class")
+            if eid == cur or (a.get("device_class") == "temperature" and a.get("state_class")
                               and any(w in f"{eid} {name}".lower() for w in SENSOR_WORDS)):
                 out.append({"id": eid, "name": name})
         return sorted(out, key=lambda x: x["name"].lower())[:40]
@@ -367,9 +371,10 @@ class Weather:
         eid = next((i for i in _ids(cfg["entities"].get("weather_pressure")) if i.startswith("sensor.")), "")
         if eid:
             return eid
-        for e, st in sorted(self.ha.states.items()):
+        for e in ids_of(self.ha.states, "sensor"):
+            st = self.ha.states[e]
             a = st.get("attributes") or {}
-            if e.startswith("sensor.") and a.get("device_class") in ("pressure", "atmospheric_pressure") and a.get("state_class") == "measurement" \
+            if a.get("device_class") in ("pressure", "atmospheric_pressure") and a.get("state_class") == "measurement" \
                     and a.get("unit_of_measurement") in ("hPa", "mbar") and 850 < (_f(st.get("state")) or 0) < 1100:
                 return e
         return ""

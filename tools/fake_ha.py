@@ -7,6 +7,7 @@ Dann:   HA_URL=http://127.0.0.1:8123 HA_TOKEN=test BED_CONFIG_DIR=/tmp/bedcfg \
 from __future__ import annotations
 
 import asyncio
+import copy
 import math
 import sys
 from datetime import datetime, timedelta, timezone
@@ -529,10 +530,31 @@ async def _fake_webrtc(ws, mid, kind, data):
 LISTENERS: list = []   # (websocket, Abo-ID) aller verbundenen Clients, für Testauslöser
 
 
+SENT: dict[int, dict] = {}   # je Abo (id des Websockets, Abo-ID): zuletzt geschickte Zustände, für die Unterschiede
+
+
+def _short(s: dict) -> dict:
+    """Zustand in der Kurzform von subscribe_entities."""
+    lc, lu = (datetime.fromisoformat(str(s.get(k) or "2026-01-01T00:00:00+00:00").replace("Z", "+00:00")).timestamp() for k in ("last_changed", "last_updated"))
+    return {"s": s["state"], "a": copy.deepcopy(s.get("attributes") or {}), "c": "ctx", "lc": lc, **({"lu": lu} if lu != lc else {})}
+
+
+def _diff(old: dict, new: dict) -> dict:
+    plus: dict = {k: new[k] for k in ("s", "lc", "lu") if k in new and new[k] != old.get(k)}
+    attrs = {k: v for k, v in new["a"].items() if k not in old["a"] or old["a"][k] != v}
+    if attrs:
+        plus["a"] = attrs
+    gone = [k for k in old["a"] if k not in new["a"]]
+    return {"+": plus, **({"-": {"a": gone}} if gone else {})}
+
+
 async def _push(eid: str) -> None:
     for ws, sid in list(LISTENERS):
         try:
-            await ws.send_json({"id": sid, "type": "event", "event": {"event_type": "state_changed", "data": {"entity_id": eid, "new_state": STATES[eid]}}})
+            sent, new = SENT[(id(ws), sid)], _short(STATES[eid])
+            event = {"c": {eid: _diff(sent[eid], new)}} if eid in sent else {"a": {eid: new}}
+            sent[eid] = new
+            await ws.send_json({"id": sid, "type": "event", "event": event})
         except Exception:  # noqa: BLE001
             LISTENERS.remove((ws, sid))
 
@@ -557,7 +579,6 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
     await ws.send_json({"type": "auth_required", "ha_version": "fake"})
     await ws.receive_json()
     await ws.send_json({"type": "auth_ok", "ha_version": "fake"})
-    subs: list[int] = []
     async for msg in ws:
         if msg.type != WSMsgType.TEXT:
             continue
@@ -567,10 +588,11 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
             await _fake_webrtc(ws, mid, kind, data)
         elif kind == "get_states":
             await ws.send_json({"id": mid, "type": "result", "success": True, "result": list(STATES.values())})
-        elif kind == "subscribe_events":
-            subs.append(mid)
+        elif kind == "subscribe_entities":
+            SENT[(id(ws), mid)] = {e: _short(s) for e, s in STATES.items()}
             LISTENERS.append((ws, mid))
             await ws.send_json({"id": mid, "type": "result", "success": True, "result": None})
+            await ws.send_json({"id": mid, "type": "event", "event": {"a": SENT[(id(ws), mid)]}})
         elif kind in ("config/area_registry/list", "config/device_registry/list", "config/entity_registry/list"):
             await ws.send_json({"id": mid, "type": "result", "success": True, "result": HOME_REG[kind.split("/")[1]]})
         elif kind == "logbook/get_events":
@@ -645,8 +667,7 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
                         async def _arrive(e=eid, st=new, pos=100 if svc == "open_cover" else 0):
                             await asyncio.sleep(8)
                             STATES[e]["state"], STATES[e]["attributes"]["current_position"] = st, pos
-                            for sid_ in subs:
-                                await ws.send_json({"id": sid_, "type": "event", "event": {"event_type": "state_changed", "data": {"entity_id": e, "new_state": STATES[e]}}})
+                            await _push(e)
                         asyncio.ensure_future(_arrive())
                     elif svc == "set_cover_position":
                         STATES[eid]["attributes"]["current_position"] = sd["position"]
@@ -655,8 +676,7 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
                         STATES[eid]["state"] = "open" if STATES[eid]["attributes"].get("current_position") else "closed"
                     elif svc in ("open_cover", "close_cover"):
                         STATES[eid]["attributes"]["current_position"] = 100 if svc == "open_cover" else 0
-                    for sid in subs:
-                        await ws.send_json({"id": sid, "type": "event", "event": {"event_type": "state_changed", "data": {"entity_id": eid, "new_state": STATES[eid]}}})
+                    await _push(eid)
             print("call_service", data["domain"], data["service"], sd, flush=True)
             await ws.send_json({"id": mid, "type": "result", "success": True, "result": {}})
         elif kind == "recorder/statistics_during_period":

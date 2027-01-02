@@ -3,11 +3,50 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from datetime import datetime, timezone
 from typing import Any
 
 import aiohttp
 
+from .states import States
+
 log = logging.getLogger("bed.ha")
+
+
+def _iso(t: float) -> str:
+    return datetime.fromtimestamp(t, timezone.utc).isoformat()
+
+
+def _times(c: dict) -> dict[str, str]:
+    """Zeitstempel der Kurzform: lc = letzte Änderung (gilt dann auch als letzte Aktualisierung), lu = nur aktualisiert."""
+    out = {}
+    if "lc" in c:
+        out["last_changed"] = out["last_updated"] = _iso(c["lc"])
+    if "lu" in c:
+        out["last_updated"] = _iso(c["lu"])
+    return out
+
+
+def apply_compressed(states: dict, event: dict) -> None:
+    """Ereignis von subscribe_entities einarbeiten: a = neu, c = geändert (nur die Unterschiede), r = entfernt.
+
+    Jede Änderung legt neue dicts an, damit ein gerade gelesener Zustand sich nicht unter den Händen ändert."""
+    for eid, c in (event.get("a") or {}).items():
+        states[eid] = {"entity_id": eid, "state": c.get("s"), "attributes": c.get("a") or {}, **_times(c)}
+    for eid, diff in (event.get("c") or {}).items():
+        old = states.get(eid)
+        if old is None:
+            continue
+        plus, minus = diff.get("+") or {}, diff.get("-") or {}
+        new = {**old, **_times(plus)}
+        if "s" in plus:
+            new["state"] = plus["s"]
+        if "a" in plus or "a" in minus:
+            gone = set(minus.get("a") or ())
+            new["attributes"] = {**{k: v for k, v in old["attributes"].items() if k not in gone}, **(plus.get("a") or {})}
+        states[eid] = new
+    for eid in event.get("r") or ():
+        states.pop(eid, None)
 
 
 class HAClient:
@@ -15,7 +54,7 @@ class HAClient:
         self.ws_url = ws_url
         self.rest_url = rest_url
         self.token = token
-        self.states: dict[str, dict] = {}
+        self.states: dict[str, dict] = States()
         self.connected = False
         self.changed = asyncio.Event()
         self._id = 0
@@ -55,17 +94,44 @@ class HAClient:
                 if reply.get("type") != "auth_ok":
                     raise RuntimeError("Anmeldung bei Home Assistant abgelehnt")
                 reader = asyncio.create_task(self._reader(ws))
+                follow = None
                 try:
-                    await self.command({"type": "subscribe_events", "event_type": "state_changed"})
-                    states = await self.command({"type": "get_states"})
-                    self.states = {s["entity_id"]: s for s in states}
+                    follow = await self._load_states()
                     self.connected = True
                     log.info("Mit Home Assistant verbunden, %d Entities", len(self.states))
                     self.changed.set()
                     await reader
                 finally:
                     reader.cancel()
+                    if follow:
+                        follow.cancel()
                     self._ws = None
+
+    async def _load_states(self) -> asyncio.Task | None:
+        """Alle Zustände laden und aktuell halten. Home Assistant schickt danach nur, was sich an einer Entität geändert hat,
+        statt jedes Mal den alten und den neuen Zustand mit allen Attributen."""
+        try:
+            _, q = await self.subscribe({"type": "subscribe_entities"})
+            first = await asyncio.wait_for(q.get(), 30)
+            if not first or "a" not in first:
+                raise RuntimeError("keine Zustände erhalten")
+        except (RuntimeError, asyncio.TimeoutError) as exc:
+            log.warning("Kurzform der Zustände nicht verfügbar (%s), nehme die ausführliche", exc)
+            await self.command({"type": "subscribe_events", "event_type": "state_changed"})
+            states = States()
+            for s in await self.command({"type": "get_states"}):
+                states[s["entity_id"]] = s
+            self.states = states
+            return None
+        states = States()
+        apply_compressed(states, first)
+        self.states = states
+
+        async def follow() -> None:
+            while (event := await q.get()) is not None:
+                apply_compressed(states, event)
+                self.changed.set()
+        return asyncio.create_task(follow())
 
     async def _reader(self, ws: aiohttp.ClientWebSocketResponse) -> None:
         async for msg in ws:
@@ -116,14 +182,14 @@ class HAClient:
         await ws.send_json({"id": mid, **payload})
         return await asyncio.wait_for(fut, timeout)
 
-    async def subscribe(self, payload: dict[str, Any], timeout: float = 15) -> tuple[int, asyncio.Queue]:
-        """Befehl, auf den Home Assistant mit mehreren Ereignissen antwortet. Liefert ID und Queue der Ereignisse."""
+    async def subscribe(self, payload: dict[str, Any], timeout: float = 15, queue: asyncio.Queue | None = None) -> tuple[int, asyncio.Queue]:
+        """Befehl, auf den Home Assistant mit mehreren Ereignissen antwortet. Liefert ID und Queue der Ereignisse (queue: gemeinsam für mehrere Abos)."""
         ws = self._ws
         if ws is None:
             raise RuntimeError("Nicht verbunden")
         self._id += 1
         mid = self._id
-        q: asyncio.Queue = asyncio.Queue()
+        q: asyncio.Queue = queue if queue is not None else asyncio.Queue()
         fut: asyncio.Future = asyncio.get_running_loop().create_future()
         # Queue vor dem Senden eintragen, damit kein frühes Ereignis verloren geht
         self._subs[mid] = q
