@@ -4,7 +4,7 @@ import { esc, fmt } from './util.js';
 import { gridHtml, layoutFor } from './layout.js';
 import { batColor, icon, priceLevel } from './flow.js';
 import { homeData } from './start.js';
-import { hintCfg, hintIcon, hints, priceSlots } from './planen.js';
+import { hintCfg, hintIcon, hints, idleWindows, priceSlots } from './planen.js';
 import { axisOf } from './charts.js';
 import { PO, priceColorer, nowColor } from './preisopts.js';
 
@@ -13,6 +13,7 @@ export const RUHE_ITEMS = {
   uhr: 'Uhrzeit', datum: 'Datum', preis: 'Strompreis', haus: 'Hausverbrauch', solar: 'Solarleistung',
   batterie: 'Hausbatterie', netz: 'Netz', kosten: 'Kosten heute', aussen: 'Außentemperatur', auto: 'Auto',
   termin: 'Nächster Termin', preisband: 'Strompreis-Diagramm', hinweise: 'Hinweise',
+  fenster: 'Günstige Zeitfenster',
 };
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -84,6 +85,18 @@ export function ruheCard(id, S, ctx) {
       const color = { warn: '#F5B73B', info: '#5AA9FF', good: '#3DD68C' };
       const more = all.length - n;
       return `<div class="rh-v"><span class="rh-l">Hinweise${more ? ` · ${more} weitere${more === 1 ? 'r' : ''}` : ''}</span><div class="rh-hs">${all.slice(0, n).map((h) => `<div class="rh-h" style="height:${rowH.toFixed(0)}px"><span style="color:${color[h.level]};display:flex">${hintIcon(h, Math.round(f * (two ? 1.5 : 1.15)))}</span><span class="rh-ht"><b style="font-size:${f.toFixed(1)}px">${esc(h.text)}</b>${two && h.sub ? `<span class="rh-s">${esc(h.sub)}</span>` : ''}</span></div>`).join('')}</div></div>`;
+    }
+    case 'fenster': {
+      const W = Math.max(200, Math.min((ctx.w || 400) - 20, 760));
+      const { strip, stripH, rows } = idleWindows(S, W);
+      if (!rows.length) return '<div class="rh-v"><span class="rh-l">Günstige Zeitfenster</span><span class="rh-s">gerade nichts einzuplanen</span></div>';
+      const MINH = 24, space = (ctx.h || 160) - 30;
+      // Die Zeiten sind wichtiger als das Preisband: reicht die Höhe nicht für beides, entfällt das Band
+      const band = strip && space - stripH - 6 >= rows.length * MINH;
+      const room = Math.max(MINH, space - (band ? stripH + 6 : 0));
+      const n = Math.max(1, Math.min(rows.length, Math.floor(room / MINH)));
+      const rowH = Math.min(room / n, 60), two = rowH >= 42, f = Math.min(two ? rowH * 0.4 : rowH * 0.62, 21, W / 20);
+      return `<div class="rh-v"><span class="rh-l">Günstige Zeitfenster</span>${band ? `<div class="rh-band">${strip}</div>` : ''}<div class="rh-hs" style="width:${W}px">${rows.slice(0, n).map((r) => `<div class="rh-h" style="height:${rowH.toFixed(0)}px"><span style="color:${r.now ? '#3DD68C' : '#A9B8FF'};display:flex">${hintIcon(r, Math.round(f * (two ? 1.5 : 1.15)))}</span><span class="rh-ht"><b style="font-size:${f.toFixed(1)}px">${esc(r.name)}</b>${two && r.sub ? `<span class="rh-s">${esc(r.sub)}</span>` : ''}</span><b class="num rh-when" style="font-size:${f.toFixed(1)}px;color:${r.now ? '#3DD68C' : '#8DB4FF'}">${esc(W < 420 ? r.when.replace('heute ', '') : r.when)}</b></div>`).join('')}</div></div>`;
     }
     case 'preisband': {
       // Stundenbalken ab der aktuellen Stunde, Preise je nach Einstellung über den Balken und/oder an einer Achse

@@ -157,16 +157,35 @@ function strip(S, wins, ctx) {
   return `<svg width="${W}" height="${hgt}" viewBox="0 0 ${W} ${hgt}" role="img" aria-label="Strompreis der nächsten Stunden mit den vorgeschlagenen Zeitfenstern" style="display:block;overflow:visible">${bars}${marks}${ticks.join('')}</svg>`;
 }
 
+/** Günstigstes Zeitfenster je Gerät: {key, name, icon, w, extra}. Das Auto fehlt, wenn es nichts zu laden gibt. */
+function deviceWindows(S) {
+  const wins = APPLIANCES.map((a) => ({ key: a.id, name: a.name, icon: a.icon, w: bestWindow(S, a.h, a.kwh), extra: `${fmt(a.h, 0)} h · ` }));
+  const need = carNeed(S);
+  if (need && need.kwh > 0) wins.push({ key: 'auto', name: 'Auto laden', icon: 'car', w: bestWindow(S, need.h, need.kwh, need.until), extra: `${fmt(need.kwh, 0)} kWh bis ${need.target} %${need.until ? ` bis ${hm(need.until)}` : ''} · ` });
+  return wins;
+}
+
+/** Zeitfenster für den Ruhemodus: nur die dort gewählten Geräte (home.hints.idle_…), fertig beschriftet, dazu das Preisband. */
+export function idleWindows(S, width) {
+  const C = hintCfg(S);
+  const wins = deviceWindows(S).filter((d) => C[`idle_${d.key}`]);
+  return {
+    strip: C.idle_band ? strip(S, wins, { w: width + 40 }) : '',
+    stripH: 34 + wins.length * 7,
+    rows: wins.map(({ name, icon, w, extra }) => ({
+      name, icon, now: !!w?.isNow,
+      when: !w ? 'noch keine Preise' : w.isNow ? 'jetzt starten' : `${dayWord(w.start)} ${hm(w.start)}–${hm(w.end)}`,
+      sub: w ? `${extra}Ø ${fmt(w.ct, 1)} ct/kWh` : '',
+    })),
+  };
+}
+
 export function fensterCard(S, ctx = {}) {
-  const wins = APPLIANCES.map((a) => ({ name: a.name, icon: a.icon, w: bestWindow(S, a.h, a.kwh), extra: `${fmt(a.h, 0)} h · ` }));
+  const wins = deviceWindows(S);
   const need = carNeed(S);
   let carRow = '';
-  if (need && need.kwh > 0) {
-    const w = bestWindow(S, need.h, need.kwh, need.until);
-    wins.push({ name: 'Auto laden', icon: 'car', w });
-    carRow = windowRow('Auto laden', 'car', w, `${fmt(need.kwh, 0)} kWh bis ${need.target} %${need.until ? ` bis ${hm(need.until)}` : ''} · `);
-  } else if (need) carRow = `<div class="pl-row"><span class="pl-i">${svg(I.car)}</span><div class="pl-t"><b>Auto laden</b><span class="k">Ladeziel erreicht</span></div></div>`;
-  const rows = wins.filter((w) => w.icon !== 'car').map((w) => windowRow(w.name, w.icon, w.w, w.extra)).join('') + carRow;
+  if (need && !need.kwh) carRow = `<div class="pl-row"><span class="pl-i">${svg(I.car)}</span><div class="pl-t"><b>Auto laden</b><span class="k">Ladeziel erreicht</span></div></div>`;
+  const rows = wins.map((w) => windowRow(w.name, w.icon, w.w, w.extra)).join('') + carRow;
   const lvl = priceLevel(S);
   return `<section class="card pl-card" style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px">
 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="lbl">Günstige Zeitfenster</span>${S.price?.now != null ? `<span class="pill" style="background:${lvl.bg};color:${lvl.color}">jetzt ${fmt(S.price.now, 1)} ct/kWh</span>` : ''}<span class="k" style="margin-left:auto">Tibber-Preis und PV-Prognose</span></div>
@@ -208,7 +227,7 @@ export function calendarHints(D, now = Date.now()) {
 const WALLBOX_OFF_MIN = 5;   // so lange darf die Wallbox schweigen, bevor ein Hinweis kommt
 
 // Vorgaben, solange der Server nichts schickt (Beispielmodus). Muss zu home.hints in app/settings.py passen.
-const HINT_DEF = { wallbox: true, window: true, battery: true, price: true, snow: true, car: true, fishing: true, riding: true, window_min: 10, price_h: 2, ride_temp: 10, idle_max: 3 };
+const HINT_DEF = { wallbox: true, window: true, battery: true, price: true, snow: true, car: true, fishing: true, riding: true, window_min: 10, price_h: 2, ride_temp: 10, idle_max: 3, idle_wasch: true, idle_spuel: true, idle_auto: true, idle_band: true };
 export const hintCfg = (S) => ({ ...HINT_DEF, ...(homeData(S)?.hints || {}) });
 
 /** Liste der Hinweise: {level: 'warn'|'info'|'good', icon, text, sub, href}. */

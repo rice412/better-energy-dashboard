@@ -638,6 +638,9 @@ html.phone .idl-in { top: 50%; height: auto; transform: translate(var(--dx, 0), 
 .rh-h { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0 6px; }
 .rh-ht { display: flex; flex-direction: column; min-width: 0; }
 .rh-ht b, .rh-ht .rh-s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25; }
+.rh-when { margin-left: auto; flex: none; padding-left: 10px; }
+/* Der Ruhemodus ist immer schwarz, das Preisband darf deshalb nicht die Schriftfarben eines hellen Themes nehmen */
+.rh-band { flex: none; margin-top: 6px; --text: #fff; --mute: rgba(255,255,255,.55); }
 .rh-v b small { font-size: .38em; font-weight: 400; color: rgba(255,255,255,.6); }
 .rh-s { font-size: 13px; color: rgba(255,255,255,.55); }
 .rh-pill { font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 9px; }

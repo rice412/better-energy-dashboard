@@ -19,6 +19,13 @@ const AUTO = [
   ['fishing', 'Angelwetter', 'nach Luftdruck, für zwei Tage'],
   ['riding', 'Motorradwetter', 'Sonne und trocken', 'ride_temp', [0, 5, 8, 10, 12, 15, 18, 20], (v) => `ab ${v} °C`],
 ];
+// Element „Günstige Zeitfenster“ im Ruhemodus: was es zeigt
+const IDLE_WIN = [
+  ['idle_wasch', 'Waschmaschine', 'günstigste 2 Stunden'],
+  ['idle_spuel', 'Spülmaschine', 'günstigste 3 Stunden'],
+  ['idle_auto', 'Auto laden', 'nur wenn Ladung fehlt'],
+  ['idle_band', 'Preisband', 'farbige Leiste über den Zeiten'],
+];
 let hn = {}, hnErr = '';     // gerade geänderte Werte, bis der Server sie bestätigt
 
 function autoHtml(ui) {
@@ -33,7 +40,9 @@ ${val ? `<select class="dv-sel" data-hn="${val}" aria-label="${esc(name)}: Schwe
   const idle = `<div class="dv-row"><div class="dv-t"><b>Anzahl im Ruhemodus${helpBtn('hn-idle', 'Anzahl im Ruhemodus')}</b><span class="k">Wichtiges zuerst</span></div><div class="dv-c">
 <select class="dv-sel" data-hn="idle_max" aria-label="Anzahl der Hinweise im Ruhemodus">${[1, 2, 3, 4, 5, 6, 7, 8].map((v) => `<option value="${v}"${v === n ? ' selected' : ''}>bis zu ${v}</option>`).join('')}</select></div></div>`;
   return `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="lbl">Automatische Hinweise</span>${hnErr ? `<span class="em-msg">${esc(hnErr)}</span>` : ''}<span class="k" style="margin-left:auto">Gilt sofort, für alle Displays</span></div>
-<div class="hn-grid">${rows}${idle}</div>`;
+<div class="hn-grid">${rows}${idle}</div>
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:18px"><span class="lbl">Günstige Zeitfenster im Ruhemodus</span>${helpBtn('hn-fenster', 'Günstige Zeitfenster im Ruhemodus')}<a class="nav3d" href="#/ruhe" style="margin-left:auto;height:38px;padding:0 14px;border-radius:11px;display:inline-flex;align-items:center">Ruhemodus gestalten</a></div>
+<div class="hn-grid">${IDLE_WIN.map(([key, name, sub]) => `<div class="dv-row"><div class="dv-t"><b>${esc(name)}</b><span class="k">${esc(sub)}</span></div><div class="dv-c"><button type="button" class="st-sw${C[key] ? ' on' : ''}" role="switch" aria-checked="${!!C[key]}" aria-label="${esc(name)} im Ruhemodus" data-hns="${key}"></button></div></div>`).join('')}</div>`;
 }
 
 async function saveHint(ui, key, value, draw) {
