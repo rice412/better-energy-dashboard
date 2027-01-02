@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.83.0
+
+- **Stromkosten je Monat stimmen jetzt:** In der Statistik und der Hochrechnung standen fast überall 0 €. Home Assistant hielt das Zurücksetzen des Tageszählers um Mitternacht für eine Gutschrift. Die App addiert jetzt die Kosten der einzelnen Tage, auch rückwirkend. Monate, in denen Tage ohne Aufzeichnung fehlen, bleiben entsprechend zu niedrig.
+- Auch Netzbezug und Einspeisung eines Monats werden so berechnet, wenn Home Assistant dafür einen unmöglichen Wert liefert.
+- Neu: **Kosten im Monat** als Element für den Ruhemodus. Du findest es dort beim Anordnen unter „+ Karte“.
+
 ## 0.82.2
 
 - **Noch weniger Last für Home Assistant:** Die App durchsuchte für jede Kamera, das Garagentor und den Kamin jedes Mal die komplette Liste aller Entitäten. Jetzt schlägt sie die Geräte direkt nach.

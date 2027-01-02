@@ -11,7 +11,7 @@ import { PO, priceColorer, nowColor } from './preisopts.js';
 /** Alle Elemente, die der Ruhemodus zeigen kann. Muss zu app/settings.py (LAYOUT_PAGES["ruhe"]) passen. */
 export const RUHE_ITEMS = {
   uhr: 'Uhrzeit', datum: 'Datum', preis: 'Strompreis', haus: 'Hausverbrauch', solar: 'Solarleistung',
-  batterie: 'Hausbatterie', netz: 'Netz', kosten: 'Kosten heute', aussen: 'Außentemperatur', auto: 'Auto',
+  batterie: 'Hausbatterie', netz: 'Netz', kosten: 'Kosten heute', monat: 'Kosten im Monat', aussen: 'Außentemperatur', auto: 'Auto',
   termin: 'Nächster Termin', preisband: 'Strompreis-Diagramm', hinweise: 'Hinweise',
   fenster: 'Günstige Zeitfenster',
 };
@@ -61,6 +61,7 @@ export function ruheCard(id, S, ctx) {
       return value(ctx, flow('grid'), 1, exp > imp ? 'Einspeisung' : 'Netzbezug', kw(exp > imp ? exp : imp), 'kW', exp > imp ? '#3DD68C' : '#5AA9FF');
     }
     case 'kosten': return value(ctx, line(EURO, '#F5B73B'), 1, 'Kosten heute', S.energy?.cost_today == null ? '–' : fmt(S.energy.cost_today, 2), '€');
+    case 'monat': return value(ctx, line(EURO, '#F5B73B'), 1, `Kosten ${d.toLocaleDateString('de-DE', { month: 'long' })}`, S.energy?.cost_month == null ? '–' : fmt(S.energy.cost_month, 2), '€');
     case 'aussen': return value(ctx, line(THERMO, '#7CC4FF'), 1, 'Außen', S.heatpump?.outdoor_temp == null ? '–' : fmt(S.heatpump.outdoor_temp, 1), '°C');
     case 'auto': {
       const c = S.car || {};

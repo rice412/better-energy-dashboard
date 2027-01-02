@@ -416,6 +416,9 @@ async def teil_bearbeiten(browser, watch, errs: list) -> None:
     await pg.click("[data-em='add'][data-v='fenster']")
     await asyncio.sleep(0.6)
     check(await pg.locator("[data-card='fenster'] .rh-when").count() >= 2, "Ruhemodus: günstige Zeitfenster hinzugefügt")
+    await pg.click("[data-em='add'][data-v='monat']")
+    await asyncio.sleep(0.6)
+    check("€" in await pg.locator("[data-card='monat'] .rh-n").inner_text() and "–" not in await pg.locator("[data-card='monat'] .rh-n").inner_text(), "Ruhemodus: Kosten im Monat hinzugefügt")
 
     # Bearbeiten: Startseite, Inhalt der Raum-Badges anordnen und speichern (war schon einmal kaputt)
     await page_ok(pg, errs, "#/start", "[data-card='uhr']", "Start für Bearbeiten")
