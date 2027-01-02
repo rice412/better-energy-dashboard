@@ -207,12 +207,14 @@ function customSize(id) {
 }
 
 /** Erster freier Platz für eine Karte, zuerst in Standardgröße, dann schrittweise kleiner. */
+// Karten, die nicht zum Standard der Seite gehören und breiter als üblich sein müssen, damit ihre Zeilen hineinpassen
+const ADD_SIZE = { 'ruhe:fenster': { w: 6 * SUB, h: 2 * SUB } };
 function freeSpot(id) {
   const grid = gridEl();
   const cols = grid ? Number(grid.dataset.ecols) : 48;
   const phone = EM.profile === 'phone';
   const rows = phone ? 0 : (grid ? Number(grid.dataset.erows) : 32);
-  const def = (defaultFor(EM.profile, EM.page) || []).find((c) => c.id === id) || (isCustom(id) ? customSize(id) : { w: 3 * SUB, h: 3 * SUB });
+  const def = (defaultFor(EM.profile, EM.page) || []).find((c) => c.id === id) || (isCustom(id) ? customSize(id) : ADD_SIZE[`${EM.page}:${id}`] || { w: 3 * SUB, h: 3 * SUB });
   if (phone) {   // Smartphone: einfach unten anhängen, die Seite scrollt
     const y = Math.max(0, ...EM.draft.map((c) => c.y + c.h - 1)) + 1;
     return { id, x: 1, y, w: cols, h: def.h };

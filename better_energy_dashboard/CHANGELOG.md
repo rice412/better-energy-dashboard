@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.81.0
+
+- Neu: **Günstige Zeitfenster im Ruhemodus.** Der Ruhemodus kann jetzt zeigen, wann Waschmaschine, Spülmaschine und Auto am günstigsten laufen, auf Wunsch mit dem farbigen Preisband darüber. Du fügst das Element unter Einstellungen → Dieses Gerät → „Ruhemodus gestalten“ über „+ Karte“ hinzu und ordnest es wie gewohnt an.
+- Unter Einstellungen → Hinweise wählst du, welche Geräte dort stehen und ob das Preisband zu sehen ist. Ist das Auto voll genug, erscheint es nicht.
+
 ## 0.80.0
 
 - Neu: **Die Kameraseite lässt sich bearbeiten.** Langes Drücken, dann „Bearbeiten“: Kameras verschieben, größer oder kleiner ziehen und mit dem Kreuz ausblenden. Über „+ Karte“ kommen sie zurück. Oben steht, wie viele ausgeblendet sind.

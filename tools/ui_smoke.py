@@ -400,6 +400,13 @@ async def teil_bearbeiten(browser, watch, errs: list) -> None:
     check(await pg.input_value("[data-wxsensor]") == "sensor.garten_temperatur", "Wetter: Außensensor gewählt")
     await page_ok(pg, errs, "#/ruhe", ".rh-page [data-egrid='ruhe']", "Ruhemodus-Vorschau")
     check(await pg.locator(".rh-n > svg").count() >= 3, "Ruhemodus: Symbole vor den Werten")
+    await pg.click("[data-rh='edit']")
+    await asyncio.sleep(0.4)
+    await pg.click("[data-em='tray']")
+    await asyncio.sleep(0.4)
+    await pg.click("[data-em='add'][data-v='fenster']")
+    await asyncio.sleep(0.6)
+    check(await pg.locator("[data-card='fenster'] .rh-when").count() >= 2, "Ruhemodus: günstige Zeitfenster hinzugefügt")
 
     # Bearbeiten: Startseite, Inhalt der Raum-Badges anordnen und speichern (war schon einmal kaputt)
     await page_ok(pg, errs, "#/start", "[data-card='uhr']", "Start für Bearbeiten")
